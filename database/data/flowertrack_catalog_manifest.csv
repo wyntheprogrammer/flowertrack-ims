@@ -1,0 +1,2 @@
+original_filename,final_filename,category,flower_name,flower_color,item_type,status,confidence,notes
+Gemmas-0001.jpeg,mixed-flowers-pink-velvet-dawn.jpeg,Mixed Flowers,pink-velvet-dawn,Pink,Bouquet,RENAMED_CATEGORY_UNIQUE_MADEUP_NAME,Medium,Category is a real flower type from the approved category set or Mixed Flowers for visibly mixed products; product name is an invented unique catalog name.
