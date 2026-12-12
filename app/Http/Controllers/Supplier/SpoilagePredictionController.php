@@ -66,7 +66,7 @@ class SpoilagePredictionController extends Controller
 
         // Complete missing or invalidated daily observations before forecasting.
         // A bounded run can be continued by pressing the same button again.
-        $daily = $closing->close(actor: null, origin: 'Manual Refresh');
+        $daily = $closing->close(actor: $request->user(), origin: 'Manual Refresh');
         if ($daily['status'] !== 'success') {
             return response()->json([
                 'daily' => $daily,
