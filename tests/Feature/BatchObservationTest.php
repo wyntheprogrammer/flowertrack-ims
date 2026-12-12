@@ -213,6 +213,9 @@ class BatchObservationTest extends TestCase
         $this->assertSame(220, $stemPlan['payload']['history'][0]['opening_quantity']);
         $this->assertSame(24, $stemPlan['payload']['history'][0]['spoiled_quantity']);
         $this->assertSame([], app(SpoilagePredictionService::class)->plan([$bouquet->id]));
+        $this->artisan('spoilage:train', ['flower_id' => $bouquetFlower->id])
+            ->expectsOutputToContain('No matching Stem products were found')
+            ->assertFailed();
     }
 
     public function test_stem_conversions_and_finished_bouquets_keep_distinct_base_units(): void
