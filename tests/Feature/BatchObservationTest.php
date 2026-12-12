@@ -535,7 +535,7 @@ class BatchObservationTest extends TestCase
         }
     }
 
-    public function test_real_login_and_logout_catch_up_completed_days_and_never_close_today(): void
+    public function test_login_and_logout_do_not_trigger_daily_observation_closing(): void
     {
         $this->receive();
         $this->closingStarts('2026-11-10');
@@ -575,7 +575,7 @@ class BatchObservationTest extends TestCase
         $this->assertSame('2026-11-10', DB::table('batch_observation_closing_state')->value('next_date'));
     }
 
-    public function test_catch_up_failure_never_blocks_real_login_or_logout(): void
+    public function test_login_and_logout_remain_independent_of_daily_observation_closing(): void
     {
         $this->receive();
         $this->closingStarts('2026-11-10');
@@ -590,7 +590,7 @@ class BatchObservationTest extends TestCase
         $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
     }
 
-    public function test_login_and_logout_share_bounded_catch_up_and_do_not_repeat_completed_rows(): void
+    public function test_repeated_login_and_logout_never_repeat_daily_observation_closing(): void
     {
         $this->receive();
         $this->closingStarts('2026-11-10');
