@@ -1,7 +1,7 @@
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
-// Saved data loads first; changed inputs update through one automatic request.
+// Saved data loads first; daily records and forecasts update only on manual refresh.
 const DATA_URL = '/supplier/spoilage-prediction/data';
 const REFRESH_URL = '/supplier/spoilage-prediction/refresh';
 const riskPriority = { Low: 1, Medium: 2, High: 3, Critical: 4 };
@@ -131,12 +131,12 @@ class SpoilagePredictionUI {
         this.start();
     }
 
-    // Keep the approved layout and remove the old manual update label/button.
+    // Keep the approved layout and explain the manual refresh behavior.
     preparePage() {
         document.querySelector('.prediction-page .prediction-demo-label')?.remove();
         const notice = document.querySelector('.prediction-notice p');
         if (notice) {
-            notice.textContent = 'Saved records appear first. Missing or outdated predictions update automatically while this page is open. Predictions are advisory and do not deduct stock.';
+            notice.textContent = 'Use Refresh Daily Records to fill missing completed days, recheck records affected by inventory changes, and update spoilage predictions. This does not change inventory stock.';
         }
         this.status = document.createElement('p');
         this.status.className = 'prediction-detail-note';
@@ -205,6 +205,7 @@ class SpoilagePredictionUI {
         document.getElementById('predictionPageLength').addEventListener('change', (event) => {
             this.table.page.len(Number(event.target.value)).draw();
         });
+        document.getElementById('refreshDailyRecords').addEventListener('click', () => this.refreshDailyRecords());
         this.tableElement.addEventListener('click', (event) => {
             const button = event.target.closest('[data-view-prediction]');
             if (button) this.showAssessment(Number(button.dataset.viewPrediction));
@@ -285,7 +286,7 @@ class SpoilagePredictionUI {
         host.innerHTML = `${heading}${risk}<div class="forecast-metrics mt-3">${metrics.map(([label, value, ...notes]) => `<div class="forecast-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${notes.map((note) => `<small>${escapeHtml(note)}</small>`).join('')}</div>`).join('')}</div>${breakdown}<p class="forecast-method-note">Method: ${escapeHtml(period.method || 'Unavailable')} · ${number(period.historyDays)} completed history days through ${escapeHtml(formatDate(flower.historyEndDate))}. Risk always uses the same 7-day reference window. Bars compare average daily rates within this view; each row’s exposure applies only to that row’s dates. ${escapeHtml(period.message || '')}</p>`;
     }
 
-    // GET reads saved results; only the automatic POST may write predictions.
+    // GET is read-only. The button explicitly runs daily closing, then forecasts.
     async loadData() {
         const response = await fetch(DATA_URL, {
             headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store',
@@ -299,48 +300,58 @@ class SpoilagePredictionUI {
         return this.assessments.filter((item) => item.needsRefresh).length;
     }
 
-    // Update asynchronously after the first table render. No per-batch HTTP loop.
     async start() {
-        if (this.running) return;
-        this.running = true;
         this.status.textContent = 'Loading saved predictions...';
         try {
-            let pending = await this.loadData();
-            if (pending === 0) {
-                this.showReady();
+            const pending = await this.loadData();
+            this.status.textContent = pending
+                ? `Saved data loaded. ${pending} batch predictions need refreshing. Use Refresh Daily Records to update them.`
+                : 'Saved predictions loaded. Use Refresh Daily Records after inventory activity or when you want to fill missing daily records.';
+        } catch (error) {
+            this.status.textContent = `${error.message} Reload the page to retry.`;
+        }
+    }
+
+    async refreshDailyRecords() {
+        if (this.running) return;
+        this.running = true;
+        const button = document.getElementById('refreshDailyRecords');
+        const label = button.querySelector('span');
+        button.disabled = true;
+        label.textContent = 'Refreshing...';
+        this.status.textContent = 'Checking missing daily records and inventory changes...';
+        try {
+            const response = await fetch(REFRESH_URL, {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                headers: { Accept: 'application/json', ...csrfHeaders() },
+            });
+            const result = await readResponse(response);
+            if (result.dailyPending) {
+                await this.loadData();
+                this.status.textContent = `${(result.daily?.messages ?? []).join(' ')} Press Refresh Daily Records again to continue the remaining days.`;
                 return;
             }
-            // Bound retries when another tab is updating or inventory is changing.
-            let busyWaits = 0;
-            for (let pass = 0; pass < 3; pass++) {
-                this.status.textContent = `${pending} batches need an update. Saved records are visible; calculating predictions...`;
-                const response = await fetch(REFRESH_URL, {
-                    method: 'POST', credentials: 'same-origin', cache: 'no-store',
-                    headers: { Accept: 'application/json', ...csrfHeaders() },
-                });
-                const result = await readResponse(response);
-                if (result.busy) {
-                    if (++busyWaits > 30) throw new Error('Another update is still running. Refresh the browser shortly.');
-                    this.status.textContent = 'Predictions are updating in another request. Waiting...';
-                    await new Promise((resolve) => window.setTimeout(resolve, 5000));
-                    pending = await this.loadData();
-                    if (pending === 0) { this.showReady(); return; }
-                    pass--;
-                    continue;
-                }
-                pending = await this.loadData();
-                if (Array.isArray(result.failed) && result.failed.length) {
-                    this.status.textContent = `Update finished with failures: ${result.failed.join(', ')}. Other saved results are displayed. Check the Laravel log.`;
-                    return;
-                }
-                if (pending === 0) { this.showReady(); return; }
+            if (result.daily?.status !== 'success') {
+                throw new Error(result.message || 'Daily records could not be refreshed.');
             }
-            this.status.textContent = `${pending} batches changed during processing or remain pending. Refresh the browser to retry. Saved risks marked outdated are not counted.`;
+            const forecast = result.predictions ?? {};
+            await this.loadData();
+            if (forecast.busy) {
+                this.status.textContent = 'Daily records are up to date, but another prediction update is running. Press Refresh again shortly.';
+                return;
+            }
+            if (Array.isArray(forecast.failed) && forecast.failed.length) {
+                this.status.textContent = `Daily records were refreshed. Prediction failures: ${forecast.failed.join(', ')}. Check the Laravel log.`;
+                return;
+            }
+            const pending = this.assessments.filter((item) => item.needsRefresh).length;
+            this.status.textContent = `Daily records refreshed. Predictions: ${forecast.updated ?? 0} updated, ${forecast.unchanged ?? 0} unchanged, ${forecast.insufficient ?? 0} insufficient history. ${pending ? pending + ' predictions still need attention.' : 'All available predictions are current.'}`;
         } catch (error) {
-            this.renderForecastPeriod();
-            this.status.textContent = `${error.message} Saved records remain visible. Refresh the browser to retry.`;
+            this.status.textContent = `${error.message} Saved records remain visible. You can retry the refresh.`;
         } finally {
             this.running = false;
+            button.disabled = false;
+            label.textContent = 'Refresh Daily Records';
         }
     }
 
