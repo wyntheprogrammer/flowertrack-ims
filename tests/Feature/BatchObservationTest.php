@@ -217,7 +217,10 @@ class BatchObservationTest extends TestCase
         $stemPlan = app(SpoilagePredictionService::class)->plan([$stemBatch->id])[$stemBatch->id];
         $this->assertSame(220, $stemPlan['payload']['history'][0]['opening_quantity']);
         $this->assertSame(24, $stemPlan['payload']['history'][0]['spoiled_quantity']);
-        $this->assertSame([], app(SpoilagePredictionService::class)->plan([$bouquet->id]));
+        $bouquetPlan = app(SpoilagePredictionService::class)->plan([$bouquet->id]);
+        $this->assertArrayHasKey($bouquet->id, $bouquetPlan);
+        $this->assertSame($this->flower->id, $bouquetPlan[$bouquet->id]['training_flower_id']);
+        $this->assertSame(220, $bouquetPlan[$bouquet->id]['payload']['history'][0]['opening_quantity']);
         $this->artisan('spoilage:train', ['flower_id' => $bouquetFlower->id])
             ->expectsOutputToContain('No matching Stem products were found')
             ->assertFailed();
