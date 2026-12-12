@@ -43,7 +43,7 @@ class PresentationDemoSeeder extends Seeder
     /** @var array<int, Flower> */
     private array $flowers = [];
 
-    /** @var list<array{final_filename:string,category:string,flower_name:string,flower_color:string}> */
+    /** @var list<array{final_filename:string,category:string,flower_name:string,flower_color:string,item_type:string}> */
     private array $catalogRows = [];
 
     private ?ZipArchive $catalogArchive = null;
@@ -180,7 +180,7 @@ class PresentationDemoSeeder extends Seeder
     }
 
     /**
-     * @return list<array{final_filename:string,category:string,flower_name:string,flower_color:string}>
+     * @return list<array{final_filename:string,category:string,flower_name:string,flower_color:string,item_type:string}>
      */
     private function parseCatalogManifest(string $contents): array
     {
@@ -227,14 +227,14 @@ class PresentationDemoSeeder extends Seeder
                 || ($category !== 'Mixed Flowers' && $itemType !== Flower::TYPE_STEM)) {
                 fclose($stream);
 
-                throw new RuntimeException('The catalog manifest contains an invalid or non-bouquet product row.');
+                throw new RuntimeException('The catalog manifest contains an invalid product type or category assignment.');
             }
 
             $nameKey = mb_strtolower($this->displayName($flowerName));
             if (isset($filenames[$filename]) || isset($names[$nameKey])) {
                 fclose($stream);
 
-                throw new RuntimeException('The catalog manifest contains duplicate filenames or bouquet names.');
+                throw new RuntimeException('The catalog manifest contains duplicate filenames or product names.');
             }
             $filenames[$filename] = true;
             $names[$nameKey] = true;
@@ -249,7 +249,7 @@ class PresentationDemoSeeder extends Seeder
         fclose($stream);
 
         if ($rows === []) {
-            throw new RuntimeException('The catalog manifest contains no valid bouquet products.');
+            throw new RuntimeException('The catalog manifest contains no valid products.');
         }
 
         return $rows;
