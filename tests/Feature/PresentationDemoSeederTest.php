@@ -46,8 +46,10 @@ class PresentationDemoSeederTest extends TestCase
         $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
         $this->assertSame(7, User::count());
         $this->assertSame(6, DB::table('flowers')->count());
-        $this->assertSame(4, DB::table('flowers')->where('product_type', 'Bouquet')->count());
-        $this->assertSame(2, DB::table('flowers')->where('product_type', 'Stem')->count());
+        $this->assertSame(3, DB::table('flowers')->where('product_type', 'Bouquet')->count());
+        $this->assertSame(3, DB::table('flowers')->where('product_type', 'Stem')->count());
+        $this->assertSame(3, DB::table('flowers')->where('product_type', 'Bouquet')->whereNotNull('component_stem_flower_id')->count());
+        $this->assertSame(0, DB::table('flowers')->where('category', 'Mixed Flowers')->count());
         $this->assertSame(6, DB::table('flower_prices')->count());
         $this->assertSame(2076, BatchDailyObservation::count());
         $this->assertSame(0, BatchDailyObservation::where('source', '!=', 'SyntheticPresentation')->count());
@@ -108,24 +110,26 @@ class PresentationDemoSeederTest extends TestCase
         $this->assertSame(0, InventoryBatch::count());
     }
 
-    public function test_catalog_fixture_contains_six_unique_stem_and_bouquet_products(): void
+    public function test_catalog_fixture_contains_three_complete_stem_and_bouquet_pairs(): void
     {
         $file = fopen(base_path('tests/Fixtures/flowertrack_catalog_manifest.csv'), 'r');
-        $this->assertSame(['final_filename', 'category', 'flower_name', 'flower_color', 'item_type'], fgetcsv($file, escape: ''));
-        $names = [];
-        $types = [];
+        $this->assertSame(['final_filename', 'category', 'flower_name', 'flower_color', 'item_type', 'pair_key'], fgetcsv($file, escape: ''));
+        $pairs = [];
         $count = 0;
         while (($row = fgetcsv($file, escape: '')) !== false) {
             $this->assertContains($row[4], ['Stem', 'Bouquet']);
-            $this->assertSame($row[1] === 'Mixed Flowers' ? 'Bouquet' : 'Stem', $row[4]);
-            $this->assertNotContains($row[2], $names);
-            $names[] = $row[2];
-            $types[] = $row[4];
+            $this->assertNotSame('Mixed Flowers', $row[1]);
+            $this->assertArrayNotHasKey($row[4], $pairs[$row[5]] ?? []);
+            $pairs[$row[5]][$row[4]] = [$row[1], $row[2], $row[3]];
             $count++;
         }
         fclose($file);
         $this->assertSame(6, $count);
-        $this->assertSame(4, count(array_filter($types, fn (string $type): bool => $type === 'Bouquet')));
-        $this->assertSame(2, count(array_filter($types, fn (string $type): bool => $type === 'Stem')));
-    }
-}
+        $this->assertCount(3, $pairs);
+        foreach ($pairs as $pair) {
+            $this->assertCount(2, $pair);
+            $this->assertArrayHasKey('Stem', $pair);
+            $this->assertArrayHasKey('Bouquet', $pair);
+            $this->assertSame($pair['Stem'], $pair['Bouquet']);
+        }
+    }}
