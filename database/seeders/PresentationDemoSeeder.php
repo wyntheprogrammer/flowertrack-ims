@@ -201,7 +201,7 @@ class PresentationDemoSeeder extends Seeder
     }
 
     /**
-     * @return list<array{final_filename:string,category:string,flower_name:string,flower_color:string,item_type:string}>
+     * @return list<array{final_filename:string,category:string,flower_name:string,flower_color:string,item_type:string,pair_key:string}>
      */
     private function parseCatalogManifest(string $contents): array
     {
@@ -216,7 +216,7 @@ class PresentationDemoSeeder extends Seeder
         }
         $headers[0] = ltrim((string) $headers[0], "\xEF\xBB\xBF");
         $headers = array_map(fn ($header) => trim((string) $header), $headers);
-        $required = ['final_filename', 'category', 'flower_name', 'flower_color', 'item_type'];
+        $required = ['final_filename', 'category', 'flower_name', 'flower_color', 'item_type', 'pair_key'];
         if (array_diff($required, $headers) !== []) {
             fclose($stream);
 
@@ -225,7 +225,7 @@ class PresentationDemoSeeder extends Seeder
 
         $rows = [];
         $filenames = [];
-        $names = [];
+        $productKeys = [];
         while (($values = fgetcsv($stream, escape: '')) !== false) {
             if (count($values) !== count($headers)) {
                 continue;
@@ -239,38 +239,57 @@ class PresentationDemoSeeder extends Seeder
             $category = trim((string) $row['category']);
             $flowerName = trim((string) $row['flower_name']);
             $itemType = trim((string) $row['item_type']);
+            $pairKey = trim((string) $row['pair_key']);
             if ($filename === '' || basename($filename) !== $filename
                 || preg_match('/^[a-z0-9-]+\.(?:jpg|jpeg)$/i', $filename) !== 1
-                || $flowerName === ''
+                || $flowerName === '' || preg_match('/^[a-z0-9-]+$/i', $pairKey) !== 1
                 || ! in_array($itemType, [Flower::TYPE_STEM, Flower::TYPE_BOUQUET], true)
-                || ! in_array($category, $this->allowedCategories(), true)
-                || ($category === 'Mixed Flowers' && $itemType !== Flower::TYPE_BOUQUET)
-                || ($category !== 'Mixed Flowers' && $itemType !== Flower::TYPE_STEM)) {
+                || ! in_array($category, $this->allowedCategories(), true)) {
                 fclose($stream);
 
                 throw new RuntimeException('The catalog manifest contains an invalid product type or category assignment.');
             }
 
-            $nameKey = mb_strtolower($this->displayName($flowerName));
-            if (isset($filenames[$filename]) || isset($names[$nameKey])) {
+            $productKey = $pairKey.'|'.$itemType;
+            if (isset($filenames[$filename]) || isset($productKeys[$productKey])) {
                 fclose($stream);
 
                 throw new RuntimeException('The catalog manifest contains duplicate filenames or product names.');
             }
             $filenames[$filename] = true;
-            $names[$nameKey] = true;
+            $productKeys[$productKey] = true;
             $rows[] = [
                 'final_filename' => $filename,
                 'category' => $category,
                 'flower_name' => $flowerName,
                 'flower_color' => trim((string) ($row['flower_color'] ?? '')),
                 'item_type' => $itemType,
+                'pair_key' => $pairKey,
             ];
         }
         fclose($stream);
 
         if ($rows === []) {
             throw new RuntimeException('The catalog manifest contains no valid products.');
+        }
+        $pairs = [];
+        foreach ($rows as $row) {
+            $pairs[$row['pair_key']][$row['item_type']] = $row;
+        }
+        if (count($pairs) !== 197) {
+            throw new RuntimeException('The catalog must contain exactly 197 unique Stem/Bouquet pairs.');
+        }
+        foreach ($pairs as $pairKey => $pair) {
+            if (count($pair) !== 2 || ! isset($pair[Flower::TYPE_STEM], $pair[Flower::TYPE_BOUQUET])) {
+                throw new RuntimeException('Catalog pair '.$pairKey.' must contain exactly one Stem and one Bouquet.');
+            }
+            $stem = $pair[Flower::TYPE_STEM];
+            $bouquet = $pair[Flower::TYPE_BOUQUET];
+            if ($stem['category'] !== $bouquet['category']
+                || mb_strtolower($this->displayName($stem['flower_name'])) !== mb_strtolower($this->displayName($bouquet['flower_name']))
+                || mb_strtolower($stem['flower_color']) !== mb_strtolower($bouquet['flower_color'])) {
+                throw new RuntimeException('Stem and Bouquet details do not match for catalog pair '.$pairKey.'.');
+            }
         }
 
         return $rows;
@@ -279,9 +298,8 @@ class PresentationDemoSeeder extends Seeder
     private function allowedCategories(): array
     {
         return [
-            'Roses', 'Sunflowers', 'Tulips', 'Lilies', 'Carnations',
-            'Gerberas', 'Fillers', 'Orchids', 'Mixed Flowers',
-            'Chrysanthemums', 'Hydrangeas', 'Others',
+            'Roses', 'Lilies', 'Tulips', 'Sunflowers', 'Gerberas',
+            'Orchids', 'Fillers', 'Chrysanthemums', 'Hydrangeas',
         ];
     }
 
