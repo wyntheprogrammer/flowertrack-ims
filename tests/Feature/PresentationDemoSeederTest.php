@@ -51,6 +51,26 @@ class PresentationDemoSeederTest extends TestCase
         $this->assertSame(3, DB::table('flowers')->where('product_type', 'Bouquet')->whereNotNull('component_stem_flower_id')->count());
         $this->assertSame(0, DB::table('flowers')->where('category', 'Mixed Flowers')->count());
         $this->assertSame(6, DB::table('flower_prices')->count());
+        foreach (DB::table('flowers')->where('product_type', 'Bouquet')->get() as $bouquetFlower) {
+            $stemFlower = DB::table('flowers')->find($bouquetFlower->component_stem_flower_id);
+            $this->assertSame('Stem', $stemFlower->product_type);
+            $this->assertSame($stemFlower->name, $bouquetFlower->name);
+            $this->assertSame($stemFlower->category, $bouquetFlower->category);
+            $this->assertSame($stemFlower->image_path, $bouquetFlower->image_path);
+            $batch = InventoryBatch::where('flower_id', $bouquetFlower->id)->firstOrFail();
+            $this->assertSame(12, (int) $batch->stems_per_bouquet);
+            $observation = BatchDailyObservation::where('batch_id', $batch->id)->orderBy('observation_date')->firstOrFail();
+            $this->assertSame($observation->opening_quantity * 12, $observation->stem_equivalent_opening_quantity);
+            $this->assertSame($observation->spoiled_quantity * 12, $observation->stem_equivalent_spoiled_quantity);
+        }
+        $stemFlower = DB::table('flowers')->where('product_type', 'Stem')->firstOrFail();
+        $stemBatch = InventoryBatch::where('flower_id', $stemFlower->id)->firstOrFail();
+        $stemPlan = app(\App\Services\SpoilagePredictionService::class)->plan([$stemBatch->id]);
+        $this->assertArrayHasKey($stemBatch->id, $stemPlan);
+        $this->assertSame(3600, $stemPlan[$stemBatch->id]['payload']['history'][0]['opening_quantity']);
+        $bouquetBatch = InventoryBatch::whereIn('flower_id', DB::table('flowers')
+            ->where('component_stem_flower_id', $stemFlower->id)->select('id'))->firstOrFail();
+        $this->assertSame([], app(\App\Services\SpoilagePredictionService::class)->plan([$bouquetBatch->id]));
         $this->assertSame(2076, BatchDailyObservation::count());
         $this->assertSame(0, BatchDailyObservation::where('source', '!=', 'SyntheticPresentation')->count());
         $this->assertSame(15, Order::count());
