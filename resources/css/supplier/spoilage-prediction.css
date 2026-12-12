@@ -802,7 +802,8 @@
 
 .prediction-search input:focus-visible,
 .prediction-length select:focus-visible,
-.prediction-view-btn:focus-visible,\n.prediction-refresh-btn:focus-visible,
+.prediction-view-btn:focus-visible,
+.prediction-refresh-btn:focus-visible,
 .prediction-table-scroll:focus-visible,
 #predictionTable_wrapper .page-link:focus-visible,
 .prediction-modal button:focus-visible {
