@@ -185,14 +185,45 @@ class BatchObservationTest extends TestCase
         $this->assertSame(2, BatchDailyObservation::count());
     }
 
+    public function test_bouquet_spoilage_contributes_stem_equivalents_without_double_deducting_stem_stock(): void
+    {
+        $stemBatch = $this->receive(100);
+        $bouquetFlower = Flower::create([
+            'code' => 'BQT-PAIR-001', 'name' => 'Rose Bouquet', 'product_type' => 'Bouquet',
+            'component_stem_flower_id' => $this->flower->id,
+            'category' => 'Roses', 'minimum_stock' => 1, 'description' => 'Paired test bouquet', 'status' => 'Active',
+        ]);
+        $bouquet = $this->receive(10, [
+            'flower_id' => $bouquetFlower->id, 'unit' => 'Bouquet', 'stems_per_bouquet' => 12,
+        ]);
+        $this->issue($bouquet, 2, 'Spoilage');
+        $this->at('2026-11-11 01:00:00');
+        $this->collector->collect('2026-11-10', '2026-11-10', actor: $this->actor);
+
+        $bouquetObservation = BatchDailyObservation::where('batch_id', $bouquet->id)->firstOrFail();
+        $this->assertSame(10, $bouquetObservation->opening_quantity);
+        $this->assertSame(2, $bouquetObservation->spoiled_quantity);
+        $this->assertSame(12, $bouquetObservation->stems_per_bouquet);
+        $this->assertSame(120, $bouquetObservation->stem_equivalent_opening_quantity);
+        $this->assertSame(24, $bouquetObservation->stem_equivalent_spoiled_quantity);
+        $this->assertSame(100, $stemBatch->fresh()->remaining_quantity);
+        $this->assertSame(1, InventoryMovement::where('flower_id', $this->flower->id)->count());
+
+        $stemPlan = app(SpoilagePredictionService::class)->plan([$stemBatch->id])[$stemBatch->id];
+        $this->assertSame(220, $stemPlan['payload']['history'][0]['opening_quantity']);
+        $this->assertSame(24, $stemPlan['payload']['history'][0]['spoiled_quantity']);
+        $this->assertSame([], app(SpoilagePredictionService::class)->plan([$bouquet->id]));
+    }
+
     public function test_stem_conversions_and_finished_bouquets_keep_distinct_base_units(): void
     {
         $stem = $this->receive(2, ['unit' => 'Bunch']);
         $this->flower = Flower::create([
             'code' => 'BQT-001', 'name' => 'Finished bouquet', 'product_type' => 'Bouquet',
+            'component_stem_flower_id' => $this->flower->id,
             'category' => 'Bouquet', 'minimum_stock' => 1, 'description' => 'Test', 'status' => 'Active',
         ]);
-        $bouquet = $this->receive(3, ['unit' => 'Bouquet']);
+        $bouquet = $this->receive(3, ['unit' => 'Bouquet', 'stems_per_bouquet' => 12]);
         $this->at('2026-11-11 01:00:00');
         $rows = $this->collector->collect('2026-11-10', '2026-11-10', actor: $this->actor);
         $this->assertSame(['Stem', 'Bouquet'], array_column($rows, 'base_unit'));
