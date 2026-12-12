@@ -378,6 +378,8 @@ class SpoilagePredictionService
      */
     private function histories(array $flowerIds, string $before): array
     {
+        $stemOpening = "COALESCE(batch_daily_observations.stem_equivalent_opening_quantity, CASE WHEN observed_flowers.product_type = 'Stem' THEN batch_daily_observations.opening_quantity END)";
+        $stemSpoiled = "COALESCE(batch_daily_observations.stem_equivalent_spoiled_quantity, CASE WHEN observed_flowers.product_type = 'Stem' THEN batch_daily_observations.spoiled_quantity END)";
         $rows = BatchDailyObservation::query()->toBase()
             ->join('flowers as observed_flowers', 'observed_flowers.id', '=', 'batch_daily_observations.flower_id')
             ->where(function ($query) use ($flowerIds): void {
@@ -387,11 +389,10 @@ class SpoilagePredictionService
             ->where('batch_daily_observations.is_complete', true)
             ->whereNull('batch_daily_observations.exclusion_reason')
             ->where('batch_daily_observations.observation_date', '<', $before)
-            ->whereNotNull('batch_daily_observations.stem_equivalent_opening_quantity')
-            ->whereNotNull('batch_daily_observations.stem_equivalent_spoiled_quantity')
-            ->where('batch_daily_observations.stem_equivalent_opening_quantity', '>', 0)
-            ->whereColumn('batch_daily_observations.stem_equivalent_spoiled_quantity', '<=', 'batch_daily_observations.stem_equivalent_opening_quantity')
-            ->selectRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, SUM(batch_daily_observations.stem_equivalent_opening_quantity) AS opening, SUM(batch_daily_observations.stem_equivalent_spoiled_quantity) AS spoiled")
+            ->whereRaw("{$stemOpening} > 0")
+            ->whereRaw("{$stemSpoiled} >= 0")
+            ->whereRaw("{$stemSpoiled} <= {$stemOpening}")
+            ->selectRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, SUM({$stemOpening}) AS opening, SUM({$stemSpoiled}) AS spoiled")
             ->groupByRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END, DATE(batch_daily_observations.observation_date)")
             ->orderBy('flower_id')->orderBy('calendar_date')->get();
 
