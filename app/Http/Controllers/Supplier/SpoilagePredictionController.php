@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Supplier;
 
 use App\Http\Controllers\Controller;
 use App\Models\InventoryBatch;
+use App\Services\BatchDayClosingService;
 use App\Services\SpoilagePredictionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,12 +57,39 @@ class SpoilagePredictionController extends Controller
     }
 
     // The browser sends one automatic POST after loading saved data.
-    public function refresh(Request $request, SpoilagePredictionService $service): JsonResponse
-    {
+    public function refresh(
+        Request $request,
+        BatchDayClosingService $closing,
+        SpoilagePredictionService $service
+    ): JsonResponse {
         $this->checkAccess($request);
 
-        return response()->json($service->refresh($request->user()))
-            ->header('Cache-Control', 'no-store');
+        // Complete missing or invalidated daily observations before forecasting.
+        // A bounded run can be continued by pressing the same button again.
+        $daily = $closing->close(actor: null, origin: 'Manual Refresh');
+        if ($daily['status'] !== 'success') {
+            return response()->json([
+                'daily' => $daily,
+                'dailyPending' => false,
+                'message' => 'Daily records could not be refreshed. Check the Laravel log and retry.',
+            ], $daily['status'] === 'busy' ? 409 : 422)->header('Cache-Control', 'no-store');
+        }
+
+        if ($daily['has_more'] ?? false) {
+            return response()->json([
+                'daily' => $daily,
+                'dailyPending' => true,
+                'message' => 'Some historical days remain. Refresh again to continue before updating predictions.',
+            ])->header('Cache-Control', 'no-store');
+        }
+
+        $predictions = $service->refresh($request->user());
+
+        return response()->json([
+            'daily' => $daily,
+            'dailyPending' => false,
+            'predictions' => $predictions,
+        ])->header('Cache-Control', 'no-store');
     }
 
     // Retain compatibility with the existing single-batch route and Tinker tests.
