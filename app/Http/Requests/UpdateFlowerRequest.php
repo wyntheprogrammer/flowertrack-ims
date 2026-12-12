@@ -29,7 +29,7 @@ class UpdateFlowerRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:150'],
             'product_type' => ['required', Rule::in([$this->route('flower')->product_type])],
-            'category' => ['required', Rule::in(['Roses', 'Sunflowers', 'Tulips', 'Lilies', 'Carnations', 'Gerberas', 'Fillers', 'Orchids', 'Mixed Flowers', 'Others'])],
+            'category' => ['required', Rule::in(['Roses', 'Sunflowers', 'Tulips', 'Lilies', 'Carnations', 'Gerberas', 'Fillers', 'Orchids', 'Chrysanthemums', 'Hydrangeas', 'Mixed Flowers', 'Others'])],
             'minimum_stock' => ['required', 'integer', 'min:1', 'max:4294967295'],
             'description' => ['required', 'string', 'max:5000'],
             'status' => ['required', Rule::in(['Active', 'Inactive'])],
