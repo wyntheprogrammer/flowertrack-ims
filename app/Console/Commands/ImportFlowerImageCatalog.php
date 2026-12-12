@@ -15,9 +15,10 @@ class ImportFlowerImageCatalog extends Command
 {
     protected $signature = 'flowers:import-catalog
         {archive : Path to FlowerTrack-Catalog-Bouquet-Mixed-Adjusted.zip}
-        {--dry-run : Preview matching and creation without changing the database or storage}';
+        {--dry-run : Preview matching and creation without changing the database or storage}
+        {--replace-existing : Retire the current catalog and activate this archive only after a complete import}';
 
-    protected $description = 'Import the categorized FlowerTrack image catalog and create missing bouquet products';
+    protected $description = 'Import the categorized FlowerTrack image catalog, with an optional safe replacement mode';
 
     public function handle(): int
     {
@@ -64,10 +65,29 @@ class ImportFlowerImageCatalog extends Command
             }
 
             $this->info('Catalog images found in manifest: '.count($rows));
-            $this->line('Mode: '.($this->option('dry-run') ? 'DRY RUN — no changes will be saved' : 'IMPORT'));
+            $mode = $this->option('dry-run') ? 'DRY RUN' : 'IMPORT';
+            if ($replaceExisting) {
+                $mode .= ' — SAFE REPLACEMENT';
+            }
+            $this->line('Mode: '.$mode);
 
-            $existing = Flower::query()->get(['id', 'code', 'name', 'product_type', 'category', 'image_path'])
+            $replaceExisting = (bool) $this->option('replace-existing');
+            $existingProducts = Flower::query()->get(['id', 'code', 'name', 'product_type', 'category', 'image_path']);
+
+            // Only products previously stored in the catalog image folder are eligible for re-matching.
+            // Legacy products remain intact for historical relationships and are retired after success.
+            if ($replaceExisting) {
+                $existingProducts = $existingProducts->filter(
+                    fn (Flower $flower): bool => str_starts_with((string) $flower->image_path, 'flowers/catalog/')
+                );
+            }
+
+            $existing = $existingProducts
                 ->groupBy(fn (Flower $flower): string => $this->matchKey($flower->name, $flower->category));
+            $productsToRetire = $replaceExisting
+                ? Flower::query()->where('status', Flower::STATUS_ACTIVE)->count()
+                : 0;
+            $replacementProductIds = [];
 
             $created = 0;
             $updated = 0;
@@ -117,16 +137,20 @@ class ImportFlowerImageCatalog extends Command
                 }
 
                 $oldImagePath = $match?->image_path;
+                $imageExistedBeforeImport = Storage::disk('public')->exists($imagePath);
                 try {
                     if (! Storage::disk('public')->put($imagePath, $bytes)) {
                         throw new RuntimeException("Unable to store {$filename} on the public disk.");
                     }
 
-                    DB::transaction(function () use ($match, $name, $category, $row, $imagePath): void {
+                    DB::transaction(function () use ($match, $name, $category, $row, $imagePath, $replaceExisting): void {
                         if ($match) {
                             $flower = Flower::query()->lockForUpdate()->findOrFail($match->id);
                             $flower->category = $category;
                             $flower->image_path = $imagePath;
+                            if ($replaceExisting) {
+                                $flower->status = Flower::STATUS_INACTIVE;
+                            }
                             $flower->save();
 
                             return;
@@ -140,7 +164,7 @@ class ImportFlowerImageCatalog extends Command
                             'minimum_stock' => 1,
                             'description' => $this->descriptionFor($name, $category, $row['flower_color']),
                             'image_path' => $imagePath,
-                            'status' => Flower::STATUS_ACTIVE,
+                            'status' => $replaceExisting ? Flower::STATUS_INACTIVE : Flower::STATUS_ACTIVE,
                         ]);
                         $flower->code = 'FLW-'.str_pad((string) $flower->id, 3, '0', STR_PAD_LEFT);
                         $flower->save();
@@ -154,14 +178,23 @@ class ImportFlowerImageCatalog extends Command
                         }
                     }
 
+                    $importedFlower = Flower::query()->where('image_path', $imagePath)->first();
+                    if ($replaceExisting && $importedFlower) {
+                        $replacementProductIds[] = $importedFlower->id;
+                    }
+
                     if ($match) {
                         $updated++;
                     } else {
                         $created++;
-                        $existing->put($key, collect([Flower::query()->where('image_path', $imagePath)->first()]));
+                        if ($importedFlower) {
+                            $existing->put($key, collect([$importedFlower]));
+                        }
                     }
                 } catch (Throwable $exception) {
-                    Storage::disk('public')->delete($imagePath);
+                    if (! $imageExistedBeforeImport) {
+                        Storage::disk('public')->delete($imagePath);
+                    }
                     report($exception);
                     $this->error("Failed {$filename}: {$exception->getMessage()}");
                     $failed++;
@@ -177,12 +210,30 @@ class ImportFlowerImageCatalog extends Command
                     ['Ambiguous matches requiring review', $ambiguous],
                     ['Images missing from archive', $missingImages],
                     ['Failed imports', $failed],
+                    ...($replaceExisting ? [['Existing active products to retire after success', $productsToRetire]] : []),
                 ]
             );
 
             if ($this->option('dry-run')) {
-                $this->comment('Run the same command without --dry-run to apply the import.');
+                $this->comment($replaceExisting
+                    ? 'Review the counts, then run with --replace-existing (without --dry-run) to apply the replacement.'
+                    : 'Run the same command without --dry-run to apply the import.');
             } else {
+                if ($replaceExisting && $failed === 0 && $missingImages === 0 && $ambiguous === 0) {
+                    DB::transaction(function () use ($replacementProductIds): void {
+                        Flower::query()->update(['status' => Flower::STATUS_INACTIVE]);
+
+                        if ($replacementProductIds !== []) {
+                            Flower::query()->whereIn('id', $replacementProductIds)
+                                ->update(['status' => Flower::STATUS_ACTIVE]);
+                        }
+                    });
+
+                    $this->info('Catalog replacement completed. Previous products were retained as Inactive; imported catalog products are Active.');
+                } elseif ($replaceExisting) {
+                    $this->warn('Replacement was not activated because the import had missing images, ambiguous matches, or failures. Existing products were not retired; newly imported products remain Inactive.');
+                }
+
                 $this->info('Import completed. No selling prices or inventory quantities were created.');
                 $this->comment('Run: php artisan storage:link (if the public storage symlink does not already exist).');
             }
