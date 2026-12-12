@@ -16,7 +16,7 @@ class BatchDayClosingService
      * Runs only when an administrator or supplier explicitly refreshes daily records,
      * or when the recovery Artisan command is invoked.
      *
-     * @return array{status: string, messages: array<int, string>}
+     * @return array{status: string, messages: array<int, string>, has_more?: bool}
      */
     public function close(bool $preview = false, ?User $actor = null, string $origin = 'Console'): array
     {
@@ -31,13 +31,14 @@ class BatchDayClosingService
         }
     }
 
-    /** @return array{status: string, messages: array<int, string>} */
+    /** @return array{status: string, messages: array<int, string>, has_more?: bool} */
     private function run(bool $preview, ?User $actor, string $origin): array
     {
         if (! Schema::hasColumn('batch_observation_closing_state', 'revision')
             || ! Schema::hasColumn('batch_daily_observations', 'source')) {
             return ['status' => 'unavailable', 'messages' => ['Day catch-up requires its migrations. Run php artisan migrate first.']];
         }
+
         $lock = null;
         if (! $preview) {
             $key = 'spoilage-day-closing:'.hash('sha256', config('database.default').':'.DB::connection()->getDatabaseName());
@@ -46,53 +47,74 @@ class BatchDayClosingService
                 return ['status' => 'busy', 'messages' => ['Another day-closing run is active; this run was skipped.']];
             }
         }
+
         try {
             $state = DB::table('batch_observation_closing_state')->where('id', 1)->first();
             if (! $state) {
                 return ['status' => 'failed', 'messages' => ['Day-closing activation checkpoint is missing; restore it before closing days.']];
             }
+
             Validator::make((array) $state, [
                 'started_on' => ['required', 'date_format:Y-m-d'],
                 'next_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:started_on'],
             ])->validate();
-            $through = CarbonImmutable::now(config('spoilage.observation_timezone'))->startOfDay()->subDay()->toDateString();
-            $limit = max(1, min(31, (int) config('spoilage.closing_catchup_days', 7)));
-            $date = CarbonImmutable::parse($state->next_date);
-            $processed = 0;
-            $messages = [$preview ? 'PREVIEW ONLY: no observations or checkpoint changes will be written.'
-                : 'Daily records are being reconciled against inventory movements through yesterday.'];
-            $collector = app(BatchObservationService::class);
-            while ($date->toDateString() <= $through && $processed < $limit) {
-                $day = $date->toDateString();
-                $checkpoint = DB::table('batch_observation_closing_state')->where('id', 1)->first();
-                if (! $checkpoint || (! $preview && $checkpoint->next_date !== $day)) {
-                    throw new \RuntimeException('Inventory changed the pending closing date; retry this run.');
-                }
-                $rows = $collector->collect($day, $day,
-                    actor: $preview ? null : $actor,
-                    automatic: ! $preview,
-                    origin: $origin);
-                $counts = array_count_values(array_column($rows, 'status'));
-                $messages[] = $day.': '.count($rows).' batch-days; '.json_encode($counts);
-                if (! $preview) {
-                    $advanced = DB::table('batch_observation_closing_state')
-                        ->where('id', 1)->where('next_date', $day)->where('revision', $checkpoint->revision)
-                        ->update(['next_date' => $date->addDay()->toDateString(),
-                            'revision' => DB::raw('revision + 1'), 'updated_at' => now()]);
-                    if ($advanced !== 1) {
-                        throw new \RuntimeException('The closing checkpoint changed during this run.');
-                    }
-                }
-                $date = $date->addDay();
-                $processed++;
-            }
-            if ($processed === 0) {
-                $messages[] = 'No completed days are pending. Collection starts on '.$state->started_on.'.';
-            } elseif ($date->toDateString() <= $through) {
-                $messages[] = 'More days remain. Run Refresh Daily Records again to continue from '.$date->toDateString().'.';
+
+            $through = CarbonImmutable::now(config('spoilage.observation_timezone'))->startOfDay()->subDay();
+            $from = CarbonImmutable::parse($state->next_date, config('spoilage.observation_timezone'));
+            if ($from->greaterThan($through)) {
+                return ['status' => 'success', 'messages' => ['No completed days are pending.'], 'has_more' => false];
             }
 
-            return ['status' => 'success', 'messages' => $messages, 'has_more' => $date->toDateString() <= $through];
+            $limit = max(1, min(31, (int) config('spoilage.closing_catchup_days', 7)));
+            $to = $from->addDays($limit - 1)->min($through);
+            $fromDate = $from->toDateString();
+            $toDate = $to->toDateString();
+            $messages = [$preview
+                ? 'PREVIEW ONLY: no observations or checkpoint changes will be written.'
+                : 'Daily records are being reconciled against inventory movements through '.$toDate.'.'];
+
+            // Rebuild each batch ledger once for the whole date range, not once per day.
+            // If collection fails partway through, the checkpoint stays put and the
+            // idempotent records can safely be verified again on the next refresh.
+            $rows = app(BatchObservationService::class)->collect(
+                $fromDate,
+                $toDate,
+                actor: $preview ? null : $actor,
+                automatic: ! $preview,
+                origin: $origin,
+            );
+
+            $byDate = collect($rows)->groupBy('date');
+            for ($date = $from; $date->toDateString() <= $toDate; $date = $date->addDay()) {
+                $day = $date->toDateString();
+                $dayRows = $byDate->get($day, collect());
+                $counts = array_count_values(array_column($dayRows->all(), 'status'));
+                $messages[] = $day.': '.count($dayRows).' batch-days; '.json_encode($counts);
+            }
+
+            $nextDate = $to->addDay()->toDateString();
+            if (! $preview) {
+                $advanced = DB::table('batch_observation_closing_state')
+                    ->where('id', 1)
+                    ->where('next_date', $fromDate)
+                    ->where('revision', $state->revision)
+                    ->update([
+                        'next_date' => $nextDate,
+                        'revision' => DB::raw('revision + 1'),
+                        'updated_at' => now(),
+                    ]);
+
+                if ($advanced !== 1) {
+                    throw new \RuntimeException('The closing checkpoint changed during this run. Refresh again to reconcile the new inventory activity.');
+                }
+            }
+
+            $hasMore = $nextDate <= $through->toDateString();
+            if ($hasMore) {
+                $messages[] = 'More days remain. Run Refresh Daily Records again to continue from '.$nextDate.'.';
+            }
+
+            return ['status' => 'success', 'messages' => $messages, 'has_more' => $hasMore];
         } finally {
             $lock?->release();
         }
