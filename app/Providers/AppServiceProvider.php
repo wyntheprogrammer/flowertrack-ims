@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Listeners\AuditAuthentication;
-use App\Listeners\CatchUpBatchObservations;
 use App\Models\InventoryMovement;
 use App\Observers\AuditObserver;
 use App\Observers\BatchObservationObserver;
@@ -29,6 +28,5 @@ class AppServiceProvider extends ServiceProvider
 
         // Record login, failed login, and logout.
         Event::subscribe(AuditAuthentication::class);
-        Event::subscribe(CatchUpBatchObservations::class);
     }
 }
