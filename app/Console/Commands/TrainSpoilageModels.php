@@ -21,10 +21,11 @@ class TrainSpoilageModels extends Command
 
             return self::FAILURE;
         }
-        $flowers = Flower::query()->when($id !== null, fn ($query) => $query->whereKey((int) $id))
+        $flowers = Flower::query()->where('product_type', Flower::TYPE_STEM)
+            ->when($id !== null, fn ($query) => $query->whereKey((int) $id))
             ->orderBy('id')->get();
         if ($flowers->isEmpty()) {
-            $this->error('No matching flowers were found.');
+            $this->error('No matching Stem products were found. Bouquet products are not trained directly.');
 
             return self::FAILURE;
         }
