@@ -7,12 +7,13 @@ use App\Models\InventoryBatch;
 use App\Models\Order;
 use App\Models\SalesRecord;
 use App\Models\User;
+use App\Services\SpoilagePredictionService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Database\Seeders\PresentationDemoSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Database\Seeders\PresentationDemoSeeder;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -43,9 +44,25 @@ class PresentationDemoSeederTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_default_seed_installs_images_and_restores_missing_files_without_duplicate_stock(): void
+    {
+        $disk = Storage::fake('public');
+        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->assertSame(195, DB::table('flowers')->where('product_type', 'Bouquet')->whereNotNull('component_stem_flower_id')->count());
+        $this->assertSame(25, DB::table('flowers')->where('product_type', 'Stem')->whereNull('image_path')->count());
+        $this->assertCount(195, $disk->files('flowers/ft195'));
+        $path = DB::table('flowers')->whereNotNull('image_path')->value('image_path');
+        $disk->delete($path);
+        $this->seed();
+        $disk->assertExists($path);
+        $this->assertSame(220, InventoryBatch::where('remaining_quantity', '>', 0)->count());
+        $this->assertSame(220, BatchDailyObservation::where('is_complete', false)->count());
+        $this->assertSame(23824, BatchDailyObservation::where('is_complete', true)->count());
+    }
+
     public function test_seed_is_reproducible_coherent_and_demo_accounts_use_normal_login(): void
     {
-        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->artisan('migrate:fresh', ['--seeder' => PresentationDemoSeeder::class])->assertSuccessful();
         $this->assertSame(7, User::count());
         $this->assertSame(6, DB::table('flowers')->count());
         $this->assertSame(3, DB::table('flowers')->where('product_type', 'Bouquet')->count());
@@ -67,12 +84,12 @@ class PresentationDemoSeederTest extends TestCase
         }
         $stemFlower = DB::table('flowers')->where('product_type', 'Stem')->firstOrFail();
         $stemBatch = InventoryBatch::where('flower_id', $stemFlower->id)->firstOrFail();
-        $stemPlan = app(\App\Services\SpoilagePredictionService::class)->plan([$stemBatch->id]);
+        $stemPlan = app(SpoilagePredictionService::class)->plan([$stemBatch->id]);
         $this->assertArrayHasKey($stemBatch->id, $stemPlan);
         $this->assertSame(3600, $stemPlan[$stemBatch->id]['payload']['history'][0]['opening_quantity']);
         $bouquetBatch = InventoryBatch::whereIn('flower_id', DB::table('flowers')
             ->where('component_stem_flower_id', $stemFlower->id)->select('id'))->firstOrFail();
-        $bouquetPlan = app(\App\Services\SpoilagePredictionService::class)->plan([$bouquetBatch->id]);
+        $bouquetPlan = app(SpoilagePredictionService::class)->plan([$bouquetBatch->id]);
         $this->assertArrayHasKey($bouquetBatch->id, $bouquetPlan);
         $this->assertSame($stemFlower->id, $bouquetPlan[$bouquetBatch->id]['training_flower_id']);
         $this->assertSame(3600, $bouquetPlan[$bouquetBatch->id]['payload']['history'][0]['opening_quantity']);
@@ -100,7 +117,7 @@ class PresentationDemoSeederTest extends TestCase
         }
         $counts = [InventoryBatch::count(), DB::table('inventory_movements')->count(), Order::count()];
         DB::table('cache')->delete();
-        $this->seed();
+        $this->seed(PresentationDemoSeeder::class);
         $this->assertSame($counts, [InventoryBatch::count(), DB::table('inventory_movements')->count(), Order::count()]);
         foreach (['admin', 'supplier', 'client1'] as $login) {
             $user = User::where('email', $login.'@demo.example.test')->firstOrFail();
@@ -123,7 +140,7 @@ class PresentationDemoSeederTest extends TestCase
     public function test_existing_seed_marker_still_synchronizes_catalog_and_removes_only_obsolete_mixed_images(): void
     {
         Storage::fake('public');
-        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->artisan('migrate:fresh', ['--seeder' => PresentationDemoSeeder::class])->assertSuccessful();
 
         $disk = Storage::disk('public');
         $disk->put('flowers/catalog/mixed-flowers-green-amber-bliss.jpeg', 'obsolete');
@@ -158,7 +175,7 @@ class PresentationDemoSeederTest extends TestCase
         $this->artisan('migrate')->assertSuccessful();
         $user = User::factory()->create();
         try {
-            $this->seed();
+            $this->seed(PresentationDemoSeeder::class);
             $this->fail('Existing accounts must never be overwritten.');
         } catch (RuntimeException $exception) {
             $this->assertStringContainsString('freshly migrated database', $exception->getMessage());

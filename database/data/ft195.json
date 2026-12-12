@@ -1,0 +1,2191 @@
+[
+  {
+    "name": "Red Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "White Rose",
+    "category": "Roses",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Sunflower",
+    "category": "Sunflowers",
+    "price": 5500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Pink Tulip",
+    "category": "Tulips",
+    "price": 6500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Pink Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Orange Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Hot Pink Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Peach Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Yellow Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Blue Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Pink Lily",
+    "category": "Lilies",
+    "price": 9500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Yellow Lily",
+    "category": "Lilies",
+    "price": 9500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Lavender Rose",
+    "category": "Roses",
+    "price": 3500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Pink Gerbera",
+    "category": "Gerberas",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Purple Tulip",
+    "category": "Tulips",
+    "price": 6500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Orange Tulip",
+    "category": "Tulips",
+    "price": 6500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "White Tulip",
+    "category": "Tulips",
+    "price": 6500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Purple Orchid",
+    "category": "Orchids",
+    "price": 8500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "White Chrysanthemum",
+    "category": "Others",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "White Orchid",
+    "category": "Orchids",
+    "price": 8500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Purple Chrysanthemum",
+    "category": "Others",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Yellow Chrysanthemum",
+    "category": "Others",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Orange Gerbera",
+    "category": "Gerberas",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Red Tulip",
+    "category": "Tulips",
+    "price": 6500,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Pink Carnation",
+    "category": "Carnations",
+    "price": 4000,
+    "stems": [],
+    "image": null
+  },
+  {
+    "name": "Pink Pearl",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-001-pink-pearl-pink-rose.jpeg",
+    "sha256": "dfb44bea71a7121ab1b2ab2682f52282cb83eb301feb37a923fb4d59df14b508"
+  },
+  {
+    "name": "Scarlet Ribbon",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-002-scarlet-ribbon-red-rose.jpeg",
+    "sha256": "2743f09a37e32ecc38d5b31296e78f05813cd0693af8f206236f3eeae91f0a20"
+  },
+  {
+    "name": "Berry Duet",
+    "category": "Roses",
+    "price": 125000,
+    "stems": [
+      "Pink Rose",
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-003-berry-duet-pink-rose.jpeg",
+    "sha256": "98ff6abb22dbf7c198e5d92577e52749e5899f38640b83f073d3322ea57ad0db"
+  },
+  {
+    "name": "Mocha Romance",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-004-mocha-romance-red-rose.jpeg",
+    "sha256": "eef49f0d793e6f6f9b436d14caa4d4a4c0e6a77c0c0b4bab3a1d359442e04de7"
+  },
+  {
+    "name": "Crimson Cascade",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-005-crimson-cascade-red-rose.jpeg",
+    "sha256": "001347b572af545ed6d727ade2eb9ec49feaac44eabaf504b0145d02d0f3c2c1"
+  },
+  {
+    "name": "Blush Heart",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-006-blush-heart-pink-rose.jpeg",
+    "sha256": "ea46dcae378be546287dfd7d5d2e174034f3662a954be6725a7073e74e54d8fd"
+  },
+  {
+    "name": "Powder Puff",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-007-powder-puff-pink-rose.jpeg",
+    "sha256": "0308f6df4f1a1ca2f260fd6195b310c28a235296f2296a063bb56c01b49adb6b"
+  },
+  {
+    "name": "Ivory Cloud",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-008-ivory-cloud-white-rose.jpeg",
+    "sha256": "2d62df519da14209d56d487b6dbc87aa00b0f06c119bf8c7c9d6d71689cf9294"
+  },
+  {
+    "name": "Pink Garden",
+    "category": "Mixed Flowers",
+    "price": 135000,
+    "stems": [
+      "Pink Rose",
+      "Pink Gerbera"
+    ],
+    "image": "flowers/ft195/bouquet-009-pink-garden-pink-rose.jpeg",
+    "sha256": "fb551856905cacb413c6133bcd4153d703c4a24c4c4caf8bdf34e99ceb8c12db"
+  },
+  {
+    "name": "Amber Forest",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Orange Rose"
+    ],
+    "image": "flowers/ft195/bouquet-010-amber-forest-orange-rose.jpeg",
+    "sha256": "1c0b195141e52db6f5830051fa2bb3009111a9600617a57e100893846430ac60"
+  },
+  {
+    "name": "Lavender Mist",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Pink Lily",
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-011-lavender-mist-pink-lily.jpeg",
+    "sha256": "55c221ac73e315df3c9a2244cc6b78aa8b05c2e951f2afb2c04c62c8c6eaa3c3"
+  },
+  {
+    "name": "Midnight Money Bouquet",
+    "category": "Roses",
+    "price": 115000,
+    "stems": [
+      "Red Rose",
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-012-midnight-money-bouquet-red-rose.jpeg",
+    "sha256": "7c56d95f68d00ec9502f3686aa3bb869617ff0698b0e301ae3f03f97cf70771a"
+  },
+  {
+    "name": "Pink Lily Garden",
+    "category": "Mixed Flowers",
+    "price": 125000,
+    "stems": [
+      "Pink Rose",
+      "Pink Lily"
+    ],
+    "image": "flowers/ft195/bouquet-013-pink-lily-garden-pink-rose.jpeg",
+    "sha256": "ff9c946111e3b6dd0e47b7083c537656a2536e4e997aa8187cefdfb96de51cb7"
+  },
+  {
+    "name": "Fuchsia Kiss",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-014-fuchsia-kiss-hot-pink-rose.jpeg",
+    "sha256": "eeadeccaff4b988d1fa85af2d3abd49fe82728a70d519228e7b9f6f09cc9d5e3"
+  },
+  {
+    "name": "Peach Velvet",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-015-peach-velvet-peach-rose.jpeg",
+    "sha256": "427ea3c90664f2b5ce29f43de0c433c7d40e5648a535ffd76bc85a7d7ff18766"
+  },
+  {
+    "name": "Sunshine Letter",
+    "category": "Sunflowers",
+    "price": 90000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-016-sunshine-letter-sunflower.jpeg",
+    "sha256": "7a3f161d932585a794cb271c06d23a4db5b03d036a4471c8700124a33ce3d037"
+  },
+  {
+    "name": "Ruby Snow",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-017-ruby-snow-red-rose.jpeg",
+    "sha256": "6a90082da5e572aefa9a391014994be4f63e81ae1af1b7d906ff7136a800f60e"
+  },
+  {
+    "name": "Ballet Slippers",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-018-ballet-slippers-pink-rose.jpeg",
+    "sha256": "bf58b72520672f84aa3e4f94e4db237924839085407e9d821dbc5f1525070896"
+  },
+  {
+    "name": "Winter Cherry",
+    "category": "Roses",
+    "price": 135000,
+    "stems": [
+      "White Rose",
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-019-winter-cherry-white-rose.jpeg",
+    "sha256": "bcb21dd8365576d491d0bc9917ddab87ad8d8065b06eff8e6912c1380a260929"
+  },
+  {
+    "name": "Golden Embrace",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-020-golden-embrace-red-rose.jpeg",
+    "sha256": "a815c1d196403445dee34d51039d265ce60a59888615cb513e4f714585d0a438"
+  },
+  {
+    "name": "Blue Frost",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-021-blue-frost-white-rose.jpeg",
+    "sha256": "4ef2ebc115553a9e19deafed1f3aa2bee0b92724a9bf373a43fce841c6b115bd"
+  },
+  {
+    "name": "Rose Meadow",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-022-rose-meadow-pink-rose.jpeg",
+    "sha256": "4545a290f5a2c10e2ab1ccb1eeea0cb66a2418b110a64972243cb2ff8323671c"
+  },
+  {
+    "name": "Lemon Crown",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-023-lemon-crown-yellow-rose.jpeg",
+    "sha256": "a4172bd8071eafa656ffa5eb5286b45637a72658434b3e55b37eb56024a7e7d2"
+  },
+  {
+    "name": "Navy Starlight",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-024-navy-starlight-white-rose.jpeg",
+    "sha256": "1c8c670e61c0d31daf8e05a67a3cc8e586ad7cdb52ed56439b714eeb5e62d879"
+  },
+  {
+    "name": "Ivory Teddy",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "White Rose",
+      "Pink Lily"
+    ],
+    "image": "flowers/ft195/bouquet-025-ivory-teddy-white-rose.jpeg",
+    "sha256": "ef81305a4e9744b0ce2c3d7cea2f5baf662dca3f3b4213b103e85fbfe4e47420"
+  },
+  {
+    "name": "Pastel Picnic",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Pink Gerbera",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-026-pastel-picnic-pink-gerbera.jpeg",
+    "sha256": "a08c00221e1e5edba8e30c18bb235deaadfede57b31ae31ecb789edad8ff2b23"
+  },
+  {
+    "name": "Crimson Pair",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-027-crimson-pair-red-rose.jpeg",
+    "sha256": "265f48d0615db9e57e2dc273582368aff2147140219cf6b7862aa78ded8b8f2d"
+  },
+  {
+    "name": "Stargazer Silk",
+    "category": "Lilies",
+    "price": 110000,
+    "stems": [
+      "Pink Lily"
+    ],
+    "image": "flowers/ft195/bouquet-028-stargazer-silk-pink-lily.jpeg",
+    "sha256": "7bd4b02fd1e504dc81d1a201a635063a4fb6264b2ef20ec589f07fac8a88895e"
+  },
+  {
+    "name": "Scarlet Garden",
+    "category": "Roses",
+    "price": 135000,
+    "stems": [
+      "Red Rose",
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-029-scarlet-garden-red-rose.jpeg",
+    "sha256": "86da51ccb20831c76b15dde414cb000f519a083deb994aa510e8fa7bc2b706f2"
+  },
+  {
+    "name": "Jewel Medley",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose",
+      "White Rose",
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-030-jewel-medley-red-rose.jpeg",
+    "sha256": "a26f6b0c22ad72263966cd4754bb2f9c64d5fd195fd16ab3bf923494442120fd"
+  },
+  {
+    "name": "Berry Baskets",
+    "category": "Roses",
+    "price": 105000,
+    "stems": [
+      "Pink Rose",
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-031-berry-baskets-pink-rose.jpeg",
+    "sha256": "ecb30756d77f1417ec760ef39472bc7b28c95e41258c30d552294d9697d44fa5"
+  },
+  {
+    "name": "Apricot Cream",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-032-apricot-cream-peach-rose.jpeg",
+    "sha256": "a8fe76a94261c2edee75a13abdfecfc7cc5a2889c7267ebe852d9d387079a796"
+  },
+  {
+    "name": "Peach Confetti",
+    "category": "Mixed Flowers",
+    "price": 125000,
+    "stems": [
+      "Pink Gerbera",
+      "Pink Carnation"
+    ],
+    "image": "flowers/ft195/bouquet-033-peach-confetti-pink-gerbera.jpeg",
+    "sha256": "e29c643084b7fe95f4b714ca54b89a8fd273853097ceac5b1c8c82cc597b4624"
+  },
+  {
+    "name": "Hot Pink Promise",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-034-hot-pink-promise-hot-pink-rose.jpeg",
+    "sha256": "bdef326c646456fa3e4738e06ffdf3a0491198dc4b9f54786015c44d4600b58a"
+  },
+  {
+    "name": "Coral Sunrise",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "Pink Gerbera",
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-035-coral-sunrise-pink-gerbera.jpeg",
+    "sha256": "218338b7e657bb175a5b9fc5ad5a94ebd4b0a094e75b7d87206992c0dcde059d"
+  },
+  {
+    "name": "Snowfall",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-036-snowfall-white-rose.jpeg",
+    "sha256": "6fbfd7acf0aae4c90d1b97391cd4a070f67776d69f758906e2cdd13faf1dfbf4"
+  },
+  {
+    "name": "Candy Floss",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-037-candy-floss-pink-rose.jpeg",
+    "sha256": "6b77afaf53fd1cd5b845da2f1142a8180614d2f90243fa554375389de13cea17"
+  },
+  {
+    "name": "Sapphire Sun",
+    "category": "Roses",
+    "price": 125000,
+    "stems": [
+      "Blue Rose",
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-038-sapphire-sun-blue-rose.jpeg",
+    "sha256": "ae072d82eb6354815bed7683fad36dbc196b4826d35cc43e7f946751fd6d73fa"
+  },
+  {
+    "name": "Ruby Spark",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-039-ruby-spark-red-rose.jpeg",
+    "sha256": "14952a60dc6241ea22f5e24b09fb47ab241ff63a4bd244163fb0b7500c46b497"
+  },
+  {
+    "name": "Honeycomb",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-040-honeycomb-yellow-rose.jpeg",
+    "sha256": "30a835006d1eaaaf4673625e28faa873c4df087b7d0ca42fce1a4142d8184d61"
+  },
+  {
+    "name": "Pink Sprigs",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-041-pink-sprigs-pink-rose.jpeg",
+    "sha256": "f9f6fe48401b014321505fd4192b6896b10991eb8da27b41089ca72329371ad8"
+  },
+  {
+    "name": "Cherry Blossom",
+    "category": "Roses",
+    "price": 115000,
+    "stems": [
+      "Red Rose",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-042-cherry-blossom-red-rose.jpeg",
+    "sha256": "97bd4ac70d5fc34af1fcb569a277ecfccdc25118589476a1104a7d4bb5d28124"
+  },
+  {
+    "name": "Vanilla Sky",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-043-vanilla-sky-white-rose.jpeg",
+    "sha256": "5ac607cf93ad64a246f4abe2ae2c879dc56d6779934c61a452680097274c698c"
+  },
+  {
+    "name": "Festival Lights",
+    "category": "Mixed Flowers",
+    "price": 150000,
+    "stems": [
+      "Pink Gerbera",
+      "Pink Carnation",
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-044-festival-lights-pink-gerbera.jpeg",
+    "sha256": "55323ddeb970c994a4f821c6ec14cda626eb4c07283dd4599eeffde6aacfb49b"
+  },
+  {
+    "name": "Rustic Blush",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-045-rustic-blush-pink-rose.jpeg",
+    "sha256": "2ef62fa8d17f63e2efb7d134aed58c8cbb1bed11a534825abb8187e5713efb53"
+  },
+  {
+    "name": "Berry Pocket",
+    "category": "Roses",
+    "price": 105000,
+    "stems": [
+      "Red Rose",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-046-berry-pocket-red-rose.jpeg",
+    "sha256": "ee121293e02d149836c8a5a2bd29be584b3469a5a3eb0b71634c9e8856122ab0"
+  },
+  {
+    "name": "Lemon Lily",
+    "category": "Lilies",
+    "price": 100000,
+    "stems": [
+      "Yellow Lily"
+    ],
+    "image": "flowers/ft195/bouquet-047-lemon-lily-yellow-lily.jpeg",
+    "sha256": "ed683a626870a088d123aa786f7b4a32e99b883e318b0710fe2752f647590dd3"
+  },
+  {
+    "name": "Kraft Valentine",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-048-kraft-valentine-red-rose.jpeg",
+    "sha256": "3fe4873299ffbdfd5e74d752868779a699185e72ad861a378cb982518d789b73"
+  },
+  {
+    "name": "Sunny Skies",
+    "category": "Sunflowers",
+    "price": 120000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-049-sunny-skies-sunflower.jpeg",
+    "sha256": "4daa238973d5647023387e60eb57cd0a7f2aab167bb49c8c46545bb0b9df0912"
+  },
+  {
+    "name": "Lilac Lace",
+    "category": "Roses",
+    "price": 95000,
+    "stems": [
+      "Pink Rose",
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-050-lilac-lace-pink-rose.jpeg",
+    "sha256": "bb10bdd9108194eb7192adb064f942117f7f5c0681003827369cf80d34d2e1a8"
+  },
+  {
+    "name": "Golden Buds",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Yellow Rose",
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-051-golden-buds-yellow-rose.jpeg",
+    "sha256": "6a01950395bb566fa2234695e724cd3087e8e805a02e6967e2991faf1edb0e49"
+  },
+  {
+    "name": "Violet Veil",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-052-violet-veil-lavender-rose.jpeg",
+    "sha256": "d93b253128633bd6d27b9dd0486d3f3eca423bbe2eadf1308fff89973cdaefe7"
+  },
+  {
+    "name": "Mauve Twilight",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-053-mauve-twilight-lavender-rose.jpeg",
+    "sha256": "667d6f855e5a96e97c220d1726bee911514f5248ad9bc9c8bd7d3f3117a42cac"
+  },
+  {
+    "name": "Vintage Pink",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-054-vintage-pink-pink-rose.jpeg",
+    "sha256": "a74af656cfdfb79781465ebd82bf273d0d9e36c47d4c35b985c1b11e21db0adb"
+  },
+  {
+    "name": "Plum Satin",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-055-plum-satin-lavender-rose.jpeg",
+    "sha256": "953012ed57fd0729015f8e4eee401f2e8510dcb5f0dcd735bce23e25acd33d5f"
+  },
+  {
+    "name": "Golden Harvest",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-056-golden-harvest-yellow-rose.jpeg",
+    "sha256": "aaaac01266dd5a742a86755c98adb99db728f7e784e091a4a754742e266333f0"
+  },
+  {
+    "name": "Ruby Tulips",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Red Rose",
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-057-ruby-tulips-red-rose.jpeg",
+    "sha256": "4bb3bb4f055e9eb1035f2672fe99b05c73b802008feaa75134932ab8d05bddff"
+  },
+  {
+    "name": "Black Tie",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-058-black-tie-red-rose.jpeg",
+    "sha256": "8f7b2c07d0bb20de81e6e598bbed4e347c3742efb9845c53ab75ddb5d817ffab"
+  },
+  {
+    "name": "Scarlet Newsprint",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-059-scarlet-newsprint-red-rose.jpeg",
+    "sha256": "18d5559d3c80c4b9703275026cc3576f39fecd17311046ef5da83962e3de914c"
+  },
+  {
+    "name": "Heart Box",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-060-heart-box-red-rose.jpeg",
+    "sha256": "ae473cd166cd99b885e8c84bc8016d7e38b8e1934fe41617d7b3fd4bb33196f2"
+  },
+  {
+    "name": "Peach Fan",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-061-peach-fan-peach-rose.jpeg",
+    "sha256": "099a1ca8e1a0af5a413bb4cc5a54e7137950b70f2b3efcf2fd6a6173e35cde99"
+  },
+  {
+    "name": "Sweetheart Wrap",
+    "category": "Roses",
+    "price": 115000,
+    "stems": [
+      "Red Rose",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-062-sweetheart-wrap-red-rose.jpeg",
+    "sha256": "cef3aa2256e037f799f436be35b2f07b7cacd1a95fdb2d98834a244fa57c2cec"
+  },
+  {
+    "name": "Sunflower Field",
+    "category": "Sunflowers",
+    "price": 110000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-063-sunflower-field-sunflower.jpeg",
+    "sha256": "a7ffe7e50957f58046ce502cb12761d377e4232974b247b906986893d28e17c9"
+  },
+  {
+    "name": "Sugar Clouds",
+    "category": "Roses",
+    "price": 135000,
+    "stems": [
+      "Pink Rose",
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-064-sugar-clouds-pink-rose.jpeg",
+    "sha256": "59ce232d06a5c75740f0dfdf08eebd070c82e0e102b73835e2583b6902a9231a"
+  },
+  {
+    "name": "Pink Mosaic",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-065-pink-mosaic-pink-rose.jpeg",
+    "sha256": "9c7c99ade24a560a3da8c2a75705af923545e5b53dd29cfe8cb4c7817697d282"
+  },
+  {
+    "name": "Magenta Crown",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-066-magenta-crown-hot-pink-rose.jpeg",
+    "sha256": "cb0991c1534ecff4988e5d1e54a800311e1624dcf7e19954a720498c26101f8d"
+  },
+  {
+    "name": "Silver Blush",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-067-silver-blush-pink-rose.jpeg",
+    "sha256": "dcc17b6a0dd2f2bd87a5d0d4edcb13499a04a836b33c518dcf9f1fde2d3fe1b5"
+  },
+  {
+    "name": "Burlap Ruby",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-068-burlap-ruby-red-rose.jpeg",
+    "sha256": "0255f134fb4641de7ad7e9cc180b8389bc59217466c827166e86a75ecc8d7cd0"
+  },
+  {
+    "name": "Spring Bud",
+    "category": "Tulips",
+    "price": 120000,
+    "stems": [
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-069-spring-bud-pink-tulip.jpeg",
+    "sha256": "a92fc093ef82470ad266757843c3097307fa3c61b090bdc26ec015f71e0ea6a4"
+  },
+  {
+    "name": "Blue Lagoon",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Blue Rose"
+    ],
+    "image": "flowers/ft195/bouquet-070-blue-lagoon-blue-rose.jpeg",
+    "sha256": "67c7d9596b3cc2a2d20d0016f5f9b184b2feeca3953f5774b2d930ca14426554"
+  },
+  {
+    "name": "Sunshine Duo",
+    "category": "Sunflowers",
+    "price": 90000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-071-sunshine-duo-sunflower.jpeg",
+    "sha256": "cea2477472957e5058b67f602cf0bbece33beac7f1f1048779f7f2d8ae4fce7b"
+  },
+  {
+    "name": "Raspberry Rush",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-072-raspberry-rush-hot-pink-rose.jpeg",
+    "sha256": "baf986a84a8efb657dcf0a10e519e1d23ae17e109a0e50e512bf08539c8657b4"
+  },
+  {
+    "name": "Cerise Glow",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-073-cerise-glow-hot-pink-rose.jpeg",
+    "sha256": "d2f1ca4a419a4d829e84cb2613596be61533b1bb18de91518c2f3c5615af88eb"
+  },
+  {
+    "name": "Champagne Fan",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-074-champagne-fan-peach-rose.jpeg",
+    "sha256": "e2de590dc52535450a8f4dce6a5139d34e36c745e09b98dc708c350e3ceea63a"
+  },
+  {
+    "name": "Purple Snow",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-075-purple-snow-white-rose.jpeg",
+    "sha256": "b5ed7620be9a648790ae647679eedffc3f8ba526a007aa55d16c2ba00165147b"
+  },
+  {
+    "name": "Violet Tulips",
+    "category": "Tulips",
+    "price": 90000,
+    "stems": [
+      "Purple Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-076-violet-tulips-purple-tulip.jpeg",
+    "sha256": "944c12d5dcdc050e98e4ce1a9bc70c6d6efb230f630fc730aa319d2d5c99e1ca"
+  },
+  {
+    "name": "Scarlet Spring",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Red Rose",
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-077-scarlet-spring-red-rose.jpeg",
+    "sha256": "d2e63fdce05c5c38dd20dce4c448dbcd38ea4add04b48d44118fdeaa001dba02"
+  },
+  {
+    "name": "Tangerine Tulips",
+    "category": "Tulips",
+    "price": 110000,
+    "stems": [
+      "Orange Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-078-tangerine-tulips-orange-tulip.jpeg",
+    "sha256": "31bccdf1468ab9884de9f51e9c5197991aef2c4f499f2b0cfc161430c8fbd967"
+  },
+  {
+    "name": "Soft Dawn",
+    "category": "Tulips",
+    "price": 120000,
+    "stems": [
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-079-soft-dawn-pink-tulip.jpeg",
+    "sha256": "9210caafee9217c0ba47491fe7101f9bd279906210ed18d735275402f635482f"
+  },
+  {
+    "name": "Sunflower Parade",
+    "category": "Sunflowers",
+    "price": 80000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-080-sunflower-parade-sunflower.jpeg",
+    "sha256": "09e519054937af22ce7d22651352b100fe372fce530dd38aa209be22177e240d"
+  },
+  {
+    "name": "Country Charm",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-081-country-charm-pink-rose.jpeg",
+    "sha256": "ca46be3c13459e109d0ca1860c11e838f9754e9dc2ebd5f427f3ac700fb0c317"
+  },
+  {
+    "name": "Ruby Mist",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-082-ruby-mist-red-rose.jpeg",
+    "sha256": "bdd89001f9702c098cd34f90d654fcbc2b0745e41703509c667bf9227db1ae90"
+  },
+  {
+    "name": "Wine Velvet",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-083-wine-velvet-red-rose.jpeg",
+    "sha256": "e31b6998cc8b94f2260cc6af7fbded0231472823712692aadf505d99c0f32fcb"
+  },
+  {
+    "name": "White Linen",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-084-white-linen-white-rose.jpeg",
+    "sha256": "64504955b38fe9161bc586796c2ecedac3ffff611be6d2342730035af7d8befb"
+  },
+  {
+    "name": "Crimson Heart",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-085-crimson-heart-red-rose.jpeg",
+    "sha256": "a08c444d1aad5ea5aa0482f2ceb173c084f945105b3e8403a7332fe70e2fffba"
+  },
+  {
+    "name": "Petal Dawn",
+    "category": "Tulips",
+    "price": 90000,
+    "stems": [
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-086-petal-dawn-pink-tulip.jpeg",
+    "sha256": "f1aa72145b127f47903f6022186fe439c5704f1f21f5a7abf7fc0b187dff085b"
+  },
+  {
+    "name": "Rustic Lace",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-087-rustic-lace-pink-rose.jpeg",
+    "sha256": "b2698a8d726b3e8eb95077812bf59593b3a00e8d48466d2f58903b6a0917b246"
+  },
+  {
+    "name": "Apricot Flame",
+    "category": "Tulips",
+    "price": 110000,
+    "stems": [
+      "Orange Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-088-apricot-flame-orange-tulip.jpeg",
+    "sha256": "e8bb13ea3e4278b2402bf35619c95f1588052bf768efc28af9f1f7e3bdb98fef"
+  },
+  {
+    "name": "Burgundy Lace",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-089-burgundy-lace-red-rose.jpeg",
+    "sha256": "f526cb70349f2119cf12fea3eb86a90f081c4b0b8c283c3d13ad9e8e6420dc66"
+  },
+  {
+    "name": "Red Gala",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-090-red-gala-red-rose.jpeg",
+    "sha256": "84292f2609dc786f306799231162e7e23b8a1a7cec7369df10c38439c05bb543"
+  },
+  {
+    "name": "Pink Radiance",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-091-pink-radiance-hot-pink-rose.jpeg",
+    "sha256": "8531ca9479cfefd0ba7da7f1a46adf6aba9315641ef3a1b7991cbede9cdad161"
+  },
+  {
+    "name": "Garnet Heart",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-092-garnet-heart-red-rose.jpeg",
+    "sha256": "5407db857fb74e6f8dfd2e0ef7d5abf36fa9d6852c348c66afd1e2e5f74a04b7"
+  },
+  {
+    "name": "Snow Ribbon",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-093-snow-ribbon-red-rose.jpeg",
+    "sha256": "9e84b590832d854d0c655f694d64587a2cccc355f4f3a2a8d289b9f024655767"
+  },
+  {
+    "name": "Ruby Gazette",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-094-ruby-gazette-red-rose.jpeg",
+    "sha256": "001befa6d67acec862ee34f333bb46197a95e57e49dbd2e0b63d9fa5a27ab042"
+  },
+  {
+    "name": "White Ruffles",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-095-white-ruffles-red-rose.jpeg",
+    "sha256": "b99bbc031748a6644188a2d993e8e20c4c9ba96899ef3f2a9ad5ba7f0b4da634"
+  },
+  {
+    "name": "Candy Carnival",
+    "category": "Roses",
+    "price": 105000,
+    "stems": [
+      "Hot Pink Rose",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-096-candy-carnival-hot-pink-rose.jpeg",
+    "sha256": "8bbfd9240a344455ea4a98b4d8e58dcd65fba4af4070ea0e8e1b15b961b96c96"
+  },
+  {
+    "name": "Peachy Pink",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-097-peachy-pink-pink-rose.jpeg",
+    "sha256": "c0b6867eb57bcdb1a251a614f386c81bb02b2d2c610226d9fd35a2db392d9f84"
+  },
+  {
+    "name": "Frosted Tulips",
+    "category": "Tulips",
+    "price": 110000,
+    "stems": [
+      "White Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-098-frosted-tulips-white-tulip.jpeg",
+    "sha256": "02c48de74caf088a9aefda12d6529fff392a3b26f9daa9108c7db13339ec760c"
+  },
+  {
+    "name": "Midnight Flame",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-099-midnight-flame-red-rose.jpeg",
+    "sha256": "dc016f05931c33a3e62afb5fcd03aead64a2c6d66721abb84bb58274ff8a886e"
+  },
+  {
+    "name": "Black Satin",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-100-black-satin-red-rose.jpeg",
+    "sha256": "d79aab959670886d95134ec28fc866e3e0d868a38af7e1ce252214a2c76607b4"
+  },
+  {
+    "name": "Blush Bow",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-101-blush-bow-pink-rose.jpeg",
+    "sha256": "bc425341976b93758442f637766c7cd6b2bd15ac3437706bec4e898f14145094"
+  },
+  {
+    "name": "Lilac Jewel",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-102-lilac-jewel-lavender-rose.jpeg",
+    "sha256": "714929d2f3c0689cf626b350022b7c3968862afbe020412be989c78b3ff237d0"
+  },
+  {
+    "name": "Sunlit Sky",
+    "category": "Sunflowers",
+    "price": 110000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-103-sunlit-sky-sunflower.jpeg",
+    "sha256": "16365b4efdd196c3b42bc4b6a0eddaf5571e82325801f2ca9c220b5ac9071b8a"
+  },
+  {
+    "name": "Pink Jubilee",
+    "category": "Roses",
+    "price": 135000,
+    "stems": [
+      "Hot Pink Rose",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-104-pink-jubilee-hot-pink-rose.jpeg",
+    "sha256": "78704569e675ccf5c7085cef3945cfac6668d429cab3f5ac7765932d6ff814f8"
+  },
+  {
+    "name": "Lavender Haze",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-105-lavender-haze-lavender-rose.jpeg",
+    "sha256": "2e058759713fdba60c1594a7a00579997e69d32795da61b618626d3f6fdec7b8"
+  },
+  {
+    "name": "Pink Rosette",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-106-pink-rosette-pink-rose.jpeg",
+    "sha256": "7af5857d65244407db516827320ebe27bff0ee21cc25835f3e2d46eaa3905740"
+  },
+  {
+    "name": "Velvet Heart",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-107-velvet-heart-red-rose.jpeg",
+    "sha256": "ebbc2253641b938dced81434b6cae6921a11ccd7932538ba6e878b0ef43fcab6"
+  },
+  {
+    "name": "Ruby Halo",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-108-ruby-halo-red-rose.jpeg",
+    "sha256": "ab6c97d6cc9f7967ef04f3b56a75d3701600dfd7c6e9665b864bcf27f9600724"
+  },
+  {
+    "name": "Ocean Spray",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Blue Rose"
+    ],
+    "image": "flowers/ft195/bouquet-109-ocean-spray-blue-rose.jpeg",
+    "sha256": "1d453e95467d257125bd87da3e7ad750c076fa92d48ec9d3f34b68f1bf4f5e30"
+  },
+  {
+    "name": "Winter Silk",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-110-winter-silk-white-rose.jpeg",
+    "sha256": "afbde046629926d8c51ac18a76a71560f5c6ceb81e0e706a9d48aff512f544b0"
+  },
+  {
+    "name": "Buttercream",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-111-buttercream-peach-rose.jpeg",
+    "sha256": "3a8c52e85754cf0dab7215d49197f2da10033a63ed815dac22745f79a9e8d375"
+  },
+  {
+    "name": "Pink Lantern",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-112-pink-lantern-hot-pink-rose.jpeg",
+    "sha256": "4f0b61608341fedf0ddd26223212602e2114732f63bcde2eff509adb5c6b327e"
+  },
+  {
+    "name": "Fuchsia Frost",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-113-fuchsia-frost-hot-pink-rose.jpeg",
+    "sha256": "f5ba4e20405d24fdb167ed6d228e211ef2f89ff05d37c1ae516b766b19642e76"
+  },
+  {
+    "name": "Rose Mist",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-114-rose-mist-pink-rose.jpeg",
+    "sha256": "0ad20f22e3eda3f1d714d0a282fe9770c9727ef37b16c2895d336e1ee34fdaf8"
+  },
+  {
+    "name": "Midnight Garden",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-115-midnight-garden-red-rose.jpeg",
+    "sha256": "c2a1624ff537246b5fcfb7d957917ab59b1ecd377e91346eb76abd8358c650d0"
+  },
+  {
+    "name": "Pink Lotus",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-116-pink-lotus-pink-rose.jpeg",
+    "sha256": "490460d93fdd4389d3e65db0ef4b761f2af6e9c6152fc7ffcd01daf1ed2d3048"
+  },
+  {
+    "name": "Harvest Gold",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-117-harvest-gold-yellow-rose.jpeg",
+    "sha256": "01e11096b6a358c9139863b3574f2d72f5960ab7a7a0cc78a6aca8221a2bb901"
+  },
+  {
+    "name": "Coral Fan",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-118-coral-fan-pink-rose.jpeg",
+    "sha256": "d1f98b650ae8e795939ce00bdf7281448016a2c450604685c39fc1306e4a4820"
+  },
+  {
+    "name": "Azure Bloom",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Blue Rose"
+    ],
+    "image": "flowers/ft195/bouquet-119-azure-bloom-blue-rose.jpeg",
+    "sha256": "9dfd8d922e15296bf0b5921d927b6c781d81ad73275cd981ed33c66e0b6aea9d"
+  },
+  {
+    "name": "Berry Eclipse",
+    "category": "Roses",
+    "price": 95000,
+    "stems": [
+      "Red Rose",
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-120-berry-eclipse-red-rose.jpeg",
+    "sha256": "7cc3e5c149025b1d786cbec4f5f49d4bc0a30bd02c87b39d3e44f4a7221ddff7"
+  },
+  {
+    "name": "Champagne Ruby",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-121-champagne-ruby-red-rose.jpeg",
+    "sha256": "f2f0d554e5f694af8aa26a6b76c14a94330d434b1a89e0b0b1982ef331224dcb"
+  },
+  {
+    "name": "Ivory Breeze",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-122-ivory-breeze-white-rose.jpeg",
+    "sha256": "200b3e2db35f21feec6061bf651d85c7c712f5367ea0ad210086736256184103"
+  },
+  {
+    "name": "Golden Garden",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-123-golden-garden-yellow-rose.jpeg",
+    "sha256": "4f553e87e2151020593d61db6b5e5622af1f15cfb0721798a34e696d8c100836"
+  },
+  {
+    "name": "Pink Aurora",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Hot Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-124-pink-aurora-hot-pink-rose.jpeg",
+    "sha256": "5e05c43b06b7351d79a852d9c6d0238cb630ad3756f481cdf67a7fc782350cc6"
+  },
+  {
+    "name": "Rose Sorbet",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-125-rose-sorbet-pink-rose.jpeg",
+    "sha256": "2b194972bb3ec51f6972df889348a236d54b2f783bebaf02bf01d4dea4d675ef"
+  },
+  {
+    "name": "Salmon Silk",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-126-salmon-silk-pink-rose.jpeg",
+    "sha256": "d9f914cabba3a179952820ddaf87bc06eec3d0eed23e4a39f6eb5d9c6e307991"
+  },
+  {
+    "name": "Garnet Frill",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-127-garnet-frill-red-rose.jpeg",
+    "sha256": "434b22ccd961bcae6fdf4c6760b9eeaa850884755782886ef3b21d559442ef25"
+  },
+  {
+    "name": "Scarlet Ruffles",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-128-scarlet-ruffles-red-rose.jpeg",
+    "sha256": "2c9bf85d77bc7249001439b5d6763546b0e8df47d066a63a3a93ae181de9bf1d"
+  },
+  {
+    "name": "Lime Blush",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-129-lime-blush-pink-rose.jpeg",
+    "sha256": "832c516132c1096ff4193a5c462da67f3e9d44ff2ecdf21efac1566b2fd3311f"
+  },
+  {
+    "name": "Ruby Cream",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-130-ruby-cream-red-rose.jpeg",
+    "sha256": "888b4668d2db42e34bd1b1468d1f9c71d0a5d2ec0dc94f9b7222adc5cf1d86fc"
+  },
+  {
+    "name": "Blue Horizon",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Blue Rose"
+    ],
+    "image": "flowers/ft195/bouquet-131-blue-horizon-blue-rose.jpeg",
+    "sha256": "fb0dd5133eec9691c75785a7392d703523fbb69fd512098633adc9548b8976f5"
+  },
+  {
+    "name": "Golden Burlap",
+    "category": "Roses",
+    "price": 100000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-132-golden-burlap-yellow-rose.jpeg",
+    "sha256": "263554ab5d39b2165501ec8a52edbed4b143d819edae0e400c63ade81685b3a6"
+  },
+  {
+    "name": "Dark Romance",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-133-dark-romance-red-rose.jpeg",
+    "sha256": "be3fe401348ba801ac4cc3ca3c28580d0e96370a1d8ebead562b60f32d4d2595"
+  },
+  {
+    "name": "Kraft Keepsake",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-134-kraft-keepsake-red-rose.jpeg",
+    "sha256": "cca24d825807575a4a41d59ddfc09101c3b143f32b2d74716d3d53f8de9395bf"
+  },
+  {
+    "name": "Onyx Roses",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-135-onyx-roses-red-rose.jpeg",
+    "sha256": "ea3d58bdfb7215aa67e487924908b95918d4a6db3f68ce6ebd62f71e597c3a54"
+  },
+  {
+    "name": "Lemon Lace",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Yellow Rose"
+    ],
+    "image": "flowers/ft195/bouquet-136-lemon-lace-yellow-rose.jpeg",
+    "sha256": "94fe5220163ee203ba360d48de0c367bcb0db4a892851cff35facaee07d1b4dd"
+  },
+  {
+    "name": "White Tribute Display",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "White Chrysanthemum",
+      "Yellow Lily"
+    ],
+    "image": "flowers/ft195/bouquet-137-white-tribute-display-white-chrysanthemum.jpeg",
+    "sha256": "5cb902cfcda9e3df7572144cab2fa3f9957fdcab8d4a2c92dcd896cc22004133"
+  },
+  {
+    "name": "Violet Satin",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-138-violet-satin-lavender-rose.jpeg",
+    "sha256": "e20983ad6c9edc9b6000cbbc8b772b3a079ce1e8c118f8e8dea7800c66de8af4"
+  },
+  {
+    "name": "Dusty Rose",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-139-dusty-rose-pink-rose.jpeg",
+    "sha256": "43e62730fd382de9624079a4a491d65b57d98f8f62922f3534d9d624ddb84ca0"
+  },
+  {
+    "name": "Amethyst Night",
+    "category": "Others",
+    "price": 80000,
+    "stems": [
+      "Purple Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-140-amethyst-night-purple-chrysanthemum.jpeg",
+    "sha256": "70c9f486e169d0cb2221813bcc1419154f4b039cf353ccbd22145079691e4e54"
+  },
+  {
+    "name": "Sunflower Smile",
+    "category": "Sunflowers",
+    "price": 90000,
+    "stems": [
+      "Sunflower"
+    ],
+    "image": "flowers/ft195/bouquet-141-sunflower-smile-sunflower.jpeg",
+    "sha256": "40e4004c5c14e86d98864a3d21bb8d6d818b85437f22bdc9914c3e7c169aa951"
+  },
+  {
+    "name": "Citrus Lily",
+    "category": "Lilies",
+    "price": 100000,
+    "stems": [
+      "Yellow Lily"
+    ],
+    "image": "flowers/ft195/bouquet-142-citrus-lily-yellow-lily.jpeg",
+    "sha256": "6f2485db2dac7498efd223db6f0fc216f1fedddbf0103f0249b5035fa5a84da1"
+  },
+  {
+    "name": "Wine Garden",
+    "category": "Roses",
+    "price": 110000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-143-wine-garden-red-rose.jpeg",
+    "sha256": "c8f0720591fe140d37778de0853c720dafd06eca1eddd05d3833395cbbf9aae1"
+  },
+  {
+    "name": "White Wreath Trio",
+    "category": "Others",
+    "price": 120000,
+    "stems": [
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-144-white-wreath-trio-white-chrysanthemum.jpeg",
+    "sha256": "24f60333d95116a3f7d0ed7dc91d5376f07aa97cd02f0ffe42f28bda8c495012"
+  },
+  {
+    "name": "Ivory Wreath",
+    "category": "Others",
+    "price": 80000,
+    "stems": [
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-145-ivory-wreath-white-chrysanthemum.jpeg",
+    "sha256": "83b862733692497c56b6f4d74c61f2c94cbd1a93eca1be87d69b38242c1ef295"
+  },
+  {
+    "name": "Tangerine Glow",
+    "category": "Tulips",
+    "price": 90000,
+    "stems": [
+      "Orange Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-146-tangerine-glow-orange-tulip.jpeg",
+    "sha256": "548a7146ba2dcc3939b9567e98a7c4d73f807deb57aa9506e85716997368a359"
+  },
+  {
+    "name": "Pink Promise",
+    "category": "Tulips",
+    "price": 100000,
+    "stems": [
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-147-pink-promise-pink-tulip.jpeg",
+    "sha256": "4da6abc86d724bbf201830fbcc7d24090fc9a3b039e35266e22ef2263c578302"
+  },
+  {
+    "name": "Garden Party",
+    "category": "Mixed Flowers",
+    "price": 125000,
+    "stems": [
+      "Pink Gerbera",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-148-garden-party-pink-gerbera.jpeg",
+    "sha256": "5cf6930300b923538c492a55eec108a42d4be4c87dcdfaf04c68a63cface9215"
+  },
+  {
+    "name": "Spring Garden",
+    "category": "Mixed Flowers",
+    "price": 135000,
+    "stems": [
+      "Pink Gerbera",
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-149-spring-garden-pink-gerbera.jpeg",
+    "sha256": "9195b9dca05b6cc028cb27600361a9ff62da7e047bd669bddcfce965616656c4"
+  },
+  {
+    "name": "Stargazer Ruby",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "Pink Lily",
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-150-stargazer-ruby-pink-lily.jpeg",
+    "sha256": "f0ac4281f15804cf3adc999e1edbd9c2b5b514dfe6ca07301fba4a20b5f0350c"
+  },
+  {
+    "name": "Pink Pom Garden",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Purple Chrysanthemum",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-151-pink-pom-garden-purple-chrysanthemum.jpeg",
+    "sha256": "4102b41129406d0b4884f2e6083922f3a23404e16bfc890c3b3991b7bb516878"
+  },
+  {
+    "name": "Orchid Cascade",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Pink Lily",
+      "Purple Orchid"
+    ],
+    "image": "flowers/ft195/bouquet-152-orchid-cascade-pink-lily.jpeg",
+    "sha256": "447896cc928002885aa047d7aa75b54d065a6bdad47208c813f75e66cb3ab6fc"
+  },
+  {
+    "name": "White Serenity",
+    "category": "Others",
+    "price": 110000,
+    "stems": [
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-153-white-serenity-white-chrysanthemum.jpeg",
+    "sha256": "8c8f28eece8321e4ea237ce933acc13946541010b35302cae25463450418c68c"
+  },
+  {
+    "name": "Orchid Tribute",
+    "category": "Mixed Flowers",
+    "price": 135000,
+    "stems": [
+      "Purple Orchid",
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-154-orchid-tribute-purple-orchid.jpeg",
+    "sha256": "b8ed489693018648d484aac4dca962fef995da7adcc3adec675d8c1e98485bac"
+  },
+  {
+    "name": "Sunset Basket",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "Pink Lily",
+      "Peach Rose"
+    ],
+    "image": "flowers/ft195/bouquet-155-sunset-basket-pink-lily.jpeg",
+    "sha256": "28b98e4b6c8dccfbeea5706a2f25acc0ffacdf875aafc7f4f7781997a9dc9714"
+  },
+  {
+    "name": "Orchid Duet",
+    "category": "Orchids",
+    "price": 90000,
+    "stems": [
+      "Purple Orchid"
+    ],
+    "image": "flowers/ft195/bouquet-156-orchid-duet-purple-orchid.jpeg",
+    "sha256": "4993e309ae0628518ce8732192f76794a1fa3eb8d928aa7214126e449f89f041"
+  },
+  {
+    "name": "Two Hearts",
+    "category": "Roses",
+    "price": 115000,
+    "stems": [
+      "Red Rose",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-157-two-hearts-red-rose.jpeg",
+    "sha256": "9c64f57633848a3987a9269c5a885a9233e09b3859dc59684cddb74be9f216aa"
+  },
+  {
+    "name": "Pink Tier",
+    "category": "Mixed Flowers",
+    "price": 125000,
+    "stems": [
+      "Purple Chrysanthemum",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-158-pink-tier-purple-chrysanthemum.jpeg",
+    "sha256": "32c232fcf8c2f957646b7f1d87585e2d25294c49a80712a55bf7bc80e06c3820"
+  },
+  {
+    "name": "Sunbeam Tribute",
+    "category": "Mixed Flowers",
+    "price": 135000,
+    "stems": [
+      "Sunflower",
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-159-sunbeam-tribute-sunflower.jpeg",
+    "sha256": "408ad231c148e0b2ccc0047317a936a3692927f59362ea01f1ce8ec235e1237e"
+  },
+  {
+    "name": "Orange Spark",
+    "category": "Tulips",
+    "price": 80000,
+    "stems": [
+      "Orange Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-160-orange-spark-orange-tulip.jpeg",
+    "sha256": "2c2056b97bb1a20df92e991c1e826e09f024ef92826568901d86b703738037db"
+  },
+  {
+    "name": "Stargazer Sunset",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Pink Lily",
+      "Pink Gerbera"
+    ],
+    "image": "flowers/ft195/bouquet-161-stargazer-sunset-pink-lily.jpeg",
+    "sha256": "73070087573bfcd769b27fb105f6badaca3e6786eb63d3e3a907a197c4a51f67"
+  },
+  {
+    "name": "Pink Star",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Pink Lily",
+      "Yellow Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-162-pink-star-pink-lily.jpeg",
+    "sha256": "9b965485ff781194d1489511d341b03bd5d7815a7ebc899e19457acef9891a93"
+  },
+  {
+    "name": "Lily Halo",
+    "category": "Lilies",
+    "price": 110000,
+    "stems": [
+      "Pink Lily"
+    ],
+    "image": "flowers/ft195/bouquet-163-lily-halo-pink-lily.jpeg",
+    "sha256": "59ac57cefc0d3a3881f3a8c899423a8cfe6ee7916afa18bf74c84abee2d59705"
+  },
+  {
+    "name": "Stargazer Festival",
+    "category": "Mixed Flowers",
+    "price": 150000,
+    "stems": [
+      "Pink Lily",
+      "Yellow Chrysanthemum",
+      "Purple Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-164-stargazer-festival-pink-lily.jpeg",
+    "sha256": "6a5a740dcd3def3072a949028107ac44ffa040015fe4a4e7423b342d6db6215b"
+  },
+  {
+    "name": "Lily Carnival",
+    "category": "Mixed Flowers",
+    "price": 110000,
+    "stems": [
+      "Pink Lily",
+      "Yellow Chrysanthemum",
+      "Purple Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-165-lily-carnival-pink-lily.jpeg",
+    "sha256": "9014f79d883f5bb82259e8aa362f87f19f872c64acc6afa8837a648ddfa2b212"
+  },
+  {
+    "name": "Pink Orbit",
+    "category": "Lilies",
+    "price": 90000,
+    "stems": [
+      "Pink Lily"
+    ],
+    "image": "flowers/ft195/bouquet-166-pink-orbit-pink-lily.jpeg",
+    "sha256": "e6e1bd0de3fef058a918779ab0546564898717089ccb97c66d6512b1b1d21931"
+  },
+  {
+    "name": "Stargazer Glow",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Pink Lily",
+      "Yellow Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-167-stargazer-glow-pink-lily.jpeg",
+    "sha256": "e0dc77287ac52fab4505bb00f737ad18fca5dce3f7732b491e7169b10a7e6414"
+  },
+  {
+    "name": "Lily Sunset",
+    "category": "Mixed Flowers",
+    "price": 125000,
+    "stems": [
+      "Pink Lily",
+      "Pink Gerbera"
+    ],
+    "image": "flowers/ft195/bouquet-168-lily-sunset-pink-lily.jpeg",
+    "sha256": "e89f6ee28f6a91b6e13a69566defcacb58c0fb5bcb41d493cbe364e03ae8b2e0"
+  },
+  {
+    "name": "Golden Lily",
+    "category": "Lilies",
+    "price": 120000,
+    "stems": [
+      "Yellow Lily"
+    ],
+    "image": "flowers/ft195/bouquet-169-golden-lily-yellow-lily.jpeg",
+    "sha256": "db5a41cde4c5888b716461d900cf794750599e9aeee6d4252ff478030be4956e"
+  },
+  {
+    "name": "Daisy Sunshine",
+    "category": "Others",
+    "price": 95000,
+    "stems": [
+      "White Chrysanthemum",
+      "Yellow Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-170-daisy-sunshine-white-chrysanthemum.jpeg",
+    "sha256": "54f66e30dad9660895639df9abb5d99c509ccd8e0183b3a705b6c1f37bcca925"
+  },
+  {
+    "name": "Ruby Stargazer",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Pink Lily",
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-171-ruby-stargazer-pink-lily.jpeg",
+    "sha256": "3a8d6814f292e13419a3f5352130b738f769dfa846702446d0c487b258b8f776"
+  },
+  {
+    "name": "White Garden",
+    "category": "Others",
+    "price": 100000,
+    "stems": [
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-172-white-garden-white-chrysanthemum.jpeg",
+    "sha256": "9906ab81d199e2b752ac7757612c5dbeb1a45072099bf0c4763604e5e9c669aa"
+  },
+  {
+    "name": "Pearl Orchids",
+    "category": "Orchids",
+    "price": 110000,
+    "stems": [
+      "White Orchid"
+    ],
+    "image": "flowers/ft195/bouquet-173-pearl-orchids-white-orchid.jpeg",
+    "sha256": "63ab148621f2eea27e39ebe2918026e0fa7c0bec27b8b292f2d3c84cea54eb80"
+  },
+  {
+    "name": "Classic Valentine",
+    "category": "Roses",
+    "price": 120000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-174-classic-valentine-red-rose.jpeg",
+    "sha256": "bac14f60d02b0978e4456c8a2bf4f551010df0b9fb344c4f1804b174445c014e"
+  },
+  {
+    "name": "Blush Whisper",
+    "category": "Roses",
+    "price": 80000,
+    "stems": [
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-175-blush-whisper-pink-rose.jpeg",
+    "sha256": "f9951809edffa2f1b0ae6e28731e73799abe9a0d504e0fb20655f600b466da50"
+  },
+  {
+    "name": "Scarlet Cloud",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-176-scarlet-cloud-red-rose.jpeg",
+    "sha256": "06be71b7702a2b2a1728015ed0544260c26b77cff9d161d04a79413601e4fd2b"
+  },
+  {
+    "name": "Heart of Roses",
+    "category": "Roses",
+    "price": 115000,
+    "stems": [
+      "Pink Rose",
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-177-heart-of-roses-pink-rose.jpeg",
+    "sha256": "711294ed51e21b8066f52fc39628c869a4d277222a3352c9bf89b81b0f769af3"
+  },
+  {
+    "name": "Pink Heart Lace",
+    "category": "Roses",
+    "price": 125000,
+    "stems": [
+      "Pink Rose",
+      "White Rose"
+    ],
+    "image": "flowers/ft195/bouquet-178-pink-heart-lace-pink-rose.jpeg",
+    "sha256": "69fee37f195dd570621fcefb9913d98caaa3542edb1b980e8c11a106e0a581ce"
+  },
+  {
+    "name": "Purple Spring",
+    "category": "Tulips",
+    "price": 120000,
+    "stems": [
+      "Purple Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-179-purple-spring-purple-tulip.jpeg",
+    "sha256": "4e29bb0755e35b3f09b908820cf5972f046834c935f04a485afa64ca1a8438e2"
+  },
+  {
+    "name": "Pink Lily Buds",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "Pink Rose",
+      "Pink Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-180-pink-lily-buds-pink-rose.jpeg",
+    "sha256": "e53bf4d782be3ba1f8f60b5c45b86a6ad62bdd33f817266501aa741cf7a96d6c"
+  },
+  {
+    "name": "Merlot Mist",
+    "category": "Roses",
+    "price": 90000,
+    "stems": [
+      "Red Rose"
+    ],
+    "image": "flowers/ft195/bouquet-181-merlot-mist-red-rose.jpeg",
+    "sha256": "00d27120bea039e589deeb478d9824986211d3d1b0dec793987888af130d17d0"
+  },
+  {
+    "name": "Peach Garden",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Pink Rose",
+      "Pink Lily"
+    ],
+    "image": "flowers/ft195/bouquet-182-peach-garden-pink-rose.jpeg",
+    "sha256": "e4405b31dd2d0496979fabd4b4562e4602fdbd2fd38ffa96744d6f99283d1630"
+  },
+  {
+    "name": "Ivory Garden",
+    "category": "Others",
+    "price": 110000,
+    "stems": [
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-183-ivory-garden-white-chrysanthemum.jpeg",
+    "sha256": "05f66c19809d74cdbbe6ef57b28a1f251da8eb54629d44139ce95b76a62b46e5"
+  },
+  {
+    "name": "Coral Meadow",
+    "category": "Mixed Flowers",
+    "price": 135000,
+    "stems": [
+      "Pink Rose",
+      "Pink Gerbera"
+    ],
+    "image": "flowers/ft195/bouquet-184-coral-meadow-pink-rose.jpeg",
+    "sha256": "70dab2a96b4cb799ff1ee4042868f4a35cff00e2dde4b9def6434e4b3a3001d9"
+  },
+  {
+    "name": "Orchid Waterfall",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "Purple Orchid",
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-185-orchid-waterfall-purple-orchid.jpeg",
+    "sha256": "884c47f6cf43341c3f92cf3fd0e14f9f8bb16ec3807698beeb994cfa180e3d6b"
+  },
+  {
+    "name": "Golden Tribute",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Sunflower",
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-186-golden-tribute-sunflower.jpeg",
+    "sha256": "2ed68fe5f337766bc710640b4f72bb47045665e9d7f769f56b0fb2b1c4baa22c"
+  },
+  {
+    "name": "Sunshine Stand",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "Sunflower",
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-187-sunshine-stand-sunflower.jpeg",
+    "sha256": "d070281da085839fda5ca8b976a2cdc04942572c0ff69d99d29c6c73bc87a7d0"
+  },
+  {
+    "name": "Garden Grace",
+    "category": "Mixed Flowers",
+    "price": 125000,
+    "stems": [
+      "Pink Rose",
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-188-garden-grace-pink-rose.jpeg",
+    "sha256": "1848c2cad73c7130ac2e6c7b9f5c47b34791572bffb5e29d8a0d25861d056611"
+  },
+  {
+    "name": "Snow Garden",
+    "category": "Others",
+    "price": 120000,
+    "stems": [
+      "White Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-189-snow-garden-white-chrysanthemum.jpeg",
+    "sha256": "a20705bd44aa194c4f9c2f90616a7697e68e8873d438dbb9d59b493a0173d0fe"
+  },
+  {
+    "name": "Pink Sunshine Basket",
+    "category": "Mixed Flowers",
+    "price": 95000,
+    "stems": [
+      "Pink Gerbera",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-190-pink-sunshine-basket-pink-gerbera.jpeg",
+    "sha256": "685c9e1771f995e86006e3e64fde4d016b170d74fabb07576c15580febbc7839"
+  },
+  {
+    "name": "Golden Basket",
+    "category": "Mixed Flowers",
+    "price": 105000,
+    "stems": [
+      "Yellow Chrysanthemum",
+      "Lavender Rose"
+    ],
+    "image": "flowers/ft195/bouquet-191-golden-basket-yellow-chrysanthemum.jpeg",
+    "sha256": "cb318499de5db6e96951b222e1a9ffcfc2c95dd07c5996208dfa283f3a0cb2c4"
+  },
+  {
+    "name": "White Lily Garden",
+    "category": "Mixed Flowers",
+    "price": 115000,
+    "stems": [
+      "White Chrysanthemum",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-192-white-lily-garden-white-chrysanthemum.jpeg",
+    "sha256": "8b9c308db0cee86fc71d2e8d7e0ac6c6fc716f80e0125d02cf2dc4973095a5e3"
+  },
+  {
+    "name": "Gerbera Palette",
+    "category": "Mixed Flowers",
+    "price": 140000,
+    "stems": [
+      "Orange Gerbera",
+      "Pink Gerbera",
+      "Yellow Chrysanthemum"
+    ],
+    "image": "flowers/ft195/bouquet-193-gerbera-palette-orange-gerbera.jpeg",
+    "sha256": "9a60d6827e5bae8d7cc6723a285b1d42c592d303916180f60b0c5086649fbd7d"
+  },
+  {
+    "name": "Tangerine Sunset",
+    "category": "Mixed Flowers",
+    "price": 135000,
+    "stems": [
+      "Orange Gerbera",
+      "Pink Rose"
+    ],
+    "image": "flowers/ft195/bouquet-194-tangerine-sunset-orange-gerbera.jpeg",
+    "sha256": "a4b05b54d7989a874efa74a41f56722c7d285419ddacc0a0e1f5be413bbdb8c8"
+  },
+  {
+    "name": "Cherry Tulips",
+    "category": "Tulips",
+    "price": 80000,
+    "stems": [
+      "Red Tulip"
+    ],
+    "image": "flowers/ft195/bouquet-195-cherry-tulips-red-tulip.jpeg",
+    "sha256": "f0cbd28619c8abe40ce931a02e9e006494ded032a6502fe2d557aca1a6eec8f2"
+  }
+]
