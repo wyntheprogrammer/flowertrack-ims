@@ -120,6 +120,25 @@ class BatchObservationTest extends TestCase
         $this->assertSame($originalValues, $record->fresh()->getRawOriginal());
     }
 
+    public function test_overlapping_collection_ranges_never_insert_duplicate_batch_days(): void
+    {
+        $batch = $this->receive();
+        $this->at('2026-11-13 01:00:00');
+
+        $this->collector->collect('2026-11-10', '2026-11-12', $batch->id, $this->actor);
+        $ids = BatchDailyObservation::where('batch_id', $batch->id)
+            ->orderBy('observation_date')->pluck('id')->all();
+
+        // Re-run a partially overlapping range, then the complete range again.
+        $this->collector->collect('2026-11-11', '2026-11-12', $batch->id, $this->actor);
+        $this->collector->collect('2026-11-10', '2026-11-12', $batch->id, $this->actor);
+
+        $this->assertSame(3, BatchDailyObservation::where('batch_id', $batch->id)->count());
+        $this->assertSame($ids, BatchDailyObservation::where('batch_id', $batch->id)
+            ->orderBy('observation_date')->pluck('id')->all());
+        $this->assertSame(3, AuditEvent::where('action', 'Daily Observation Collected')->count());
+    }
+
     public function test_spoilage_other_use_and_order_fulfillment_reconcile_separately(): void
     {
         $batch = $this->receive();
