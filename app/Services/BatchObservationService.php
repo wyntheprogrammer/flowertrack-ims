@@ -57,12 +57,17 @@ class BatchObservationService
                         $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($candidate->id);
                         $movements = $batch->movements()->with('operation')->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
                         $ledger = $this->ledger($batch, $flower, $movements);
+                        // Lock and load the date range once instead of issuing one SELECT per day.
+                        $existingRecords = BatchDailyObservation::query()
+                            ->where('batch_id', $batch->id)
+                            ->whereBetween('observation_date', [$from, $to])
+                            ->lockForUpdate()->get()
+                            ->keyBy(fn (BatchDailyObservation $record) => $record->observation_date->toDateString());
                         $rows = [];
                         for ($date = CarbonImmutable::parse($from); $date->toDateString() <= $to; $date = $date->addDay()) {
                             $day = $date->toDateString();
                             $values = $this->day($day, $ledger, $flower);
-                            $existing = BatchDailyObservation::query()->where('batch_id', $batch->id)
-                                ->whereDate('observation_date', $day)->lockForUpdate()->first();
+                            $existing = $existingRecords->get($day);
                             $status = ($values['is_complete'] ?? false) ? 'Ready' : 'Excluded';
                             if ($existing && $existing->source !== self::SOURCE) {
                                 $status = 'Preserved';
