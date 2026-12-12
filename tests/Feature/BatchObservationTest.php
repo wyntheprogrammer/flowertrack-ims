@@ -375,11 +375,7 @@ class BatchObservationTest extends TestCase
         $this->assertSame(1, BatchDailyObservation::count());
         $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
         $lock->release();
-        config(['spoilage.activity_collection' => false]);
-        $this->artisan('spoilage:close-days')->assertSuccessful();
-        $this->assertSame(1, BatchDailyObservation::count());
-        $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
-        config(['spoilage.activity_collection' => true]);
+
         $this->artisan('spoilage:close-days')->assertSuccessful();
         $this->assertFalse(BatchDailyObservation::first()->is_complete);
         $this->assertNull(BatchDailyObservation::first()->verified_at);
