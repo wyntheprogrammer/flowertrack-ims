@@ -78,7 +78,7 @@ class ImportFlowerImageCatalog extends Command
             $existingProducts = Flower::query()->get(['id', 'code', 'name', 'product_type', 'category', 'image_path']);
 
             // Only products previously stored in the catalog image folder are eligible for re-matching.
-            // Legacy products remain intact for historical relationships and are retired after success.
+            // Other products are candidates for replacement; records with transaction/inventory history are retained inactive.
             if ($replaceExisting) {
                 $existingProducts = $existingProducts->filter(
                     fn (Flower $flower): bool => str_starts_with((string) $flower->image_path, 'flowers/catalog/')
@@ -88,7 +88,10 @@ class ImportFlowerImageCatalog extends Command
             $existing = $existingProducts
                 ->groupBy(fn (Flower $flower): string => $this->matchKey($flower->name, $flower->category));
             $legacyProducts = $replaceExisting
-                ? Flower::query()->whereNotIn('image_path', Flower::query()->where('image_path', 'like', 'flowers/catalog/%')->select('image_path'))->get()
+                ? Flower::query()->where(function ($query): void {
+                    $query->whereNull('image_path')
+                        ->orWhere('image_path', 'not like', 'flowers/catalog/%');
+                })->get()
                 : collect();
             $productsSafeToDelete = $replaceExisting
                 ? $legacyProducts->filter(fn (Flower $flower): bool => ! $this->hasHistoricalReferences($flower->id))->count()
