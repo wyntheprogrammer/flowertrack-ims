@@ -80,6 +80,7 @@ class InventoryBackendTest extends TestCase
         );
         (require $migrationFiles[0])->up();
         (require database_path('migrations/2026_11_24_114410_remove_harvest_and_expiry_dates_from_inventory_batches_table.php'))->up();
+        (require database_path('migrations/2026_12_12_120000_add_bouquet_stem_tracking.php'))->up();
         $this->actor = User::forceCreate([
             'name' => 'Inventory Test Admin', 'email' => 'inventory@example.test',
             'password' => 'test-only-password', 'role' => User::ROLE_ADMIN,
@@ -243,7 +244,7 @@ class InventoryBackendTest extends TestCase
         $this->assertSame(12, $new->conversion_factor);
         $bouquet = $this->item('Bouquet');
         $result = $this->inventory->stockIn($this->receiptInput(2, [
-            'flower_id' => $bouquet->id, 'unit' => 'Bouquet',
+            'flower_id' => $bouquet->id, 'unit' => 'Bouquet', 'stems_per_bouquet' => 12,
         ]), $this->actor);
         $finished = InventoryBatch::findOrFail($result['batch_id']);
         $this->assertSame(1, $finished->conversion_factor);
@@ -252,6 +253,33 @@ class InventoryBackendTest extends TestCase
         $this->rejected(fn () => $this->inventory->stockIn($this->receiptInput(1, [
             'flower_id' => $bouquet->id, 'unit' => 'Stem',
         ]), $this->actor), 'unit');
+    }
+
+    public function test_bouquet_receipt_requires_batch_stem_count_and_spoilage_does_not_deduct_stem_stock(): void
+    {
+        $stemBatch = $this->receive(50);
+        $bouquet = $this->item('Bouquet');
+        $missingCount = $this->receiptInput(5, ['flower_id' => $bouquet->id, 'unit' => 'Bouquet']);
+        $this->rejected(fn () => $this->inventory->stockIn($missingCount, $this->actor), 'stems_per_bouquet');
+
+        $receipt = $this->receiptInput(5, [
+            'flower_id' => $bouquet->id, 'unit' => 'Bouquet', 'stems_per_bouquet' => 12,
+        ]);
+        $result = $this->inventory->stockIn($receipt, $this->actor);
+        $bouquetBatch = InventoryBatch::findOrFail($result['batch_id']);
+        $this->assertSame(12, $bouquetBatch->stems_per_bouquet);
+        $this->assertSame(12, InventoryMovement::where('batch_id', $bouquetBatch->id)->first()->metadata['receipt']['stems_per_bouquet']);
+
+        $this->inventory->stockOut([
+            'request_key' => (string) Str::uuid(), 'flower_id' => $bouquet->id,
+            'quantity' => 2, 'reason' => 'Spoilage', 'batch_id' => $bouquetBatch->id,
+            'remarks' => 'Two damaged finished bouquets.',
+        ], $this->actor);
+
+        $this->assertSame(3, $bouquetBatch->fresh()->remaining_quantity);
+        $this->assertSame(50, $stemBatch->fresh()->remaining_quantity);
+        $this->assertSame(1, InventoryMovement::where('flower_id', $this->flower->id)->count());
+        $this->assertSame(1, InventoryMovement::where('flower_id', $bouquet->id)->where('type', 'Stock-Out')->count());
     }
 
     /**
@@ -277,9 +305,20 @@ class InventoryBackendTest extends TestCase
      */
     private function item(string $type = 'Stem'): Flower
     {
+        $componentStemId = null;
+        if ($type === 'Bouquet') {
+            $component = Flower::forceCreate([
+                'code' => 'CMP-'.Str::ulid(), 'name' => 'Test Bouquet Component',
+                'product_type' => 'Stem', 'category' => 'Roses', 'minimum_stock' => 1,
+                'description' => 'Component Stem for test Bouquet.', 'status' => 'Active',
+            ]);
+            $componentStemId = $component->id;
+        }
+
         return Flower::forceCreate([
             'code' => 'TST-'.Str::ulid(), 'name' => 'Test '.$type,
-            'product_type' => $type, 'category' => 'Roses', 'minimum_stock' => 1,
+            'product_type' => $type, 'component_stem_flower_id' => $componentStemId,
+            'category' => 'Roses', 'minimum_stock' => 1,
             'description' => 'Isolated test item.', 'status' => 'Active',
         ]);
     }
