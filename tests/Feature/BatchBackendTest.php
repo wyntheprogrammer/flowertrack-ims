@@ -86,6 +86,7 @@ class BatchBackendTest extends TestCase
         (require database_path('migrations/2026_11_24_114410_remove_harvest_and_expiry_dates_from_inventory_batches_table.php'))->up();
         (require database_path('migrations/2026_11_14_144642_create_batch_daily_observations_table.php'))->up();
         (require database_path('migrations/2026_11_24_114411_remove_harvest_date_from_batch_daily_observations_table.php'))->up();
+        (require database_path('migrations/2026_12_12_120000_add_bouquet_stem_tracking.php'))->up();
         $this->actor = User::forceCreate([
             'name' => 'Inventory Test Admin', 'email' => 'inventory@example.test',
             'password' => 'test-only-password', 'role' => User::ROLE_ADMIN,
