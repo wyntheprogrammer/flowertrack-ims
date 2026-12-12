@@ -6,6 +6,7 @@
     <title>Sign In - FlowerTrack IMS</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('shared.media-tools')
 </head>
 
 <body>

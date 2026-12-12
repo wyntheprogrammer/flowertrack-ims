@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Assigned Deliveries') - FlowerTrack IMS</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('shared.media-tools')
 </head>
 <body>
     <div class="supplier-layout">

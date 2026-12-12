@@ -1,0 +1,48 @@
+img[src]:not(.ft-full){cursor:zoom-in}
+img[role=button]:focus-visible,.ft-control:focus-visible{outline:3px solid #42ad79;outline-offset:3px}
+body:has(.ft-viewer[open]){overflow:hidden}
+dialog.ft-viewer{position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-width:96vw;max-height:94dvh;border:0;padding:0;border-radius:16px;background:#101a16;color:white;box-shadow:0 20px 70px #0006}
+.ft-viewer::backdrop{background:#06160fd9}
+dialog.ft-viewer .ft-full{display:block;width:auto;height:auto;max-height:82dvh;max-width:94vw;object-fit:contain;margin:auto}
+.ft-caption{text-align:center;padding:10px 18px;font:500 15px/1.4 system-ui;max-width:90vw;overflow-wrap:anywhere}
+.ft-control{display:inline-grid;place-items:center;width:34px;height:34px;color:#155536;background:white;border:1px solid #d6e5db;border-radius:9px;font:22px/1 system-ui;cursor:pointer}
+.ft-control:disabled{opacity:.4;cursor:default}
+.ft-control:hover:enabled{background:#e6f4eb;color:#10462a}
+.ft-viewer .ft-control{position:absolute;top:12px;right:12px;background:#10221ddd;border:1px solid #ffffff75;color:white;border-radius:50%;width:40px;height:40px;font-size:27px}
+.ft-with-photo>.ft-photo{width:44px;height:44px;object-fit:cover;border-radius:10px;flex:0 0 auto;box-shadow:0 0 0 1px #103a241a}
+.ft-with-photo>[hidden],.modal table tr[hidden]{display:none!important}
+td.ft-with-photo>.ft-photo,.forecast-period-heading .ft-photo{float:left;margin-right:10px}
+.modal-title.ft-with-photo{display:flex;align-items:center;gap:12px}
+.modal-title.ft-with-photo>.ft-photo{width:56px;height:56px}
+.ft-pages{display:flex;align-items:center;gap:10px;margin:10px 0 18px;font-size:13px;font-variant-numeric:tabular-nums;color:#476054}
+.ft-count{margin-right:auto}
+.ft-current{font-weight:600}
+#auditViewModal .modal-content{border-radius:20px;border:0;color:#1b372d}
+#auditViewModal .modal-header,#auditViewModal .modal-footer{border-color:#e2ebe5;padding:16px 24px}
+#auditViewModal .modal-title{color:#14492f}
+#auditViewContent{padding:20px 24px;font-size:14px}
+.ft-summary{background:#edf7f0;border-radius:14px;padding:18px 20px;overflow-wrap:anywhere}
+.ft-summary small,.ft-meta dt,.ft-compare:first-of-type{color:#526e60;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.ft-summary h3{font-size:21px;font-weight:700;margin:8px 0;color:#104529}
+.ft-summary p,.ft-empty{color:#456254;margin:0;line-height:1.6}
+.ft-result{float:right;padding:5px 12px;font-size:12px;font-weight:700;color:#12643a;background:#d4eddb;border-radius:24px}
+.ft-result.bad{background:#ffe0dc;color:#992921}
+.ft-meta{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:18px;margin:22px 4px;overflow-wrap:anywhere}
+.ft-meta dd{font-weight:550;margin:4px 0 0}
+.ft-changes h4{font-size:16px;font-weight:700;margin:0 0 12px}
+.ft-compare{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;border-bottom:1px solid #e1eae4;font-size:13px}
+.ft-compare span{padding:11px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ft-compare span:first-child{font-weight:600}
+.ft-compare span:first-child::first-letter{text-transform:uppercase}
+.ft-compare:first-of-type,.ft-empty{background:#f3f7f5;border-radius:9px}
+.ft-empty{padding:16px}
+.ft-compare.changed span:last-child{background:#edf9f1;color:#105e32;font-weight:600}
+@media(max-width:600px){#auditViewContent{padding:12px}.ft-meta{grid-template-columns:1fr 1fr}.ft-compare span{padding:8px 5px}.ft-summary{padding:14px}.ft-control{min-width:32px}}
+/* Let the photo receive the click above the card's stretched product link. */
+.catalog-item .catalog-photo:has(img){z-index:1}
+.floral-hero::after,.home-hero-copy{pointer-events:none}
+.home-hero-copy :is(a,button,h1,p){pointer-events:auto}
+.ft-viewer .ft-link{display:block;color:white;text-decoration:underline;text-align:center;padding:8px 14px 12px}
+.ft-viewer [hidden]{display:none}
+#auditViewModal .audit-close{background:#155b38;color:#fff;border:1px solid #155b38;border-radius:9px;padding:9px 20px}
+#auditViewModal .audit-close:hover{background:#0f472b}

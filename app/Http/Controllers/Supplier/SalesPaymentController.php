@@ -11,6 +11,7 @@ use App\Models\FinanceOperation;
 use App\Models\Flower;
 use App\Models\OrderPayment;
 use App\Services\SalesPaymentService;
+use App\Support\CatalogPhotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +24,7 @@ class SalesPaymentController extends Controller
 
     public function index(): View
     {
-        return view('supplier.sales-payments');
+        return view('supplier.sales-payments', ['catalogPhotos' => CatalogPhotos::forPage(sales: true)]);
     }
 
     public function data(Request $request): JsonResponse

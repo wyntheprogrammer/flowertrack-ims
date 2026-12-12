@@ -6,6 +6,7 @@
     <title>@yield('title') · Gemma’s Flower Shop</title>
     @vite(['resources/css/storefront.css', 'resources/js/client/navigation.js'])
     @stack('page-assets')
+    @include('shared.media-tools')
 </head>
 <body id="top" class="shop-layout @yield('body-class')">
     <a class="visually-hidden-focusable shop-skip" href="#main">Skip to content</a>

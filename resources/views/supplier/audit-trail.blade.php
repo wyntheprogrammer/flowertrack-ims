@@ -86,11 +86,11 @@
          aria-labelledby="auditViewTitle"
          aria-hidden="true">
 
-        <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content audit-modal">
                 <div class="modal-header">
                     <h5 class="modal-title" id="auditViewTitle">
-                        Activity Details
+                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>Activity details
                     </h5>
 
                     <button type="button"

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\InventoryBatch;
 use App\Services\BatchDayClosingService;
 use App\Services\SpoilagePredictionService;
+use App\Support\CatalogPhotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,7 +17,7 @@ class SpoilagePredictionController extends Controller
     {
         $this->checkAccess($request);
 
-        return view('supplier.spoilage-prediction');
+        return view('supplier.spoilage-prediction', ['catalogPhotos' => CatalogPhotos::forPage()]);
     }
 
     // Show saved results immediately; freshness uses the complete input fingerprint.

@@ -13,6 +13,7 @@ use App\Models\InventoryMovement;
 use App\Models\InventoryReservation;
 use App\Models\InventoryUnitSetting;
 use App\Services\InventoryService;
+use App\Support\CatalogPhotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -24,7 +25,7 @@ class InventoryController extends Controller
      */
     public function index(): View
     {
-        return view('supplier.inventory');
+        return view('supplier.inventory', ['catalogPhotos' => CatalogPhotos::forPage()]);
     }
 
     /**

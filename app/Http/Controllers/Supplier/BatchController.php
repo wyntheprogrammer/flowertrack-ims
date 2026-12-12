@@ -8,6 +8,7 @@ use App\Models\Flower;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Services\InventoryService;
+use App\Support\CatalogPhotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -19,7 +20,7 @@ class BatchController extends Controller
      */
     public function index(): View
     {
-        return view('supplier.batches');
+        return view('supplier.batches', ['catalogPhotos' => CatalogPhotos::forPage()]);
     }
 
     /**
