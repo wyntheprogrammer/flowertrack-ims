@@ -549,6 +549,23 @@ class PresentationDemoSeeder extends Seeder
                     'updated_at' => $verifiedAt,
                 ];
 
+                foreach ([
+                    ['Spoilage', $spoiled, 'Synthetic daily spoilage; not an actual business loss.'],
+                    ['Other use', $released, 'Synthetic daily release; not a customer order or sale.'],
+                ] as [$reason, $quantity, $remarks]) {
+                    if ($quantity > 0) {
+                        DB::table('inventory_movements')->insert([
+                            'operation_id' => $operationId, 'batch_id' => $batchId,
+                            'flower_id' => $flower->id, 'type' => 'Stock-Out',
+                            'quantity' => -$quantity, 'remarks' => $remarks,
+                            'metadata' => json_encode([
+                                'reason' => $reason, 'source' => 'SyntheticPresentation', 'synthetic' => true,
+                            ], JSON_THROW_ON_ERROR),
+                            'created_at' => $verifiedAt, 'updated_at' => $verifiedAt,
+                        ]);
+                    }
+                }
+
                 if (count($observations) >= 200) {
                     DB::table('batch_daily_observations')->insert($observations);
                     $observations = [];
@@ -560,32 +577,6 @@ class PresentationDemoSeeder extends Seeder
             }
 
             $closedAt = $end->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
-            foreach ([
-                ['Spoilage', $totalSpoiled, 'Synthetic daily spoilage total; not an actual business loss.'],
-                ['Other use', $totalReleased, 'Synthetic daily release total; not a customer-order deduction or sale.'],
-            ] as [$reason, $quantity, $remarks]) {
-                if ($quantity < 1) {
-                    continue;
-                }
-                DB::table('inventory_movements')->insert([
-                    'operation_id' => $operationId,
-                    'batch_id' => $batchId,
-                    'flower_id' => $flower->id,
-                    'type' => 'Stock-Out',
-                    'quantity' => -$quantity,
-                    'remarks' => $remarks,
-                    'metadata' => json_encode([
-                        'reason' => $reason,
-                        'source' => 'SyntheticPresentation',
-                        'synthetic' => true,
-                        'from' => $start->toDateString(),
-                        'through' => $end->toDateString(),
-                    ], JSON_THROW_ON_ERROR),
-                    'created_at' => $closedAt,
-                    'updated_at' => $closedAt,
-                ]);
-            }
-
             DB::table('inventory_batches')->where('id', $batchId)->update([
                 'remaining_quantity' => $closing,
                 'updated_at' => $closedAt,
