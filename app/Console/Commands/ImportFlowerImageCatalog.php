@@ -163,14 +163,14 @@ class ImportFlowerImageCatalog extends Command
                             $flower->save();
                         } else {
                             $flower = Flower::query()->create([
-                            'code' => 'TMP-'.Str::ulid(),
-                            'name' => $name,
-                            'product_type' => Flower::TYPE_BOUQUET,
-                            'category' => $category,
-                            'minimum_stock' => 3,
-                            'description' => $this->descriptionFor($name, $category, $row['flower_color']),
-                            'image_path' => $imagePath,
-                            'status' => $replaceExisting ? Flower::STATUS_INACTIVE : Flower::STATUS_ACTIVE,
+                                'code' => 'TMP-'.Str::ulid(),
+                                'name' => $name,
+                                'product_type' => Flower::TYPE_BOUQUET,
+                                'category' => $category,
+                                'minimum_stock' => 3,
+                                'description' => $this->descriptionFor($name, $category, $row['flower_color']),
+                                'image_path' => $imagePath,
+                                'status' => $replaceExisting ? Flower::STATUS_INACTIVE : Flower::STATUS_ACTIVE,
                             ]);
                             $flower->code = 'FLW-'.str_pad((string) $flower->id, 3, '0', STR_PAD_LEFT);
                             $flower->save();
@@ -287,7 +287,9 @@ class ImportFlowerImageCatalog extends Command
                     $this->warn('Replacement was not finalized because the import had missing images, ambiguous matches, or failures. Existing catalog remains available; new products remain Inactive.');
                 }
 
-                $this->info('Import completed. No selling prices or inventory quantities were created.');
+                $this->info($replaceExisting
+                    ? 'Import completed. Sample selling prices and opening inventory were recorded for products missing those values.'
+                    : 'Import completed. No selling prices or inventory quantities were created.');
                 $this->comment('Run: php artisan storage:link (if the public storage symlink does not already exist).');
             }
 
@@ -416,8 +418,9 @@ class ImportFlowerImageCatalog extends Command
 
     private function createSampleOpeningStock(Flower $flower): void
     {
-        if (InventoryOperation::query()->where('flower_id', $flower->id)
-            ->where('kind', 'CatalogOpeningStock')->exists()) {
+        if (InventoryBatch::query()->where('flower_id', $flower->id)->exists()
+            || InventoryOperation::query()->where('flower_id', $flower->id)
+                ->where('kind', 'CatalogOpeningStock')->exists()) {
             return;
         }
 
