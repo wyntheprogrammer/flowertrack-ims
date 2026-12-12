@@ -9,9 +9,9 @@ use Throwable;
 
 class TrainSpoilageModels extends Command
 {
-    protected $signature = 'spoilage:train {flower_id? : Train a single flower by ID}';
+    protected $signature = 'spoilage:train {flower_id? : Train a single Stem product by ID}';
 
-    protected $description = 'Select and evaluate a spoilage ARIMA order using completed history for each flower';
+    protected $description = 'Select and evaluate a spoilage ARIMA order using Stem-equivalent completed history';
 
     public function handle(SpoilagePredictionService $predictions): int
     {
