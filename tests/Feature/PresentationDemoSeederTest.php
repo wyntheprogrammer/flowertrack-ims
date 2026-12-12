@@ -123,5 +123,6 @@ class PresentationDemoSeederTest extends TestCase
         }
         fclose($file);
         $this->assertSame(6, $count);
+        $this->assertSame(4, count(array_filter($types, fn (string $type): bool => $type === 'Bouquet')));\n        $this->assertSame(2, count(array_filter($types, fn (string $type): bool => $type === 'Stem')));
     }
 }
