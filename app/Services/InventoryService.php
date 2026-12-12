@@ -35,6 +35,7 @@ class InventoryService
                 if ($flower->status !== 'Active') {
                     $this->invalid('flower_id', 'Only active items can receive new stock.');
                 }
+                $stemsPerBouquet = $this->validateStemsPerBouquet($flower, $payload['stems_per_bouquet'] ?? null);
                 $factor = $this->factor($flower, $payload['unit']);
                 $initial = $this->convertedQuantity($payload['quantity'], $factor);
                 $this->checkTotal($this->onHand($flower->id) + $initial);
@@ -46,6 +47,7 @@ class InventoryService
                     'received_quantity' => $payload['quantity'],
                     'receiving_unit' => $payload['unit'],
                     'conversion_factor' => $factor,
+                    'stems_per_bouquet' => $stemsPerBouquet,
                     'initial_quantity' => $initial,
                     'remaining_quantity' => $initial,
                     'spoiled' => false,
@@ -82,6 +84,9 @@ class InventoryService
                     $this->invalid('batch_id', 'A spoiled receipt cannot be corrected.');
                 }
                 $before = $this->receiptSnapshot($locked);
+                $stemsPerBouquet = $this->validateStemsPerBouquet(
+                    $flower, $payload['stems_per_bouquet'] ?? $locked->stems_per_bouquet
+                );
                 $factor = $payload['unit'] === $locked->receiving_unit
                     ? (int) $locked->conversion_factor
                     : $this->factor($flower, $payload['unit']);
@@ -102,6 +107,7 @@ class InventoryService
                     'received_quantity' => $payload['quantity'],
                     'receiving_unit' => $payload['unit'],
                     'conversion_factor' => $factor,
+                    'stems_per_bouquet' => $stemsPerBouquet,
                     'initial_quantity' => $initial,
                     'remaining_quantity' => $remaining,
                     'remarks' => $payload['remarks'],
@@ -395,7 +401,32 @@ class InventoryService
             'unit' => $input['unit'],
             'received' => $input['received'],
             'remarks' => $this->text($input['remarks'] ?? null),
+            'stems_per_bouquet' => isset($input['stems_per_bouquet']) ? (int) $input['stems_per_bouquet'] : null,
         ];
+    }
+
+    /**
+     * Validate the batch-specific component count and explicit product pairing.
+     */
+    private function validateStemsPerBouquet(Flower $flower, ?int $count): ?int
+    {
+        if ($flower->product_type === Flower::TYPE_BOUQUET) {
+            $component = $flower->componentStem;
+            if (! $component || $component->product_type !== Flower::TYPE_STEM) {
+                $this->invalid('flower_id', 'This Bouquet must be linked to its matching Stem product before receiving stock.');
+            }
+            if ($count === null || $count < 1 || $count > 1000000) {
+                $this->invalid('stems_per_bouquet', 'Enter the positive number of Stems contained in each Bouquet (1 to 1,000,000).');
+            }
+            return $count;
+        }
+        if ($flower->product_type !== Flower::TYPE_STEM) {
+            $this->invalid('flower_id', 'This item has an unsupported product type.');
+        }
+        if ($count !== null) {
+            $this->invalid('stems_per_bouquet', 'Stem products do not use a Bouquet stem count.');
+        }
+        return null;
     }
 
     /**
@@ -505,6 +536,7 @@ class InventoryService
             'quantity' => (int) $batch->received_quantity,
             'unit' => $batch->receiving_unit,
             'factor' => (int) $batch->conversion_factor,
+            'stems_per_bouquet' => $batch->stems_per_bouquet === null ? null : (int) $batch->stems_per_bouquet,
             'initial' => (int) $batch->initial_quantity,
             'remaining' => (int) $batch->remaining_quantity,
             'remarks' => $batch->remarks,
