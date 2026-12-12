@@ -97,6 +97,7 @@ class SpoilageAutoRefreshTest extends TestCase
             $this->assertCount(1, $files);
             (require $files[0])->up();
         }
+        (require database_path('migrations/2026_12_12_120000_add_bouquet_stem_tracking.php'))->up();
         $this->actor = User::forceCreate([
             'name' => 'Forecast Admin', 'email' => 'forecast@example.test',
             'password' => 'test-password-only', 'role' => 'admin',
