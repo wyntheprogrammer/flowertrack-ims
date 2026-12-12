@@ -118,6 +118,39 @@ class PresentationDemoSeederTest extends TestCase
         }
     }
 
+    public function test_existing_seed_marker_still_synchronizes_catalog_and_removes_only_obsolete_mixed_images(): void
+    {
+        Storage::fake('public');
+        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+
+        $disk = Storage::disk('public');
+        $disk->put('flowers/catalog/mixed-flowers-green-amber-bliss.jpeg', 'obsolete');
+        $disk->put('flowers/catalog/mixed-flowers-green-amber-ripple.jpeg', 'obsolete');
+        $disk->put('flowers/catalog/mixed-flowers-green-coral-cascade.jpeg', 'obsolete');
+        $disk->put('flowers/catalog/keep-this-image.jpeg', 'unrelated');
+
+        $countsBefore = [
+            DB::table('flowers')->count(),
+            DB::table('inventory_batches')->count(),
+            DB::table('inventory_movements')->count(),
+            DB::table('orders')->count(),
+        ];
+
+        $this->seed(PresentationDemoSeeder::class);
+
+        $disk->assertMissing('flowers/catalog/mixed-flowers-green-amber-bliss.jpeg');
+        $disk->assertMissing('flowers/catalog/mixed-flowers-green-amber-ripple.jpeg');
+        $disk->assertMissing('flowers/catalog/mixed-flowers-green-coral-cascade.jpeg');
+        $disk->assertExists('flowers/catalog/keep-this-image.jpeg');
+
+        $this->assertSame($countsBefore, [
+            DB::table('flowers')->count(),
+            DB::table('inventory_batches')->count(),
+            DB::table('inventory_movements')->count(),
+            DB::table('orders')->count(),
+        ]);
+    }
+
     public function test_seed_refuses_nonempty_database_without_deleting_anything(): void
     {
         $this->artisan('migrate')->assertSuccessful();
