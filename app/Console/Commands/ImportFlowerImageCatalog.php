@@ -230,7 +230,7 @@ class ImportFlowerImageCatalog extends Command
                         ['Existing products safe to replace/delete after success', $productsSafeToDelete],
                         ['Existing products retained for transaction/inventory history', $productsRetainedForHistory],
                         ['Sample selling price', 'Category-based PHP price tiers'],
-                        ['Sample opening inventory', '10 Bouquets per product'],
+                        ['Sample opening inventory', '250 Bouquets per product'],
                     ] : []),
                 ]
             );
@@ -424,8 +424,8 @@ class ImportFlowerImageCatalog extends Command
             return;
         }
 
-        $quantity = 10;
-        $remarks = 'Sample opening inventory from catalog import; replace with actual received stock before live operations.';
+        $quantity = 250;
+        $remarks = 'Sample opening inventory from catalog import; 250 Bouquets per product. Replace with actual received stock before live operations.';
         $operation = InventoryOperation::query()->create([
             'request_key' => (string) Str::uuid(),
             'payload_hash' => hash('sha256', 'catalog-opening-stock|'.$flower->id.'|'.$quantity),
