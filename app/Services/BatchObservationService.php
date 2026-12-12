@@ -81,19 +81,22 @@ class BatchObservationService
                                         'observation_date' => $day,
                                         'source' => self::SOURCE,
                                         ...$values,
-                                        'collected_by' => $verifier?->id,
-                                        'verified_at' => $values['is_complete'] ? now() : null,
-                                        'updated_at' => now(),
                                     ];
 
                                     // The unique (batch_id, observation_date) index is the final
-                                    // concurrency guard. Insert atomically instead of relying only
-                                    // on a prior SELECT/row lock, which is not a portable gap lock.
+                                    // concurrency guard. Insert atomically rather than relying on
+                                    // a prior SELECT/row lock, which is not a portable gap lock.
                                     $inserted = false;
                                     if ($existing === null) {
-                                        $attributes['created_at'] = now();
+                                        $now = now();
                                         $inserted = DB::table('batch_daily_observations')
-                                            ->insertOrIgnore($attributes) === 1;
+                                            ->insertOrIgnore([
+                                                ...$attributes,
+                                                'collected_by' => $verifier?->id,
+                                                'verified_at' => $values['is_complete'] ? $now : null,
+                                                'created_at' => $now,
+                                                'updated_at' => $now,
+                                            ]) === 1;
                                     }
 
                                     // Re-read after the atomic insert attempt. Another worker may
@@ -103,9 +106,22 @@ class BatchObservationService
                                         ->whereDate('observation_date', $day)
                                         ->lockForUpdate()
                                         ->firstOrFail();
-                                    $record->fill($attributes);
-                                    if ($inserted || $record->isDirty()) {
-                                        $record->save();
+
+                                    if ($inserted) {
+                                        $changed = true;
+                                    } else {
+                                        // Compare only observation data. Do not refresh verified_at
+                                        // or updated_at when a repeated collection changes nothing.
+                                        $record->fill($attributes);
+                                        $changed = $record->isDirty();
+                                        if ($changed) {
+                                            $record->collected_by = $verifier?->id;
+                                            $record->verified_at = $values['is_complete'] ? now() : null;
+                                            $record->save();
+                                        }
+                                    }
+
+                                    if ($changed) {
                                         $audit = app(AuditService::class);
                                         if ($audit->enabled($record)) {
                                             $audit->record('Spoilage Prediction', 'Daily Observation Collected', $record,
