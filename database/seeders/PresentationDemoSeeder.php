@@ -451,21 +451,25 @@ class PresentationDemoSeeder extends Seeder
             throw new RuntimeException('The presentation history end date cannot be earlier than January 1, 2026.');
         }
 
-        $receivedAt = $start->setTime(8, 0)->utc()->format('Y-m-d H:i:s');
-
         foreach ($this->flowers as $flower) {
             $unit = $flower->product_type === Flower::TYPE_STEM ? Flower::TYPE_STEM : Flower::TYPE_BOUQUET;
             $stemsPerBouquet = $unit === Flower::TYPE_BOUQUET ? 12 : null;
-            $openingStock = $unit === Flower::TYPE_STEM ? 600 : 250;
+            // Each seeded Bouquet batch represents 250 finished bouquets containing 12 stems each.
+            // Start with 3,600 raw stems, consume 3,000 into bouquets before January 1, and retain 600 standalone stems.
+            $assemblyQuantity = $unit === Flower::TYPE_STEM ? 3000 : 0;
+            $receiptQuantity = $unit === Flower::TYPE_STEM ? 3600 : 250;
+            $openingStock = $receiptQuantity - $assemblyQuantity;
+            $receivedDate = $unit === Flower::TYPE_STEM ? $start->subDay()->toDateString() : $start->toDateString();
+            $receivedAt = CarbonImmutable::parse($receivedDate, 'Asia/Manila')->setTime(8, 0)->utc()->format('Y-m-d H:i:s');
             $batchId = DB::table('inventory_batches')->insertGetId([
                 'flower_id' => $flower->id,
                 'code' => 'TMP-'.Str::ulid(),
-                'received_date' => $start->toDateString(),
-                'received_quantity' => $openingStock,
+                'received_date' => $receivedDate,
+                'received_quantity' => $receiptQuantity,
                 'receiving_unit' => $unit,
                 'conversion_factor' => 1,
                 'stems_per_bouquet' => $stemsPerBouquet,
-                'initial_quantity' => $openingStock,
+                'initial_quantity' => $receiptQuantity,
                 'remaining_quantity' => $openingStock,
                 'spoiled' => false,
                 'storage_condition' => 'Chilled',
@@ -494,14 +498,14 @@ class PresentationDemoSeeder extends Seeder
                 'batch_id' => $batchId,
                 'flower_id' => $flower->id,
                 'type' => 'Stock-In',
-                'quantity' => $openingStock,
+                'quantity' => $receiptQuantity,
                 'remarks' => 'Synthetic presentation opening stock; not an actual supplier receipt.',
                 'metadata' => json_encode([
                     'source' => 'SyntheticPresentation', 'synthetic' => true,
                     'receipt' => [
-                        'received' => $start->toDateString(), 'quantity' => $openingStock,
+                        'received' => $receivedDate, 'quantity' => $receiptQuantity,
                         'unit' => $unit, 'factor' => 1, 'stems_per_bouquet' => $stemsPerBouquet,
-                        'initial' => $openingStock, 'remaining' => $openingStock,
+                        'initial' => $receiptQuantity, 'remaining' => $receiptQuantity,
                         'remarks' => 'Synthetic presentation opening stock dated January 1, 2026; not an actual supplier receipt.',
                         'storage_condition' => 'Chilled',
                     ],
@@ -509,6 +513,20 @@ class PresentationDemoSeeder extends Seeder
                 'created_at' => $receivedAt,
                 'updated_at' => $receivedAt,
             ]);
+
+            if ($assemblyQuantity > 0) {
+                $assemblyAt = CarbonImmutable::parse($receivedDate, 'Asia/Manila')->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
+                DB::table('inventory_movements')->insert([
+                    'operation_id' => $operationId, 'batch_id' => $batchId, 'flower_id' => $flower->id,
+                    'type' => 'Stock-Out', 'quantity' => -$assemblyQuantity,
+                    'remarks' => 'Synthetic component stems consumed to assemble the matching Bouquet catalog stock.',
+                    'metadata' => json_encode([
+                        'reason' => 'Other use', 'source' => 'SyntheticPresentation',
+                        'synthetic' => true, 'assembly' => true,
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => $assemblyAt, 'updated_at' => $assemblyAt,
+                ]);
+            }
 
             $closing = $openingStock;
             $totalSpoiled = 0;
@@ -534,7 +552,7 @@ class PresentationDemoSeeder extends Seeder
                     'batch_id' => $batchId,
                     'flower_id' => $flower->id,
                     'observation_date' => $date,
-                    'received_date' => $start->toDateString(),
+                    'received_date' => $receivedDate,
                     'storage_condition' => 'Chilled',
                     'base_unit' => $unit,
                     'stems_per_bouquet' => $stemsPerBouquet,
