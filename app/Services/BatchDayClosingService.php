@@ -13,15 +13,15 @@ use Throwable;
 class BatchDayClosingService
 {
     /**
-     * Shared by eligible authentication activity and explicit recovery commands.
-     * Dates bound the observations, but there is no calendar-triggered execution.
+     * Runs only when an administrator or supplier explicitly refreshes daily records,
+     * or when the recovery Artisan command is invoked.
      *
      * @return array{status: string, messages: array<int, string>}
      */
-    public function close(bool $preview = false, ?User $actor = null): array
+    public function close(bool $preview = false, ?User $actor = null, string $origin = 'Console'): array
     {
         try {
-            return $this->run($preview, $actor);
+            return $this->run($preview, $actor, $origin);
         } catch (Throwable $exception) {
             report($exception);
 
@@ -32,11 +32,8 @@ class BatchDayClosingService
     }
 
     /** @return array{status: string, messages: array<int, string>} */
-    private function run(bool $preview, ?User $actor): array
+    private function run(bool $preview, ?User $actor, string $origin): array
     {
-        if (! config('spoilage.activity_collection')) {
-            return ['status' => 'disabled', 'messages' => ['Activity-based observation collection is disabled.']];
-        }
         if (! Schema::hasColumn('batch_observation_closing_state', 'revision')
             || ! Schema::hasColumn('batch_daily_observations', 'source')) {
             return ['status' => 'unavailable', 'messages' => ['Day catch-up requires its migrations. Run php artisan migrate first.']];
@@ -63,7 +60,7 @@ class BatchDayClosingService
             $date = CarbonImmutable::parse($state->next_date);
             $processed = 0;
             $messages = [$preview ? 'PREVIEW ONLY: no observations or checkpoint changes will be written.'
-                : 'Day catch-up verifies recorded inventory movements through yesterday.'];
+                : 'Daily records are being reconciled against inventory movements through yesterday.'];
             $collector = app(BatchObservationService::class);
             while ($date->toDateString() <= $through && $processed < $limit) {
                 $day = $date->toDateString();
@@ -74,7 +71,7 @@ class BatchDayClosingService
                 $rows = $collector->collect($day, $day,
                     actor: $preview ? null : $actor,
                     automatic: ! $preview,
-                    origin: $actor !== null ? 'User Activity' : 'Console');
+                    origin: $origin);
                 $counts = array_count_values(array_column($rows, 'status'));
                 $messages[] = $day.': '.count($rows).' batch-days; '.json_encode($counts);
                 if (! $preview) {
@@ -92,10 +89,10 @@ class BatchDayClosingService
             if ($processed === 0) {
                 $messages[] = 'No completed days are pending. Collection starts on '.$state->started_on.'.';
             } elseif ($date->toDateString() <= $through) {
-                $messages[] = 'More days remain; the next eligible login/logout or recovery run continues from '.$date->toDateString().'.';
+                $messages[] = 'More days remain. Run Refresh Daily Records again to continue from '.$date->toDateString().'.';
             }
 
-            return ['status' => 'success', 'messages' => $messages];
+            return ['status' => 'success', 'messages' => $messages, 'has_more' => $date->toDateString() <= $through];
         } finally {
             $lock?->release();
         }
