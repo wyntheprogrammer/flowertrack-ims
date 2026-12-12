@@ -172,6 +172,28 @@ class BatchObservationService
         $affected->update(['is_complete' => false, 'verified_at' => null,
             'exclusion_reason' => 'Inventory changed; daily closing must reverify this day.']);
 
+        // Close only this batch. The current movement is already in the locked
+        // ledger, so a stock-out that empties the batch still preserves prior days.
+        if ($day === $today && ! $correctsHistory && $ledger['error'] === null && count($movements) > 1) {
+            $last = BatchDailyObservation::query()->where('batch_id', $batch->id)
+                ->where('observation_date', '<', $today)->latest('observation_date')->lockForUpdate()->first();
+            $from = $last
+                ? $last->observation_date->toDateString()
+                : $movements->first()->created_at->copy()->setTimezone(config('spoilage.observation_timezone'))->toDateString();
+            $cursor = CarbonImmutable::parse($from);
+            if ($last && ($last->is_complete || $last->source !== self::SOURCE)) {
+                $cursor = $cursor->addDay();
+            }
+            $yesterday = CarbonImmutable::parse($today)->subDay();
+            while ($cursor->lte($yesterday)) {
+                // Reuse the collector's reconciliation, audit and 366-day limit.
+                $end = $cursor->addDays(365)->min($yesterday);
+                $this->collect($cursor->toDateString(), $end->toDateString(), $batch->id,
+                    automatic: true, origin: 'Inventory Movement');
+                $cursor = $end->addDay();
+            }
+        }
+
         $dates = [$day];
         if ($day < $today && BatchDailyObservation::query()->where('batch_id', $batch->id)
             ->where('source', self::SOURCE)->whereDate('observation_date', $today)->exists()) {

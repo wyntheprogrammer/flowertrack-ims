@@ -495,6 +495,27 @@ class BatchObservationTest extends TestCase
         $this->assertFalse($row->is_complete);
     }
 
+    public function test_movement_closes_prior_draft_and_fills_idle_days_without_refresh(): void
+    {
+        $this->at('2026-12-10 01:00:00');
+        $batch = $this->receive(100, ['received' => '2026-12-10']);
+        $this->issue($batch, 5, 'Spoilage');
+        $this->at('2026-12-12 01:00:00');
+        $this->issue($batch, 3, 'Spoilage');
+        $rows = BatchDailyObservation::orderBy('observation_date')->get();
+        $this->assertSame(['2026-12-10', '2026-12-11', '2026-12-12'],
+            $rows->map(fn ($row) => $row->observation_date->toDateString())->all());
+        $this->assertSame([true, true, false], $rows->pluck('is_complete')->all());
+        $this->assertSame([5, 0, 3], $rows->pluck('spoiled_quantity')->all());
+        $this->assertSame([100, 95, 95], $rows->pluck('opening_quantity')->all());
+        $this->assertSame([95, 95, 92], $rows->pluck('closing_quantity')->all());
+        $this->assertSame(0, $rows[1]->released_quantity);
+        $this->assertCount(2, app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
+        $this->issue($batch, 1);
+        $this->assertSame(3, BatchDailyObservation::count());
+        $this->assertSame(91, $rows[2]->fresh()->closing_quantity);
+    }
+
     public function test_new_day_movement_creates_another_draft_and_only_closed_history_enters_predictions(): void
     {
         $batch = $this->receive();
@@ -506,7 +527,8 @@ class BatchObservationTest extends TestCase
         $this->assertSame(0, $first->fresh()->spoiled_quantity);
         $this->assertSame(6, $today->spoiled_quantity);
         $this->assertFalse($today->is_complete);
-        $this->assertSame([], app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
+        $this->assertTrue($first->fresh()->is_complete);
+        $this->assertCount(1, app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
         $this->at('2026-11-10 16:10:00');
         $this->artisan('spoilage:close-days')->assertSuccessful();
         $this->assertTrue($first->fresh()->is_complete);
