@@ -108,6 +108,8 @@
                                     <option value="Gerberas">Gerberas</option>
                                     <option value="Fillers">Fillers</option>
                                     <option value="Orchids">Orchids</option>
+                                    <option value="Chrysanthemums">Chrysanthemums</option>
+                                    <option value="Hydrangeas">Hydrangeas</option>
                                     <option value="Mixed Flowers">Mixed Flowers</option>
                                     <option value="Others">Others</option>
                                 </select>
