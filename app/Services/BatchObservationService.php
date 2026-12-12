@@ -60,7 +60,8 @@ class BatchObservationService
                         // Lock and load the date range once instead of issuing one SELECT per day.
                         $existingRecords = BatchDailyObservation::query()
                             ->where('batch_id', $batch->id)
-                            ->whereBetween('observation_date', [$from, $to])
+                            ->whereDate('observation_date', '>=', $from)
+                            ->whereDate('observation_date', '<=', $to)
                             ->lockForUpdate()->get()
                             ->keyBy(fn (BatchDailyObservation $record) => $record->observation_date->toDateString());
                         $rows = [];
