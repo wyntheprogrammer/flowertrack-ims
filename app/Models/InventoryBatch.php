@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Received batch with its original unit conversion snapshot.
  */
-#[Fillable(['flower_id', 'code', 'received_date', 'received_quantity', 'receiving_unit', 'conversion_factor', 'initial_quantity', 'remaining_quantity', 'spoiled', 'remarks', 'storage_condition'])]
+#[Fillable(['flower_id', 'code', 'received_date', 'received_quantity', 'receiving_unit', 'conversion_factor', 'stems_per_bouquet', 'initial_quantity', 'remaining_quantity', 'spoiled', 'remarks', 'storage_condition'])]
 class InventoryBatch extends Model
 {
     protected $table = 'inventory_batches';
@@ -21,6 +21,7 @@ class InventoryBatch extends Model
             'received_date' => 'date',
             'received_quantity' => 'integer',
             'conversion_factor' => 'integer',
+            'stems_per_bouquet' => 'integer',
             'initial_quantity' => 'integer',
             'remaining_quantity' => 'integer',
             'spoiled' => 'boolean',
