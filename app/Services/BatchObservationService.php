@@ -235,14 +235,14 @@ class BatchObservationService
                 $error = 'Ledger identity or timestamp is inconsistent.';
             }
             if ($movement->type === 'Stock-In' && $state === null && $quantity > 0
-                && $movement->operation?->kind === 'StockIn') {
+                && in_array($movement->operation?->kind, ['StockIn', 'SyntheticHistoryImport'], true)) {
                 $state = $metadata['receipt'] ?? [];
                 $initial = $quantity;
                 if (($state['initial'] ?? null) !== $quantity || ($state['remaining'] ?? null) !== $quantity) {
                     $error = 'Receipt snapshot does not reconcile.';
                 }
             } elseif ($movement->type === 'Stock-Out' && $state !== null && $quantity < 0
-                && in_array($movement->operation?->kind, ['StockOut', 'OrderFulfillment'], true)
+                && in_array($movement->operation?->kind, ['StockOut', 'OrderFulfillment', 'SyntheticHistoryImport'], true)
                 && in_array($metadata['reason'] ?? null, ['Spoilage', 'Other use', 'Customer order'], true)) {
                 if ($metadata['reason'] === 'Spoilage') {
                     $spoiled = -$quantity;
