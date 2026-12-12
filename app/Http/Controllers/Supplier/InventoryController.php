@@ -59,6 +59,7 @@ class InventoryController extends Controller
                         'category' => $flower->category,
                         'minimum' => (int) $flower->minimum_stock,
                         'itemType' => $flower->product_type,
+                        'componentStemId' => $flower->component_stem_flower_id,
                         'baseUnit' => $flower->product_type,
                         'units' => $flower->product_type === 'Bouquet' ? ['Bouquet' => 1] : [
                             'Stem' => 1,
@@ -86,6 +87,7 @@ class InventoryController extends Controller
                         'quantity' => (int) $batch->received_quantity,
                         'unit' => $batch->receiving_unit,
                         'factor' => (int) $batch->conversion_factor,
+                        'stemsPerBouquet' => $batch->stems_per_bouquet === null ? null : (int) $batch->stems_per_bouquet,
                         'remarks' => $batch->remarks ?? '',
                         'storage_condition' => $batch->storage_condition,
                         'spoiled' => (bool) $batch->spoiled,
