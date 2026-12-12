@@ -54,8 +54,7 @@ class SpoilagePredictionService
         return DB::transaction(function () use ($ids) {
             $start = $this->today()->addDay();
             $startDate = $start->toDateString();
-            $query = InventoryBatch::query()->with('flower')
-                ->whereHas('flower', fn ($flowerQuery) => $flowerQuery->where('product_type', Flower::TYPE_STEM))
+            $query = InventoryBatch::query()->with(['flower', 'flower.componentStem'])
                 ->where('spoiled', false)->where('remaining_quantity', '>', 0);
             if ($ids !== null) {
                 $query->whereIn('id', $ids);
@@ -65,7 +64,15 @@ class SpoilagePredictionService
                 return [];
             }
 
-            $histories = $this->histories($batches->pluck('flower_id')->unique()->all(), $startDate);
+            $trainingFlowers = [];
+            foreach ($batches as $batch) {
+                $trainingFlower = $batch->flower?->product_type === Flower::TYPE_BOUQUET
+                    ? $batch->flower->componentStem : $batch->flower;
+                if ($trainingFlower?->product_type === Flower::TYPE_STEM) {
+                    $trainingFlowers[$batch->id] = $trainingFlower;
+                }
+            }
+            $histories = $this->histories(collect($trainingFlowers)->map(fn (Flower $flower) => $flower->id)->unique()->values()->all(), $startDate);
             $engine = [];
             foreach (['scripts/spoilage/predict.py', 'scripts/spoilage/predict_many.py', 'requirements.txt'] as $path) {
                 $engine[$path] = is_file(base_path($path)) ? hash_file('sha256', base_path($path)) : null;
@@ -78,16 +85,18 @@ class SpoilagePredictionService
                 ->get()->groupBy('batch_id');
             $plans = [];
             foreach ($batches as $batch) {
-                if (! $batch->flower) {
+                $trainingFlower = $trainingFlowers[$batch->id] ?? null;
+                if (! $batch->flower || ! $trainingFlower) {
                     continue;
                 }
+                $trainingFlowerId = (int) $trainingFlower->id;
                 $signature = $this->signature($batch, $batch->flower);
-                $history = $histories[$batch->flower_id] ?? [];
+                $history = $histories[$trainingFlowerId] ?? [];
                 $historyEndDate = $history === [] ? null : $history[array_key_last($history)]['observation_date'];
                 $payload = [
                     'as_of_date' => $startDate,
                     'history' => $history,
-                    'order' => $this->selectedOrder($batch->flower, $startDate),
+                    'order' => $this->selectedOrder($trainingFlower, $startDate),
                     'horizon_days' => (int) $start->diffInDays($start->addYearNoOverflow()),
                 ];
                 $hash = $this->hash([
@@ -104,7 +113,7 @@ class SpoilagePredictionService
                     && in_array($prediction->status, ['Predicted', 'InsufficientData'], true)
                 );
                 $plans[(int) $batch->id] = [
-                    'batch' => $batch, 'signature' => $signature,
+                    'batch' => $batch, 'training_flower_id' => $trainingFlowerId, 'signature' => $signature,
                     'payload' => $payload, 'hash' => $hash,
                     'history_end_date' => $historyEndDate,
                     'cached' => $cached, 'saved' => $cached ?? $candidates->first(),
@@ -142,7 +151,7 @@ class SpoilagePredictionService
             }
             $items = [];
             foreach ($pending as $plan) {
-                $flowerId = $plan['batch']->flower_id;
+                $flowerId = $plan['training_flower_id'];
                 $items[$flowerId] = ['key' => (string) $flowerId, 'payload' => $plan['payload']];
             }
             $results = $this->python->predictMany(array_values($items));
@@ -154,7 +163,7 @@ class SpoilagePredictionService
 
                     continue;
                 }
-                $result = $results[$plan['batch']->flower_id] ?? null;
+                $result = $results[$plan['training_flower_id']] ?? null;
                 if (! $result || $result['status'] === 'Error') {
                     $summary['failed'][] = $plan['batch']->code;
                     Log::warning('Spoilage forecast failed.', [
