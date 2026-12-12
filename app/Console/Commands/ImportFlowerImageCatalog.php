@@ -3,6 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Flower;
+use App\Models\FlowerPrice;
+use App\Models\InventoryBatch;
+use App\Models\InventoryMovement;
+use App\Models\InventoryOperation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -83,8 +87,14 @@ class ImportFlowerImageCatalog extends Command
 
             $existing = $existingProducts
                 ->groupBy(fn (Flower $flower): string => $this->matchKey($flower->name, $flower->category));
-            $productsToRetire = $replaceExisting
-                ? Flower::query()->where('status', Flower::STATUS_ACTIVE)->count()
+            $legacyProducts = $replaceExisting
+                ? Flower::query()->whereNotIn('image_path', Flower::query()->where('image_path', 'like', 'flowers/catalog/%')->select('image_path'))->get()
+                : collect();
+            $productsSafeToDelete = $replaceExisting
+                ? $legacyProducts->filter(fn (Flower $flower): bool => ! $this->hasHistoricalReferences($flower->id))->count()
+                : 0;
+            $productsRetainedForHistory = $replaceExisting
+                ? $legacyProducts->count() - $productsSafeToDelete
                 : 0;
             $replacementProductIds = [];
 
@@ -147,26 +157,30 @@ class ImportFlowerImageCatalog extends Command
                             $flower = Flower::query()->lockForUpdate()->findOrFail($match->id);
                             $flower->category = $category;
                             $flower->image_path = $imagePath;
-                            if ($replaceExisting) {
-                                $flower->status = Flower::STATUS_INACTIVE;
-                            }
                             $flower->save();
-
-                            return;
-                        }
-
-                        $flower = Flower::query()->create([
+                        } else {
+                            $flower = Flower::query()->create([
                             'code' => 'TMP-'.Str::ulid(),
                             'name' => $name,
                             'product_type' => Flower::TYPE_BOUQUET,
                             'category' => $category,
-                            'minimum_stock' => 1,
+                            'minimum_stock' => 3,
                             'description' => $this->descriptionFor($name, $category, $row['flower_color']),
                             'image_path' => $imagePath,
                             'status' => $replaceExisting ? Flower::STATUS_INACTIVE : Flower::STATUS_ACTIVE,
-                        ]);
-                        $flower->code = 'FLW-'.str_pad((string) $flower->id, 3, '0', STR_PAD_LEFT);
-                        $flower->save();
+                            ]);
+                            $flower->code = 'FLW-'.str_pad((string) $flower->id, 3, '0', STR_PAD_LEFT);
+                            $flower->save();
+                        }
+
+                        if ($replaceExisting) {
+                            FlowerPrice::query()->firstOrCreate(
+                                ['flower_id' => $flower->id],
+                                ['price_cents' => $this->samplePriceCents($category)]
+                            );
+
+                            $this->createSampleOpeningStock($flower);
+                        }
                     });
 
                     if ($oldImagePath && $oldImagePath !== $imagePath) {
@@ -209,7 +223,12 @@ class ImportFlowerImageCatalog extends Command
                     ['Ambiguous matches requiring review', $ambiguous],
                     ['Images missing from archive', $missingImages],
                     ['Failed imports', $failed],
-                    ...($replaceExisting ? [['Existing active products to retire after success', $productsToRetire]] : []),
+                    ...($replaceExisting ? [
+                        ['Existing products safe to replace/delete after success', $productsSafeToDelete],
+                        ['Existing products retained for transaction/inventory history', $productsRetainedForHistory],
+                        ['Sample selling price', 'Category-based PHP price tiers'],
+                        ['Sample opening inventory', '10 Bouquets per product'],
+                    ] : []),
                 ]
             );
 
@@ -219,18 +238,50 @@ class ImportFlowerImageCatalog extends Command
                     : 'Run the same command without --dry-run to apply the import.');
             } else {
                 if ($replaceExisting && $failed === 0 && $missingImages === 0 && $ambiguous === 0) {
-                    DB::transaction(function () use ($replacementProductIds): void {
-                        Flower::query()->update(['status' => Flower::STATUS_INACTIVE]);
+                    $deletedImagePaths = [];
+                    $replacementSummary = DB::transaction(function () use ($replacementProductIds, &$deletedImagePaths): array {
+                        $deleted = 0;
+                        $retained = 0;
+                        $legacy = Flower::query()->when(
+                            $replacementProductIds !== [],
+                            fn ($query) => $query->whereNotIn('id', $replacementProductIds)
+                        )->lockForUpdate()->get();
+
+                        foreach ($legacy as $oldFlower) {
+                            if ($this->hasHistoricalReferences($oldFlower->id)) {
+                                $oldFlower->status = Flower::STATUS_INACTIVE;
+                                $oldFlower->save();
+                                $retained++;
+                                continue;
+                            }
+
+                            if ($oldFlower->image_path) {
+                                $deletedImagePaths[] = $oldFlower->image_path;
+                            }
+
+                            FlowerPrice::query()->where('flower_id', $oldFlower->id)->delete();
+                            DB::table('inventory_unit_settings')->where('flower_id', $oldFlower->id)->delete();
+                            $oldFlower->delete();
+                            $deleted++;
+                        }
 
                         if ($replacementProductIds !== []) {
                             Flower::query()->whereIn('id', $replacementProductIds)
                                 ->update(['status' => Flower::STATUS_ACTIVE]);
                         }
+
+                        return ['deleted' => $deleted, 'retained' => $retained];
                     });
 
-                    $this->info('Catalog replacement completed. Previous products were retained as Inactive; imported catalog products are Active.');
+                    foreach (array_unique($deletedImagePaths) as $deletedImagePath) {
+                        Storage::disk('public')->delete($deletedImagePath);
+                    }
+
+                    $this->info('Catalog replacement completed. Imported products are Active; unreferenced legacy products were deleted.');
+                    $this->line('Legacy products deleted: '.$replacementSummary['deleted']);
+                    $this->line('Legacy products retained Inactive for historical records: '.$replacementSummary['retained']);
                 } elseif ($replaceExisting) {
-                    $this->warn('Replacement was not activated because the import had missing images, ambiguous matches, or failures. Existing products were not retired; newly imported products remain Inactive.');
+                    $this->warn('Replacement was not finalized because the import had missing images, ambiguous matches, or failures. Existing catalog remains available; new products remain Inactive.');
                 }
 
                 $this->info('Import completed. No selling prices or inventory quantities were created.');
@@ -340,6 +391,92 @@ class ImportFlowerImageCatalog extends Command
             ->toString();
 
         return $normalize($category).'|'.$normalize($name);
+    }
+
+    private function samplePriceCents(string $category): int
+    {
+        // Illustrative Philippine-peso bouquet prices. Review and replace with actual selling prices.
+        return [
+            'Roses' => 65000,
+            'Mixed Flowers' => 90000,
+            'Lilies' => 75000,
+            'Tulips' => 70000,
+            'Sunflowers' => 60000,
+            'Gerberas' => 60000,
+            'Orchids' => 100000,
+            'Fillers' => 45000,
+            'Chrysanthemums' => 70000,
+            'Hydrangeas' => 80000,
+            'Others' => 65000,
+        ][$category] ?? 65000;
+    }
+
+    private function createSampleOpeningStock(Flower $flower): void
+    {
+        if (InventoryOperation::query()->where('flower_id', $flower->id)
+            ->where('kind', 'CatalogOpeningStock')->exists()) {
+            return;
+        }
+
+        $quantity = 10;
+        $remarks = 'Sample opening inventory from catalog import; replace with actual received stock before live operations.';
+        $operation = InventoryOperation::query()->create([
+            'request_key' => (string) Str::uuid(),
+            'payload_hash' => hash('sha256', 'catalog-opening-stock|'.$flower->id.'|'.$quantity),
+            'flower_id' => $flower->id,
+            'kind' => 'CatalogOpeningStock',
+            'actor_id' => null,
+            'actor_name' => 'FlowerTrack Catalog Import',
+            'result' => null,
+        ]);
+
+        $batch = InventoryBatch::query()->create([
+            'flower_id' => $flower->id,
+            'code' => 'TMP-'.Str::ulid(),
+            'received_date' => now()->toDateString(),
+            'received_quantity' => $quantity,
+            'receiving_unit' => 'Bouquet',
+            'conversion_factor' => 1,
+            'initial_quantity' => $quantity,
+            'remaining_quantity' => $quantity,
+            'spoiled' => false,
+            'remarks' => $remarks,
+            'storage_condition' => null,
+        ]);
+        $batch->code = 'BAT-'.str_pad((string) $batch->id, 3, '0', STR_PAD_LEFT);
+        $batch->save();
+
+        InventoryMovement::query()->create([
+            'operation_id' => $operation->id,
+            'batch_id' => $batch->id,
+            'flower_id' => $flower->id,
+            'type' => 'Stock-In',
+            'quantity' => $quantity,
+            'remarks' => $remarks,
+            'metadata' => ['source' => 'catalog_import', 'sample' => true],
+        ]);
+
+        $operation->result = ['batch_id' => $batch->id, 'sample_quantity' => $quantity];
+        $operation->save();
+    }
+
+    private function hasHistoricalReferences(int $flowerId): bool
+    {
+        foreach ([
+            'order_items',
+            'inventory_batches',
+            'inventory_operations',
+            'inventory_movements',
+            'inventory_reservations',
+            'batch_daily_observations',
+            'finance_operations',
+        ] as $table) {
+            if (DB::table($table)->where('flower_id', $flowerId)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function descriptionFor(string $name, string $category, string $color): string
