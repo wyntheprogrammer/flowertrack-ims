@@ -202,6 +202,12 @@
                             <select id="inUnit" required></select>
                         </div>
 
+                        <div class="inv-field d-none" id="inStemsPerBouquetGroup">
+                            <label for="inStemsPerBouquet">Stems per Bouquet <span>*</span></label>
+                            <input type="number" id="inStemsPerBouquet" min="1" max="1000000" step="1">
+                            <small>Saved on this batch and used to convert Bouquet spoilage into Stem-equivalent training observations.</small>
+                        </div>
+
                         <p class="inv-hint inv-full"
                            id="inConversion"
                            aria-live="polite"></p>
@@ -306,6 +312,7 @@
                         </div>
 
                         <p class="inv-hint inv-full" id="outBalance"></p>
+                        <p class="inv-hint inv-full" id="outStemEquivalent" aria-live="polite" hidden></p>
 
                         <label class="inv-check inv-full">
                             <input type="checkbox" id="outOverride">
