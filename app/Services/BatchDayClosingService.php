@@ -21,6 +21,10 @@ class BatchDayClosingService
     public function close(bool $preview = false, ?User $actor = null, string $origin = 'Console'): array
     {
         try {
+            if (! $preview && function_exists('set_time_limit')) {
+                set_time_limit(180);
+            }
+
             return $this->run($preview, $actor, $origin);
         } catch (Throwable $exception) {
             report($exception);
