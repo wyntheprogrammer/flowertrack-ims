@@ -29,7 +29,7 @@ use RuntimeException;
 /** Reproducible synthetic data for a fresh local or testing database. */
 class PresentationDemoSeeder extends Seeder
 {
-    private const MARKER = 'Presentation Demo v4 Bouquet Catalog Seeded';
+    private const MARKER = 'Presentation Demo v5 297 Stem and Bouquet Catalog Seeded';
 
     private User $admin;
 
@@ -79,7 +79,7 @@ class PresentationDemoSeeder extends Seeder
                     $this->operations();
                     app(AuditService::class)->record(
                         module: 'Presentation Setup', action: self::MARKER,
-                        description: 'Synthetic revised-dataset presentation import completed; no actual business activity is represented.',
+                        description: 'Synthetic 297-product Stem and Bouquet presentation import completed; no actual business activity is represented.',
                         actor: $this->admin, source: 'PresentationSeed',
                     );
                 });
@@ -109,7 +109,7 @@ class PresentationDemoSeeder extends Seeder
 
     /**
      * Read and validate the exact catalog source before any database writes.
-     * Local seeding imports images from the supplied ZIP; tests use a tiny manifest fixture.
+     * Local seeding imports images from the supplied ZIP; tests use a tiny mixed-type manifest fixture.
      */
     private function prepareCatalogArchive(): void
     {
@@ -121,7 +121,7 @@ class PresentationDemoSeeder extends Seeder
             }
             $this->catalogRows = $this->parseCatalogManifest($contents);
             if (count($this->catalogRows) !== 6) {
-                throw new RuntimeException('The presentation catalog test fixture must contain six bouquet products.');
+                throw new RuntimeException('The presentation catalog test fixture must contain six products across Stem and Bouquet types.');
             }
 
             return;
@@ -132,7 +132,7 @@ class PresentationDemoSeeder extends Seeder
         }
 
         $archivePath = (string) (env('FLOWERTRACK_CATALOG_ARCHIVE')
-            ?: storage_path('app/private/FlowerTrack-Catalog-Bouquet-Mixed-Adjusted.zip'));
+            ?: storage_path('app/private/FlowerTrack-Images-297-Catalog.zip'));
         $zip = new ZipArchive();
         if (! is_file($archivePath) || $zip->open($archivePath) !== true) {
             throw new RuntimeException(
@@ -168,8 +168,8 @@ class PresentationDemoSeeder extends Seeder
         }
 
         $this->catalogRows = $this->parseCatalogManifest($contents);
-        if (count($this->catalogRows) !== 694) {
-            throw new RuntimeException('The approved catalog manifest must contain exactly 694 bouquet products; found '.count($this->catalogRows).'.');
+        if (count($this->catalogRows) !== 297) {
+            throw new RuntimeException('The approved catalog manifest must contain exactly 297 products; found '.count($this->catalogRows).'.');
         }
 
         foreach ($this->catalogRows as $row) {
@@ -220,8 +220,11 @@ class PresentationDemoSeeder extends Seeder
             $itemType = trim((string) $row['item_type']);
             if ($filename === '' || basename($filename) !== $filename
                 || preg_match('/^[a-z0-9-]+\.(?:jpg|jpeg)$/i', $filename) !== 1
-                || $flowerName === '' || $itemType !== Flower::TYPE_BOUQUET
-                || ! in_array($category, $this->allowedCategories(), true)) {
+                || $flowerName === ''
+                || ! in_array($itemType, [Flower::TYPE_STEM, Flower::TYPE_BOUQUET], true)
+                || ! in_array($category, $this->allowedCategories(), true)
+                || ($category === 'Mixed Flowers' && $itemType !== Flower::TYPE_BOUQUET)
+                || ($category !== 'Mixed Flowers' && $itemType !== Flower::TYPE_STEM)) {
                 fclose($stream);
 
                 throw new RuntimeException('The catalog manifest contains an invalid or non-bouquet product row.');
@@ -240,6 +243,7 @@ class PresentationDemoSeeder extends Seeder
                 'category' => $category,
                 'flower_name' => $flowerName,
                 'flower_color' => trim((string) ($row['flower_color'] ?? '')),
+                'item_type' => $itemType,
             ];
         }
         fclose($stream);
@@ -267,22 +271,26 @@ class PresentationDemoSeeder extends Seeder
         return Str::of($words)->replaceMatches('/\s+/', ' ')->title()->toString();
     }
 
-    private function samplePriceCents(string $category): int
+    private function samplePriceCents(string $category, string $itemType): int
     {
-        // Illustrative Philippine-peso bouquet prices; replace with approved business prices when available.
-        return [
-            'Roses' => 65000,
-            'Mixed Flowers' => 90000,
-            'Lilies' => 75000,
-            'Tulips' => 70000,
-            'Sunflowers' => 60000,
-            'Gerberas' => 60000,
-            'Orchids' => 100000,
-            'Fillers' => 45000,
-            'Chrysanthemums' => 70000,
-            'Hydrangeas' => 80000,
-            'Others' => 65000,
-        ][$category] ?? 65000;
+        // Illustrative Philippine-peso sample prices; replace with approved supplier prices when available.
+        $stemPrices = [
+            'Roses' => 12000,
+            'Lilies' => 18000,
+            'Tulips' => 15000,
+            'Sunflowers' => 9000,
+            'Gerberas' => 8000,
+            'Orchids' => 25000,
+            'Fillers' => 5000,
+            'Chrysanthemums' => 9000,
+            'Hydrangeas' => 22000,
+            'Others' => 10000,
+        ];
+        $bouquetPrices = ['Mixed Flowers' => 90000];
+
+        return $itemType === Flower::TYPE_STEM
+            ? ($stemPrices[$category] ?? 10000)
+            : ($bouquetPrices[$category] ?? 65000);
     }
 
     private function accounts(): void
@@ -326,7 +334,7 @@ class PresentationDemoSeeder extends Seeder
                 'code' => 'FLW-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
                 'name' => $name,
                 'category' => $row['category'],
-                'product_type' => Flower::TYPE_BOUQUET,
+                'product_type' => $row['item_type'],
                 'minimum_stock' => 5,
                 'description' => $this->descriptionFor($name, $row['category'], $row['flower_color']),
                 'image_path' => $imagePath,
@@ -335,13 +343,13 @@ class PresentationDemoSeeder extends Seeder
             $this->flowers[$index + 1] = $flower;
             FlowerPrice::create([
                 'flower_id' => $flower->id,
-                'price_cents' => $this->samplePriceCents($row['category']),
+                'price_cents' => $this->samplePriceCents($row['category'], $row['item_type']),
             ]);
         }
     }
 
     /**
-     * Create one synthetic opening batch per bouquet and a continuous daily series.
+     * Create one synthetic opening batch per product and a continuous daily series.
      * Daily releases are illustrative non-customer usage; they are not real orders or sales.
      */
     private function history(): void
@@ -352,16 +360,17 @@ class PresentationDemoSeeder extends Seeder
             throw new RuntimeException('The presentation history end date cannot be earlier than January 1, 2026.');
         }
 
-        $openingStock = 250;
         $receivedAt = $start->setTime(8, 0)->utc()->format('Y-m-d H:i:s');
 
         foreach ($this->flowers as $flower) {
+            $unit = $flower->product_type === Flower::TYPE_STEM ? Flower::TYPE_STEM : Flower::TYPE_BOUQUET;
+            $openingStock = $unit === Flower::TYPE_STEM ? 600 : 250;
             $batchId = DB::table('inventory_batches')->insertGetId([
                 'flower_id' => $flower->id,
                 'code' => 'TMP-'.Str::ulid(),
                 'received_date' => $start->toDateString(),
                 'received_quantity' => $openingStock,
-                'receiving_unit' => 'Bouquet',
+                'receiving_unit' => $unit,
                 'conversion_factor' => 1,
                 'initial_quantity' => $openingStock,
                 'remaining_quantity' => $openingStock,
@@ -425,7 +434,7 @@ class PresentationDemoSeeder extends Seeder
                     'observation_date' => $date,
                     'received_date' => $start->toDateString(),
                     'storage_condition' => 'Chilled',
-                    'base_unit' => 'Bouquet',
+                    'base_unit' => $unit,
                     'opening_quantity' => $opening,
                     'spoiled_quantity' => $spoiled,
                     'released_quantity' => $released,
@@ -500,7 +509,9 @@ class PresentationDemoSeeder extends Seeder
     {
         $colorText = trim($color) !== '' ? trim($color).'-toned ' : '';
 
-        return "A {$colorText}{$category} bouquet named {$name}, listed in the FlowerTrack catalog.";
+        $productType = $category === 'Mixed Flowers' ? 'bouquet' : 'single-variety stem flower';
+
+        return "A {$colorText}{$category} {$productType} named {$name}, listed in the FlowerTrack catalog.";
     }
 
     /** All current operational scenarios use the application's real stock, order and finance services. */
