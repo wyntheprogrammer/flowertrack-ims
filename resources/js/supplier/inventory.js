@@ -304,7 +304,7 @@ const InventoryUI = {
             this.saveUnits();
         });
         this.el('inFlower').addEventListener('change', () => this.fillUnits());
-        ['inQuantity', 'inUnit'].forEach(id => {
+        ['inStemsPerBouquet', 'inQuantity', 'inUnit'].forEach(id => {
             this.el(id).addEventListener('input', () => this.inPreview());
         });
         ['outFlower', 'outReason', 'outOverride'].forEach(id => {
@@ -510,6 +510,7 @@ const InventoryUI = {
         storage.disabled = Boolean(batch);
         storage.required = !batch;
         this.el('inRemarks').required = Boolean(batch);
+        this.el('inStemsPerBouquet').value = batch?.stemsPerBouquet ?? '';
         this.fillUnits(batch);
         this.formModal.show();
     },
@@ -535,6 +536,11 @@ const InventoryUI = {
         ).join('');
 
         this.el('inUnit').value = batch?.unit ?? flower.baseUnit;
+        const bouquet = flower.baseUnit === 'Bouquet';
+        const stemCount = this.el('inStemsPerBouquet');
+        this.el('inStemsPerBouquetGroup').classList.toggle('d-none', !bouquet);
+        stemCount.required = bouquet;
+        stemCount.disabled = !bouquet;
         this.inPreview();
     },
 
@@ -595,6 +601,8 @@ const InventoryUI = {
         this.el('outRemarks').required = override || this.el('outReason').value === 'Spoilage';
         this.el('outBalance').textContent = `${number(this.model.onHand(code))} on hand · `
             + `${number(this.model.reserved(code))} reserved · ${number(this.model.available(code))} available.`;
+        this.el('outStemEquivalent').hidden = this.model.flower(code).baseUnit !== 'Bouquet'
+            || this.el('outReason').value !== 'Spoilage';
         this.outPreview();
     },
 
@@ -630,6 +638,13 @@ const InventoryUI = {
                 ({ batch, amount }) =>
                     `${batch.id}: ${number(amount)} ${this.model.unitLabel(batch.flower)}`
             ).join(' · ');
+            if (!this.el('outStemEquivalent').hidden) {
+                const equivalent = plan.reduce((sum, { batch, amount }) =>
+                    sum + amount * Number(batch.stemsPerBouquet || 0), 0);
+                this.el('outStemEquivalent').textContent = equivalent > 0
+                    ? `Training observation: ${number(equivalent)} Stem equivalents will be marked as spoiled. Physical Stem inventory will not be deducted again.`
+                    : 'Select Bouquet batches with a saved Stems per Bouquet value to preview the training conversion.';
+            }
         } catch (error) {
             this.el('outAllocation').textContent = error.message;
         }
@@ -659,6 +674,7 @@ const InventoryUI = {
                     <td>${batch.id}</td>
                     <td>${batch.received}</td>
                     <td>${number(batch.initial)}</td>
+                    <td>${batch.stemsPerBouquet ? number(batch.stemsPerBouquet) : '—'}</td>
                     <td>${escapeHTML(batch.storage_condition || 'Unknown')}</td>
                     <td>${number(batch.remaining)}</td>
                     <td>${this.badge(status)}</td>
@@ -705,6 +721,7 @@ const InventoryUI = {
                             <th>Batch</th>
                             <th>Received</th>
                             <th>Initial</th>
+                            <th>Stems / Bouquet</th>
                             <th>Storage</th>
                             <th>Remaining</th>
                             <th>Status</th>
@@ -713,7 +730,7 @@ const InventoryUI = {
                     </thead>
                     <tbody>
                         ${batchRows ||
-                            '<tr><td colspan="7">No batches received yet.</td></tr>'}
+                            '<tr><td colspan="8">No batches received yet.</td></tr>'}
                     </tbody>
                 </table>
             </div>
@@ -941,6 +958,9 @@ const InventoryUI = {
             received: this.el('inReceived').value,
             remarks: this.el('inRemarks').value.trim(),
         };
+        if (flower.baseUnit === 'Bouquet') {
+            payload.stems_per_bouquet = Number(this.el('inStemsPerBouquet').value);
+        }
         if (!batch) {
             payload.flower_id = flower.id;
             payload.storage_condition = this.el('inStorage').value.trim();
