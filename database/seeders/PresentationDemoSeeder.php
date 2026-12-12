@@ -546,7 +546,9 @@ class PresentationDemoSeeder extends Seeder
                 $closing -= $released + $spoiled;
                 $totalReleased += $released;
                 $totalSpoiled += $spoiled;
-                $verifiedAt = $day->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
+                $verifiedAt = $day->isSameDay($end)
+                    ? CarbonImmutable::now('Asia/Manila')->utc()->format('Y-m-d H:i:s')
+                    : $day->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
 
                 $observations[] = [
                     'batch_id' => $batchId,
