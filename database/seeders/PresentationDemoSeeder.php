@@ -54,11 +54,25 @@ class PresentationDemoSeeder extends Seeder
     public function run(): void
     {
         $this->guardEnvironment();
-        if (DB::table('audit_events')->where('source', 'PresentationSeed')->where('action', self::MARKER)->exists()) {
-            $this->command?->info('Presentation data already seeded; nothing changed.');
 
-            return;
+        $markerExists = DB::table('audit_events')
+            ->where('source', 'PresentationSeed')
+            ->where('action', self::MARKER)
+            ->exists();
+
+        // An existing seed marker skips demo-data creation, but must not skip catalog image sync.
+        if ($markerExists) {
+            try {
+                $this->prepareCatalogArchive();
+                $this->syncCatalogImages();
+                $this->command?->info('Presentation data already seeded; catalog images synchronized.');
+
+                return;
+            } finally {
+                $this->catalogArchive?->close();
+            }
         }
+
         foreach (['users', 'flowers', 'clients', 'inventory_batches', 'orders', 'batch_daily_observations', 'audit_events'] as $table) {
             if (DB::table($table)->exists()) {
                 throw new RuntimeException('Presentation seeding requires a freshly migrated database.');
@@ -69,6 +83,7 @@ class PresentationDemoSeeder extends Seeder
         $oldUser = Auth::user();
         try {
             $this->prepareCatalogArchive();
+            $this->syncCatalogImages();
             DB::transaction(function (): void {
                 Model::withoutEvents(function (): void {
                     $this->accounts();
@@ -205,6 +220,41 @@ class PresentationDemoSeeder extends Seeder
             $bouquetBytes = $this->catalogArchive->getFromIndex($this->catalogImageIndexes[$bouquet['final_filename']]);
             if ($stemBytes === false || $bouquetBytes === false || ! hash_equals(hash('sha256', $stemBytes), hash('sha256', $bouquetBytes))) {
                 throw new RuntimeException('Stem and Bouquet image files must be identical for pair '.$pairKey.'.');
+            }
+        }
+    }
+
+    /**
+     * Synchronize the approved catalog images and remove only obsolete Mixed Flowers files.
+     *
+     * The manifest is fully validated before this method runs, so cleanup cannot be triggered
+     * by a malformed or incomplete catalog source.
+     */
+    private function syncCatalogImages(): void
+    {
+        $disk = Storage::disk('public');
+        $catalogDirectory = 'flowers/catalog';
+
+        if ($this->catalogArchive !== null) {
+            foreach ($this->catalogRows as $row) {
+                $filename = $row['final_filename'];
+                $imageIndex = $this->catalogImageIndexes[$filename] ?? null;
+                if ($imageIndex === null) {
+                    throw new RuntimeException('The catalog ZIP is missing image '.$filename.'.');
+                }
+
+                $bytes = $this->catalogArchive->getFromIndex($imageIndex);
+                if ($bytes === false || ! $disk->put($catalogDirectory.'/'.$filename, $bytes)) {
+                    throw new RuntimeException('Unable to synchronize catalog image '.$filename.' to public storage.');
+                }
+            }
+        }
+
+        // Mixed Flowers is no longer part of the approved manifest. Limit deletion to
+        // that retired filename prefix; preserve every unrelated file in the directory.
+        foreach ($disk->files($catalogDirectory) as $path) {
+            if (str_starts_with(strtolower(basename($path)), 'mixed-flowers-')) {
+                $disk->delete($path);
             }
         }
     }
@@ -380,14 +430,6 @@ class PresentationDemoSeeder extends Seeder
             $bouquetRow = $pair->firstWhere('item_type', Flower::TYPE_BOUQUET);
             $name = $this->displayName($stemRow['flower_name']);
             $imagePath = 'flowers/catalog/'.$stemRow['final_filename'];
-
-            if ($this->catalogArchive !== null) {
-                $imageIndex = $this->catalogImageIndexes[$stemRow['final_filename']];
-                $bytes = $this->catalogArchive->getFromIndex($imageIndex);
-                if ($bytes === false || ! Storage::disk('public')->put($imagePath, $bytes)) {
-                    throw new RuntimeException('Unable to extract paired catalog image '.$stemRow['final_filename'].' to public storage.');
-                }
-            }
 
             $stem = Flower::create([
                 'code' => 'FLW-'.str_pad((string) $nextCode++, 3, '0', STR_PAD_LEFT),
