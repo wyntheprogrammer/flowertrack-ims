@@ -52,7 +52,10 @@
                     <h1>Spoilage Prediction</h1>
                     <p>Review batch risk indicators and recommended actions.</p>
                 </div>
-
+                <button type="button" id="refreshDailyRecords" class="prediction-refresh-btn">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    <span>Refresh Daily Records</span>
+                </button>
             </div>
 
             <div class="prediction-notice">
