@@ -305,15 +305,7 @@ class InventoryBackendTest extends TestCase
      */
     private function item(string $type = 'Stem'): Flower
     {
-        $componentStemId = null;
-        if ($type === 'Bouquet') {
-            $component = Flower::forceCreate([
-                'code' => 'CMP-'.Str::ulid(), 'name' => 'Test Bouquet Component',
-                'product_type' => 'Stem', 'category' => 'Roses', 'minimum_stock' => 1,
-                'description' => 'Component Stem for test Bouquet.', 'status' => 'Active',
-            ]);
-            $componentStemId = $component->id;
-        }
+        $componentStemId = $type === 'Bouquet' ? $this->flower->id : null;
 
         return Flower::forceCreate([
             'code' => 'TST-'.Str::ulid(), 'name' => 'Test '.$type,
