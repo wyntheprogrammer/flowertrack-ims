@@ -217,10 +217,11 @@ class BatchObservationTest extends TestCase
 
     public function test_stem_conversions_and_finished_bouquets_keep_distinct_base_units(): void
     {
+        $stemFlower = $this->flower;
         $stem = $this->receive(2, ['unit' => 'Bunch']);
         $this->flower = Flower::create([
             'code' => 'BQT-001', 'name' => 'Finished bouquet', 'product_type' => 'Bouquet',
-            'component_stem_flower_id' => $this->flower->id,
+            'component_stem_flower_id' => $stemFlower->id,
             'category' => 'Bouquet', 'minimum_stock' => 1, 'description' => 'Test', 'status' => 'Active',
         ]);
         $bouquet = $this->receive(3, ['unit' => 'Bouquet', 'stems_per_bouquet' => 12]);
