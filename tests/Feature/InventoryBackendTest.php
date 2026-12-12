@@ -266,6 +266,10 @@ class InventoryBackendTest extends TestCase
             'flower_id' => $bouquet->id, 'unit' => 'Bouquet', 'stems_per_bouquet' => 12,
         ]);
         $result = $this->inventory->stockIn($receipt, $this->actor);
+        $this->assertSame($result, $this->inventory->stockIn($receipt, $this->actor));
+        $changedCount = $receipt;
+        $changedCount['stems_per_bouquet'] = 13;
+        $this->rejected(fn () => $this->inventory->stockIn($changedCount, $this->actor), 'request_key');
         $bouquetBatch = InventoryBatch::findOrFail($result['batch_id']);
         $this->assertSame(12, $bouquetBatch->stems_per_bouquet);
         $this->assertSame(12, InventoryMovement::where('batch_id', $bouquetBatch->id)->first()->metadata['receipt']['stems_per_bouquet']);
@@ -280,6 +284,27 @@ class InventoryBackendTest extends TestCase
         $this->assertSame(50, $stemBatch->fresh()->remaining_quantity);
         $this->assertSame(1, InventoryMovement::where('flower_id', $this->flower->id)->count());
         $this->assertSame(1, InventoryMovement::where('flower_id', $bouquet->id)->where('type', 'Stock-Out')->count());
+    }
+
+    public function test_bouquet_receipt_correction_snapshots_the_updated_batch_stem_count(): void
+    {
+        $bouquet = $this->item('Bouquet');
+        $receipt = $this->receiptInput(5, [
+            'flower_id' => $bouquet->id, 'unit' => 'Bouquet', 'stems_per_bouquet' => 12,
+        ]);
+        $result = $this->inventory->stockIn($receipt, $this->actor);
+        $batch = InventoryBatch::findOrFail($result['batch_id']);
+
+        $this->inventory->correctReceipt($batch, $this->receiptInput(5, [
+            'unit' => 'Bouquet', 'stems_per_bouquet' => 15,
+            'remarks' => 'Correct the bouquet composition count.',
+        ]), $this->actor);
+
+        $correction = InventoryMovement::where('batch_id', $batch->id)->where('type', 'Receipt Correction')->firstOrFail();
+        $this->assertSame(12, $correction->metadata['before']['stems_per_bouquet']);
+        $this->assertSame(15, $correction->metadata['after']['stems_per_bouquet']);
+        $this->assertSame(15, $batch->fresh()->stems_per_bouquet);
+        $this->assertSame(5, $batch->fresh()->remaining_quantity);
     }
 
     /**
