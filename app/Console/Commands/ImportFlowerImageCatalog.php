@@ -154,7 +154,7 @@ class ImportFlowerImageCatalog extends Command
                         $updated++;
                     } else {
                         $created++;
-                        $existing->put($key, collect([$flower ?? Flower::query()->where('image_path', $imagePath)->first()]));
+                        $existing->put($key, collect([Flower::query()->where('image_path', $imagePath)->first()]));
                     }
                 } catch (Throwable $exception) {
                     Storage::disk('public')->delete($imagePath);
