@@ -65,13 +65,12 @@ class ImportFlowerImageCatalog extends Command
             }
 
             $this->info('Catalog images found in manifest: '.count($rows));
+            $replaceExisting = (bool) $this->option('replace-existing');
             $mode = $this->option('dry-run') ? 'DRY RUN' : 'IMPORT';
             if ($replaceExisting) {
                 $mode .= ' — SAFE REPLACEMENT';
             }
             $this->line('Mode: '.$mode);
-
-            $replaceExisting = (bool) $this->option('replace-existing');
             $existingProducts = Flower::query()->get(['id', 'code', 'name', 'product_type', 'category', 'image_path']);
 
             // Only products previously stored in the catalog image folder are eligible for re-matching.
