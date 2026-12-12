@@ -257,6 +257,7 @@ class BatchObservationService
                     || ($after['remaining'] ?? null) !== $balance + $quantity
                     || ($before['initial'] ?? null) !== $initial
                     || ($after['initial'] ?? null) !== $initial + $quantity
+                    || (($before['stems_per_bouquet'] ?? null) !== ($state['stems_per_bouquet'] ?? null))
                     || ($movement->type === 'Batch Metadata Update' && $quantity !== 0)) {
                     $error = 'Correction snapshot does not reconcile.';
                 }
