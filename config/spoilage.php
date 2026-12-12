@@ -25,8 +25,7 @@ return [
     // Calendar timezone for daily inventory observations.
     'observation_timezone' => 'Asia/Manila',
 
-    // Eligible login/logout activity verifies completed ledger days; no timer.
-    'activity_collection' => env('SPOILAGE_ACTIVITY_COLLECTION', true),
+    // Daily records are generated on demand from Spoilage Prediction or the recovery command.
     'closing_catchup_days' => 7,
 
     // Limit Python execution time per process.
