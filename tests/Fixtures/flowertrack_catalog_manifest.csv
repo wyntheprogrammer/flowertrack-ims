@@ -1,7 +1,7 @@
-final_filename,category,flower_name,flower_color,item_type
-mixed-flowers-pink-velvet-dawn.jpeg,Mixed Flowers,pink-velvet-dawn,Pink,Bouquet
-roses-pink-ruby-whisper.jpeg,Roses,pink-ruby-whisper,Pink,Stem
-roses-red-golden-bloom.jpeg,Roses,red-golden-bloom,Red,Stem
-mixed-flowers-red-blush-glow.jpeg,Mixed Flowers,red-blush-glow,Red,Bouquet
-mixed-flowers-pink-coral-serenade.jpeg,Mixed Flowers,pink-coral-serenade,Pink,Bouquet
-mixed-flowers-purple-ivory-promise.jpeg,Mixed Flowers,purple-ivory-promise,Purple,Bouquet
+final_filename,category,flower_name,flower_color,item_type,pair_key
+stem-roses-pink-ruby-whisper.jpeg,Roses,pink-ruby-whisper,Pink,Stem,roses-pink-ruby-whisper
+bouquet-roses-pink-ruby-whisper.jpeg,Roses,pink-ruby-whisper,Pink,Bouquet,roses-pink-ruby-whisper
+stem-roses-red-golden-bloom.jpeg,Roses,red-golden-bloom,Red,Stem,roses-red-golden-bloom
+bouquet-roses-red-golden-bloom.jpeg,Roses,red-golden-bloom,Red,Bouquet,roses-red-golden-bloom
+stem-lilies-white-moonlight.jpeg,Lilies,white-moonlight,White,Stem,lilies-white-moonlight
+bouquet-lilies-white-moonlight.jpeg,Lilies,white-moonlight,White,Bouquet,lilies-white-moonlight
