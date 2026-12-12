@@ -111,6 +111,7 @@ class OrderBackendTest extends TestCase
             $this->assertCount(1, $files, 'Expected one '.$name.' migration.');
             (require $files[0])->up();
         }
+        (require database_path('migrations/2026_12_12_120000_add_bouquet_stem_tracking.php'))->up();
         $this->admin = $this->user('admin', User::ROLE_ADMIN);
         $this->supplier = $this->user('supplier', User::ROLE_SUPPLIER);
         $account = $this->user('client', User::ROLE_CLIENT);
@@ -531,6 +532,7 @@ class OrderBackendTest extends TestCase
             'code' => $code,
             'name' => 'Test '.$type,
             'product_type' => $type,
+            'component_stem_flower_id' => $type === Flower::TYPE_BOUQUET && isset($this->stem) ? $this->stem->id : null,
             'category' => 'Roses',
             'minimum_stock' => 1,
             'description' => 'Test item.',
@@ -551,6 +553,7 @@ class OrderBackendTest extends TestCase
             'unit' => $flower->product_type,
             'received' => '2026-01-02',
             'remarks' => 'Test receipt.',
+            ...($flower->product_type === Flower::TYPE_BOUQUET ? ['stems_per_bouquet' => 12] : []),
         ], $this->admin);
     }
 
