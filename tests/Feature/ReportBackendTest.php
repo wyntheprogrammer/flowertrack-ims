@@ -97,6 +97,7 @@ class ReportBackendTest extends TestCase
             $this->assertCount(1, $files, 'Expected one '.$name.' migration.');
             (require $files[0])->up();
         }
+        (require database_path('migrations/2026_12_12_120000_add_bouquet_stem_tracking.php'))->up();
         $this->admin = $this->user('admin', User::ROLE_ADMIN);
         $this->supplier = $this->user('supplier', User::ROLE_SUPPLIER);
         $this->reports = app(ReportService::class);
@@ -355,13 +356,16 @@ class ReportBackendTest extends TestCase
         $items = [];
         foreach ([['FLW-001', 'Stem', 1250, 20], ['FLW-002', 'Bouquet', 125000, 5]] as [$code, $type, $price, $quantity]) {
             $flower = Flower::create(['code' => $code, 'name' => 'Report '.$type,
-                'product_type' => $type, 'category' => 'Roses', 'minimum_stock' => 3,
+                'product_type' => $type,
+                'component_stem_flower_id' => $type === Flower::TYPE_BOUQUET ? $items[0]->id : null,
+                'category' => 'Roses', 'minimum_stock' => 3,
                 'description' => 'Report fixture.', 'status' => 'Active']);
             FlowerPrice::create(['flower_id' => $flower->id, 'price_cents' => $price]);
             $this->inventory->stockIn([
                 'request_key' => (string) Str::uuid(), 'flower_id' => $flower->id,
                 'quantity' => $quantity, 'unit' => $type, 'received' => '2026-01-02',
                 'remarks' => 'Report fixture receipt.',
+                ...($type === Flower::TYPE_BOUQUET ? ['stems_per_bouquet' => 12] : []),
             ], $this->supplier);
             $items[] = $flower;
         }
