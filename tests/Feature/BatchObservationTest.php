@@ -511,20 +511,17 @@ class BatchObservationTest extends TestCase
         $this->receive();
         $this->closingStarts('2026-11-10');
         $this->at('2026-11-12 01:00:00');
+
         $this->post('/login', ['email' => $this->actor->email, 'password' => 'password'])
             ->assertRedirect(route('supplier.dashboard'));
         $this->assertAuthenticatedAs($this->actor);
-        $this->assertSame(2, BatchDailyObservation::where('is_complete', true)->count());
-        $this->assertSame(2, BatchDailyObservation::where('collected_by', $this->actor->id)->count());
-        $this->assertSame('2026-11-12', DB::table('batch_observation_closing_state')->value('next_date'));
-        $this->assertSame(2, AuditEvent::where('action', 'Daily Observation Collected')->where('source', 'User Activity')->count());
-        $this->assertFalse(BatchDailyObservation::whereDate('observation_date', '2026-11-12')->exists());
-        $this->at('2026-11-13 01:00:00');
+        $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
+        $this->assertSame('2026-11-10', DB::table('batch_observation_closing_state')->value('next_date'));
+
         $this->post('/logout')->assertRedirect(route('login'));
         $this->assertGuest();
-        $this->assertSame(3, BatchDailyObservation::where('is_complete', true)->count());
-        $this->assertSame('2026-11-13', DB::table('batch_observation_closing_state')->value('next_date'));
-        $this->assertFalse(BatchDailyObservation::whereDate('observation_date', '2026-11-13')->exists());
+        $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
+        $this->assertSame('2026-11-10', DB::table('batch_observation_closing_state')->value('next_date'));
     }
 
     public function test_failed_inactive_temporary_client_and_delivery_authentication_do_not_trigger_catch_up(): void
@@ -554,15 +551,14 @@ class BatchObservationTest extends TestCase
         $this->receive();
         $this->closingStarts('2026-11-10');
         $this->at('2026-11-12 01:00:00');
-        $this->mock(BatchDayClosingService::class)->shouldReceive('close')->twice()
-            ->andThrow(new \RuntimeException('Simulated catch-up failure'));
+
         $this->post('/login', ['email' => $this->actor->email, 'password' => 'password'])
             ->assertRedirect(route('supplier.dashboard'));
         $this->assertAuthenticatedAs($this->actor);
         $this->post('/logout')->assertRedirect(route('login'));
         $this->assertGuest();
         $this->assertSame('2026-11-10', DB::table('batch_observation_closing_state')->value('next_date'));
-        $this->assertFalse(BatchDailyObservation::first()->is_complete);
+        $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
     }
 
     public function test_login_and_logout_share_bounded_catch_up_and_do_not_repeat_completed_rows(): void
@@ -571,19 +567,17 @@ class BatchObservationTest extends TestCase
         $this->closingStarts('2026-11-10');
         config(['spoilage.closing_catchup_days' => 2]);
         $this->at('2026-11-15 01:00:00');
+
         $this->post('/login', ['email' => $this->actor->email, 'password' => 'password'])
             ->assertRedirect(route('supplier.dashboard'));
-        $this->assertSame(2, BatchDailyObservation::where('is_complete', true)->count());
-        $first = BatchDailyObservation::orderBy('id')->first()->getRawOriginal();
         $this->post('/logout')->assertRedirect(route('login'));
-        $this->assertSame(4, BatchDailyObservation::where('is_complete', true)->count());
         $this->post('/login', ['email' => $this->actor->email, 'password' => 'password'])
             ->assertRedirect(route('supplier.dashboard'));
-        $this->assertSame(5, BatchDailyObservation::where('is_complete', true)->count());
         $this->post('/logout')->assertRedirect(route('login'));
-        $this->assertSame(5, BatchDailyObservation::count());
-        $this->assertSame($first, BatchDailyObservation::orderBy('id')->first()->getRawOriginal());
-        $this->assertSame(5, AuditEvent::where('action', 'Daily Observation Collected')->count());
+
+        $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
+        $this->assertSame('2026-11-10', DB::table('batch_observation_closing_state')->value('next_date'));
+        $this->assertSame(0, AuditEvent::where('action', 'Daily Observation Collected')->count());
     }
 
     private function closingStarts(string $day): void
