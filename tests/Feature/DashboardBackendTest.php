@@ -428,7 +428,7 @@ class DashboardBackendTest extends TestCase
             $componentStemId = Flower::create([
                 'code' => 'RISK-STEM-'.Str::ulid(), 'name' => 'Risk fixture component Stem',
                 'product_type' => Flower::TYPE_STEM, 'category' => 'Roses', 'minimum_stock' => 1,
-                'description' => 'Bouquet forecast component.', 'status' => 'Active',
+                'description' => 'Bouquet forecast component.', 'status' => 'Inactive',
             ])->id;
         }
         $flower = Flower::create([
