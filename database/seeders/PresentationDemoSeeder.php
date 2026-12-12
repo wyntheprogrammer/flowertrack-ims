@@ -29,7 +29,7 @@ use RuntimeException;
 /** Reproducible synthetic data for a fresh local or testing database. */
 class PresentationDemoSeeder extends Seeder
 {
-    private const MARKER = 'Presentation Demo v5 297 Stem and Bouquet Catalog Seeded';
+    private const MARKER = 'Presentation Demo v6 394 Paired Stem and Bouquet Catalog Seeded';
 
     private User $admin;
 
@@ -43,7 +43,7 @@ class PresentationDemoSeeder extends Seeder
     /** @var array<int, Flower> */
     private array $flowers = [];
 
-    /** @var list<array{final_filename:string,category:string,flower_name:string,flower_color:string,item_type:string}> */
+    /** @var list<array{final_filename:string,category:string,flower_name:string,flower_color:string,item_type:string,pair_key:string}> */
     private array $catalogRows = [];
 
     private ?ZipArchive $catalogArchive = null;
@@ -121,7 +121,7 @@ class PresentationDemoSeeder extends Seeder
             }
             $this->catalogRows = $this->parseCatalogManifest($contents);
             if (count($this->catalogRows) !== 6) {
-                throw new RuntimeException('The presentation catalog test fixture must contain six products across Stem and Bouquet types.');
+                throw new RuntimeException('The paired presentation catalog test fixture must contain six products across Stem and Bouquet types.');
             }
 
             return;
@@ -132,7 +132,7 @@ class PresentationDemoSeeder extends Seeder
         }
 
         $archivePath = (string) (env('FLOWERTRACK_CATALOG_ARCHIVE')
-            ?: storage_path('app/private/FlowerTrack-Images-297-Catalog.zip'));
+            ?: storage_path('app/private/FlowerTrack-Images.zip'));
         $zip = new ZipArchive();
         if (! is_file($archivePath) || $zip->open($archivePath) !== true) {
             throw new RuntimeException(
@@ -168,21 +168,20 @@ class PresentationDemoSeeder extends Seeder
         }
 
         $this->catalogRows = $this->parseCatalogManifest($contents);
-        if (count($this->catalogRows) !== 297) {
-            throw new RuntimeException('The approved catalog manifest must contain exactly 297 products; found '.count($this->catalogRows).'.');
+        if (count($this->catalogRows) !== 394) {
+            throw new RuntimeException('The approved catalog manifest must contain exactly 394 paired products; found '.count($this->catalogRows).'.');
         }
 
         $expectedCategoryCounts = [
-            'Mixed Flowers' => 100,
-            'Roses' => 126,
-            'Lilies' => 24,
-            'Tulips' => 13,
-            'Sunflowers' => 11,
-            'Gerberas' => 11,
-            'Orchids' => 6,
-            'Fillers' => 3,
-            'Chrysanthemums' => 2,
-            'Hydrangeas' => 1,
+            'Roses' => 252,
+            'Lilies' => 48,
+            'Tulips' => 26,
+            'Sunflowers' => 22,
+            'Gerberas' => 22,
+            'Orchids' => 12,
+            'Fillers' => 6,
+            'Chrysanthemums' => 4,
+            'Hydrangeas' => 2,
         ];
         $actualCategoryCounts = [];
         foreach ($this->catalogRows as $row) {
@@ -191,7 +190,7 @@ class PresentationDemoSeeder extends Seeder
         ksort($expectedCategoryCounts);
         ksort($actualCategoryCounts);
         if ($actualCategoryCounts !== $expectedCategoryCounts) {
-            throw new RuntimeException('The catalog manifest category totals do not match the approved 297-product distribution.');
+            throw new RuntimeException('The catalog manifest category totals do not match the approved 394-product distribution.');
         }
 
         foreach ($this->catalogRows as $row) {
