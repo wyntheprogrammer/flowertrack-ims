@@ -198,6 +198,15 @@ class PresentationDemoSeeder extends Seeder
                 throw new RuntimeException('The catalog ZIP is missing image '.$row['final_filename'].'.');
             }
         }
+        foreach (collect($this->catalogRows)->groupBy('pair_key') as $pairKey => $pair) {
+            $stem = $pair->firstWhere('item_type', Flower::TYPE_STEM);
+            $bouquet = $pair->firstWhere('item_type', Flower::TYPE_BOUQUET);
+            $stemBytes = $this->catalogArchive->getFromIndex($this->catalogImageIndexes[$stem['final_filename']]);
+            $bouquetBytes = $this->catalogArchive->getFromIndex($this->catalogImageIndexes[$bouquet['final_filename']]);
+            if ($stemBytes === false || $bouquetBytes === false || ! hash_equals(hash('sha256', $stemBytes), hash('sha256', $bouquetBytes))) {
+                throw new RuntimeException('Stem and Bouquet image files must be identical for pair '.$pairKey.'.');
+            }
+        }
     }
 
     /**
@@ -357,33 +366,71 @@ class PresentationDemoSeeder extends Seeder
 
     private function catalog(): void
     {
-        foreach ($this->catalogRows as $index => $row) {
-            $name = $this->displayName($row['flower_name']);
-            $imagePath = 'flowers/catalog/'.$row['final_filename'];
+        $stemProducts = [];
+        $bouquetProducts = [];
+        $nextCode = 1;
+
+        foreach (collect($this->catalogRows)->groupBy('pair_key') as $pair) {
+            $stemRow = $pair->firstWhere('item_type', Flower::TYPE_STEM);
+            $bouquetRow = $pair->firstWhere('item_type', Flower::TYPE_BOUQUET);
+            $name = $this->displayName($stemRow['flower_name']);
+            $imagePath = 'flowers/catalog/'.$stemRow['final_filename'];
 
             if ($this->catalogArchive !== null) {
-                $imageIndex = $this->catalogImageIndexes[$row['final_filename']];
+                $imageIndex = $this->catalogImageIndexes[$stemRow['final_filename']];
                 $bytes = $this->catalogArchive->getFromIndex($imageIndex);
                 if ($bytes === false || ! Storage::disk('public')->put($imagePath, $bytes)) {
-                    throw new RuntimeException('Unable to extract catalog image '.$row['final_filename'].' to public storage.');
+                    throw new RuntimeException('Unable to extract paired catalog image '.$stemRow['final_filename'].' to public storage.');
                 }
             }
 
-            $flower = Flower::create([
-                'code' => 'FLW-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
+            $stem = Flower::create([
+                'code' => 'FLW-'.str_pad((string) $nextCode++, 3, '0', STR_PAD_LEFT),
                 'name' => $name,
-                'category' => $row['category'],
-                'product_type' => $row['item_type'],
+                'category' => $stemRow['category'],
+                'product_type' => Flower::TYPE_STEM,
                 'minimum_stock' => 5,
-                'description' => $this->descriptionFor($name, $row['category'], $row['flower_color']),
+                'description' => $this->descriptionFor($name, $stemRow['category'], $stemRow['flower_color']),
                 'image_path' => $imagePath,
                 'status' => Flower::STATUS_ACTIVE,
             ]);
-            $this->flowers[$index + 1] = $flower;
+            $stemProducts[] = $stem;
             FlowerPrice::create([
-                'flower_id' => $flower->id,
-                'price_cents' => $this->samplePriceCents($row['category'], $row['item_type']),
+                'flower_id' => $stem->id,
+                'price_cents' => $this->samplePriceCents($stemRow['category'], Flower::TYPE_STEM),
             ]);
+
+            $bouquet = Flower::create([
+                'code' => 'FLW-'.str_pad((string) $nextCode++, 3, '0', STR_PAD_LEFT),
+                'name' => $name,
+                'category' => $bouquetRow['category'],
+                'product_type' => Flower::TYPE_BOUQUET,
+                'component_stem_flower_id' => $stem->id,
+                'minimum_stock' => 5,
+                'description' => $this->descriptionFor($name.' Bouquet', $bouquetRow['category'], $bouquetRow['flower_color']),
+                'image_path' => $imagePath,
+                'status' => Flower::STATUS_ACTIVE,
+            ]);
+            $bouquetProducts[] = $bouquet;
+            FlowerPrice::create([
+                'flower_id' => $bouquet->id,
+                'price_cents' => $this->samplePriceCents($bouquetRow['category'], Flower::TYPE_BOUQUET),
+            ]);
+        }
+
+        // Keep the first four products as bouquets and the next two as stems for the seeded order examples.
+        $position = 1;
+        foreach (array_slice($bouquetProducts, 0, 4) as $flower) {
+            $this->flowers[$position++] = $flower;
+        }
+        foreach (array_slice($stemProducts, 0, 2) as $flower) {
+            $this->flowers[$position++] = $flower;
+        }
+        foreach (array_slice($bouquetProducts, 4) as $flower) {
+            $this->flowers[$position++] = $flower;
+        }
+        foreach (array_slice($stemProducts, 2) as $flower) {
+            $this->flowers[$position++] = $flower;
         }
     }
 
