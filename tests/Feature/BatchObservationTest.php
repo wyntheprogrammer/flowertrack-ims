@@ -100,6 +100,26 @@ class BatchObservationTest extends TestCase
         $this->assertNotNull($row->verified_at);
     }
 
+    public function test_collecting_same_single_day_range_is_idempotent_for_end_date_record(): void
+    {
+        $batch = $this->receive();
+        $this->at('2026-11-12 01:00:00');
+
+        $first = $this->collector->collect('2026-11-10', '2026-11-10', $batch->id, $this->actor);
+        $record = BatchDailyObservation::query()->where('batch_id', $batch->id)
+            ->whereDate('observation_date', '2026-11-10')->firstOrFail();
+        $originalId = $record->id;
+        $originalValues = $record->getRawOriginal();
+
+        $second = $this->collector->collect('2026-11-10', '2026-11-10', $batch->id, $this->actor);
+
+        $this->assertSame('Saved', $first[0]['status']);
+        $this->assertSame('Saved', $second[0]['status']);
+        $this->assertSame(1, BatchDailyObservation::where('batch_id', $batch->id)->count());
+        $this->assertSame($originalId, $record->fresh()->id);
+        $this->assertSame($originalValues, $record->fresh()->getRawOriginal());
+    }
+
     public function test_spoilage_other_use_and_order_fulfillment_reconcile_separately(): void
     {
         $batch = $this->receive();
