@@ -5,6 +5,7 @@
 
 @push('page-assets')
     @vite('resources/css/client/catalog.css')
+    <link rel="stylesheet" href="{{ asset('catalog-pages.css') }}">
 @endpush
 
 @section('content')
@@ -67,6 +68,41 @@
             </div>
         @endif
 
-        {{ $flowers->links('pagination::simple-bootstrap-5') }}
+        @if ($flowers->hasPages())
+            @php($current = $flowers->currentPage())
+            @php($last = $flowers->lastPage())
+            @php($start = max(1, min($current - 2, $last - 4)))
+            @php($end = min($last, $start + 4))
+            <nav class="catalog-pages" aria-label="Flower catalog pages">
+                <span>Showing {{ $flowers->firstItem() }}–{{ $flowers->lastItem() }} of {{ $flowers->total() }} flowers</span>
+                <div class="catalog-page-links">
+                    @if ($flowers->onFirstPage())
+                        <span aria-disabled="true" aria-label="Previous page">‹</span>
+                    @else
+                        <a href="{{ $flowers->previousPageUrl() }}" rel="prev" aria-label="Previous page">‹</a>
+                    @endif
+                    @if ($start > 1)
+                        <a href="{{ $flowers->url(1) }}" aria-label="First page">1</a>
+                        @if ($start > 2)<small aria-hidden="true">…</small>@endif
+                    @endif
+                    @for ($page = $start; $page <= $end; $page++)
+                        @if ($page === $current)
+                            <span aria-current="page" aria-label="Page {{ $page }}">{{ $page }}</span>
+                        @else
+                            <a href="{{ $flowers->url($page) }}" aria-label="Page {{ $page }}">{{ $page }}</a>
+                        @endif
+                    @endfor
+                    @if ($end < $last)
+                        @if ($end < $last - 1)<small aria-hidden="true">…</small>@endif
+                        <a href="{{ $flowers->url($last) }}" aria-label="Last page">{{ $last }}</a>
+                    @endif
+                    @if ($flowers->hasMorePages())
+                        <a href="{{ $flowers->nextPageUrl() }}" rel="next" aria-label="Next page">›</a>
+                    @else
+                        <span aria-disabled="true" aria-label="Next page">›</span>
+                    @endif
+                </div>
+            </nav>
+        @endif
     </section>
 @endsection

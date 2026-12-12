@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Flower;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class CatalogController extends Controller
@@ -21,7 +22,7 @@ class CatalogController extends Controller
         return view('client.dashboard', compact('featuredFlowers'));
     }
 
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
         $type = $request->query('type') ?? '';
         $category = $request->query('category') ?? '';
@@ -33,12 +34,17 @@ class CatalogController extends Controller
         $searchPattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         $active = Flower::query()->where('flowers.status', Flower::STATUS_ACTIVE);
         $categories = (clone $active)->distinct()->orderBy('category')->pluck('category');
+        $filters = array_filter(['type' => $type, 'category' => $category, 'q' => $search], fn (string $value): bool => $value !== '');
         $flowers = Flower::storefront()
             ->when($type !== '', fn ($query) => $query->where('product_type', $type))
             ->when($category !== '', fn ($query) => $query->where('category', $category))
             ->when($search !== '', fn (Builder $query): Builder => $query->whereRaw("LOWER(flowers.name) LIKE LOWER(?) ESCAPE '!'", [$searchPattern]))
             ->orderBy('flowers.name')->orderBy('flowers.id')
-            ->simplePaginate(12)->appends(['type' => $type, 'category' => $category, 'q' => $search]);
+            ->paginate(12)->appends($filters);
+
+        if ($flowers->currentPage() > $flowers->lastPage()) {
+            return redirect()->route('client.catalog', [...$filters, 'page' => $flowers->lastPage()]);
+        }
 
         return view('client.catalog', compact('flowers', 'types', 'type', 'categories', 'category', 'search'));
     }

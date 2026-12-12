@@ -526,7 +526,14 @@ class CatalogTest extends TestCase
             ->assertDontSeeText('Dahlia Bouquet')
             ->assertDontSeeText('Rose Stem')
             ->assertDontSeeText('Rose Bunch')
+            ->assertSeeText('Showing 1–12 of 13 flowers')
             ->assertSee(route('client.catalog', [...$filters, 'page' => 2]));
+
+        $last = route('client.catalog', [...$filters, 'page' => 2]);
+        $this->get($last)->assertOk()->assertSeeText('Showing 13–13 of 13 flowers')
+            ->assertSeeText('Rose Bouquet 13')->assertDontSeeText('Rose Bouquet 12')
+            ->assertSee('rel="prev"', false)->assertDontSee('rel="next"', false);
+        $this->get(route('client.catalog', [...$filters, 'page' => 3]))->assertRedirect($last);
     }
 
     public function test_type_choices_preserve_the_applied_filters_and_reset_the_page(): void
