@@ -84,12 +84,12 @@ class InventoryService
                     $this->invalid('batch_id', 'A spoiled receipt cannot be corrected.');
                 }
                 $before = $this->receiptSnapshot($locked);
-                $stemsPerBouquet = $this->validateStemsPerBouquet(
-                    $flower, $payload['stems_per_bouquet'] ?? $locked->stems_per_bouquet
-                );
                 $factor = $payload['unit'] === $locked->receiving_unit
                     ? (int) $locked->conversion_factor
                     : $this->factor($flower, $payload['unit']);
+                $stemsPerBouquet = $this->validateStemsPerBouquet(
+                    $flower, $payload['stems_per_bouquet'] ?? $locked->stems_per_bouquet
+                );
                 $initial = $this->convertedQuantity($payload['quantity'], $factor);
                 $consumed = (int) $locked->initial_quantity - (int) $locked->remaining_quantity;
                 if ($initial < $consumed) {
