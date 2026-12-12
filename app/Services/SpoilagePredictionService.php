@@ -175,11 +175,14 @@ class SpoilagePredictionService
                 try {
                     $prediction = DB::transaction(function () use ($plan, $result) {
                         $flower = Flower::query()->lockForUpdate()->findOrFail($plan['batch']->flower_id);
+                        $trainingFlower = $flower->product_type === Flower::TYPE_BOUQUET
+                            ? $flower->componentStem : $flower;
                         $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($plan['batch']->id);
-                        if ($this->signature($batch, $flower) !== $plan['signature']
-                            || $this->selectedOrder($flower, $plan['payload']['as_of_date']) !== $plan['payload']['order']
+                        if (! $trainingFlower || $trainingFlower->product_type !== Flower::TYPE_STEM
+                            || $this->signature($batch, $flower) !== $plan['signature']
+                            || $this->selectedOrder($trainingFlower, $plan['payload']['as_of_date']) !== $plan['payload']['order']
                             || $this->today()->addDay()->toDateString() !== $plan['payload']['as_of_date']
-                            || ($this->histories([$flower->id], $plan['payload']['as_of_date'])[$flower->id] ?? []) !== $plan['payload']['history']) {
+                            || ($this->histories([$trainingFlower->id], $plan['payload']['as_of_date'])[$trainingFlower->id] ?? []) !== $plan['payload']['history']) {
                             return null;
                         }
                         $identity = [
