@@ -70,7 +70,10 @@ class PresentationDemoSeederTest extends TestCase
         $this->assertSame(3600, $stemPlan[$stemBatch->id]['payload']['history'][0]['opening_quantity']);
         $bouquetBatch = InventoryBatch::whereIn('flower_id', DB::table('flowers')
             ->where('component_stem_flower_id', $stemFlower->id)->select('id'))->firstOrFail();
-        $this->assertSame([], app(\App\Services\SpoilagePredictionService::class)->plan([$bouquetBatch->id]));
+        $bouquetPlan = app(\App\Services\SpoilagePredictionService::class)->plan([$bouquetBatch->id]);
+        $this->assertArrayHasKey($bouquetBatch->id, $bouquetPlan);
+        $this->assertSame($stemFlower->id, $bouquetPlan[$bouquetBatch->id]['training_flower_id']);
+        $this->assertSame(3600, $bouquetPlan[$bouquetBatch->id]['payload']['history'][0]['opening_quantity']);
         $this->assertSame(2076, BatchDailyObservation::count());
         $this->assertSame(0, BatchDailyObservation::where('source', '!=', 'SyntheticPresentation')->count());
         $this->assertSame(15, Order::count());
