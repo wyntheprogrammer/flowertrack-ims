@@ -19,6 +19,7 @@ class StockInRequest extends InventoryRequest
             'flower_id' => ['required', 'integer', 'min:1', 'exists:flowers,id'],
             'quantity' => ['required', 'integer', 'min:1', 'max:4294967295'],
             'unit' => ['required', Rule::in(['Stem', 'Bunch', 'Bundle', 'Box', 'Bouquet'])],
+            'stems_per_bouquet' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'storage_condition' => ['required', 'string', 'max:30'],
             'received' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
             'remarks' => ['nullable', 'string', 'max:5000'],
