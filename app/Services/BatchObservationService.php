@@ -332,7 +332,8 @@ class BatchObservationService
         if ($flower->product_type === Flower::TYPE_BOUQUET) {
             $stemsPerBouquet = (int) ($state['stems_per_bouquet'] ?? 0);
             $componentStem = $flower->componentStem;
-            if (! $componentStem || $componentStem->product_type !== Flower::TYPE_STEM || $stemsPerBouquet < 1) {
+            if (! $componentStem || $componentStem->product_type !== Flower::TYPE_STEM
+                || $stemsPerBouquet < 1 || $stemsPerBouquet > 1000000) {
                 return ['exclusion_reason' => 'Bouquet component Stem or batch stem count is missing.'];
             }
         } elseif (($state['stems_per_bouquet'] ?? null) !== null) {
