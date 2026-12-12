@@ -79,7 +79,7 @@ class PresentationDemoSeeder extends Seeder
                     $this->operations();
                     app(AuditService::class)->record(
                         module: 'Presentation Setup', action: self::MARKER,
-                        description: 'Synthetic 297-product Stem and Bouquet presentation import completed; no actual business activity is represented.',
+                        description: 'Synthetic 394-product paired Stem and Bouquet presentation import completed; no actual business activity is represented.',
                         actor: $this->admin, source: 'PresentationSeed',
                     );
                 });
@@ -335,7 +335,11 @@ class PresentationDemoSeeder extends Seeder
             'Hydrangeas' => 22000,
             'Others' => 10000,
         ];
-        $bouquetPrices = ['Mixed Flowers' => 90000];
+        $bouquetPrices = [
+            'Roses' => 75000, 'Lilies' => 90000, 'Tulips' => 85000,
+            'Sunflowers' => 65000, 'Gerberas' => 60000, 'Orchids' => 110000,
+            'Fillers' => 50000, 'Chrysanthemums' => 65000, 'Hydrangeas' => 100000,
+        ];
 
         return $itemType === Flower::TYPE_STEM
             ? ($stemPrices[$category] ?? 10000)
@@ -391,7 +395,7 @@ class PresentationDemoSeeder extends Seeder
                 'category' => $stemRow['category'],
                 'product_type' => Flower::TYPE_STEM,
                 'minimum_stock' => 5,
-                'description' => $this->descriptionFor($name, $stemRow['category'], $stemRow['flower_color']),
+                'description' => $this->descriptionFor($name, $stemRow['category'], $stemRow['flower_color'], Flower::TYPE_STEM),
                 'image_path' => $imagePath,
                 'status' => Flower::STATUS_ACTIVE,
             ]);
@@ -408,7 +412,7 @@ class PresentationDemoSeeder extends Seeder
                 'product_type' => Flower::TYPE_BOUQUET,
                 'component_stem_flower_id' => $stem->id,
                 'minimum_stock' => 5,
-                'description' => $this->descriptionFor($name.' Bouquet', $bouquetRow['category'], $bouquetRow['flower_color']),
+                'description' => $this->descriptionFor($name.' Bouquet', $bouquetRow['category'], $bouquetRow['flower_color'], Flower::TYPE_BOUQUET),
                 'image_path' => $imagePath,
                 'status' => Flower::STATUS_ACTIVE,
             ]);
@@ -597,11 +601,11 @@ class PresentationDemoSeeder extends Seeder
         }
     }
 
-    private function descriptionFor(string $name, string $category, string $color): string
+    private function descriptionFor(string $name, string $category, string $color, string $itemType): string
     {
         $colorText = trim($color) !== '' ? trim($color).'-toned ' : '';
 
-        $productType = $category === 'Mixed Flowers' ? 'bouquet' : 'single-variety stem flower';
+        $productType = $itemType === Flower::TYPE_BOUQUET ? 'single-variety bouquet' : 'single-variety stem flower';
 
         return "A {$colorText}{$category} {$productType} named {$name}, listed in the FlowerTrack catalog.";
     }
