@@ -35,8 +35,8 @@ class InventoryService
                 if ($flower->status !== 'Active') {
                     $this->invalid('flower_id', 'Only active items can receive new stock.');
                 }
-                $stemsPerBouquet = $this->validateStemsPerBouquet($flower, $payload['stems_per_bouquet'] ?? null);
                 $factor = $this->factor($flower, $payload['unit']);
+                $stemsPerBouquet = $this->validateStemsPerBouquet($flower, $payload['stems_per_bouquet'] ?? null);
                 $initial = $this->convertedQuantity($payload['quantity'], $factor);
                 $this->checkTotal($this->onHand($flower->id) + $initial);
 
