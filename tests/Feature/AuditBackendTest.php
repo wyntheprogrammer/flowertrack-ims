@@ -102,6 +102,7 @@ class AuditBackendTest extends TestCase
         ] as $name) {
             $this->migrateOne($name);
         }
+        $this->migrateOne('add_bouquet_stem_tracking');
 
         // Create initial actors before enabling audit storage.
         $this->admin = $this->user('admin', User::ROLE_ADMIN);
