@@ -147,7 +147,11 @@ class ImportFlowerImageCatalog extends Command
                     });
 
                     if ($oldImagePath && $oldImagePath !== $imagePath) {
-                        Storage::disk('public')->delete($oldImagePath);
+                        try {
+                            Storage::disk('public')->delete($oldImagePath);
+                        } catch (Throwable $cleanupException) {
+                            report($cleanupException);
+                        }
                     }
 
                     if ($match) {
