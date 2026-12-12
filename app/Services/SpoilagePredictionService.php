@@ -21,6 +21,9 @@ class SpoilagePredictionService
 
     public function train(Flower $flower): array
     {
+        if ($flower->product_type !== Flower::TYPE_STEM) {
+            throw new \InvalidArgumentException('Spoilage models can only be trained for Stem products.');
+        }
         $date = $this->today()->toDateString();
         $history = $this->histories([$flower->id], $date)[$flower->id] ?? [];
         $result = $this->python->train($history);
@@ -52,6 +55,7 @@ class SpoilagePredictionService
             $start = $this->today()->addDay();
             $startDate = $start->toDateString();
             $query = InventoryBatch::query()->with('flower')
+                ->whereHas('flower', fn ($flowerQuery) => $flowerQuery->where('product_type', Flower::TYPE_STEM))
                 ->where('spoiled', false)->where('remaining_quantity', '>', 0);
             if ($ids !== null) {
                 $query->whereIn('id', $ids);
@@ -375,13 +379,20 @@ class SpoilagePredictionService
     private function histories(array $flowerIds, string $before): array
     {
         $rows = BatchDailyObservation::query()->toBase()
-            ->whereIn('flower_id', $flowerIds)
-            ->where('is_complete', true)->whereNull('exclusion_reason')
-            ->where('observation_date', '<', $before)
-            ->where('opening_quantity', '>', 0)->where('spoiled_quantity', '>=', 0)
-            ->whereColumn('spoiled_quantity', '<=', 'opening_quantity')
-            ->selectRaw('flower_id, DATE(observation_date) AS calendar_date, SUM(opening_quantity) AS opening, SUM(spoiled_quantity) AS spoiled')
-            ->groupByRaw('flower_id, DATE(observation_date)')
+            ->join('flowers as observed_flowers', 'observed_flowers.id', '=', 'batch_daily_observations.flower_id')
+            ->where(function ($query) use ($flowerIds): void {
+                $query->whereIn('observed_flowers.id', $flowerIds)
+                    ->orWhereIn('observed_flowers.component_stem_flower_id', $flowerIds);
+            })
+            ->where('batch_daily_observations.is_complete', true)
+            ->whereNull('batch_daily_observations.exclusion_reason')
+            ->where('batch_daily_observations.observation_date', '<', $before)
+            ->whereNotNull('batch_daily_observations.stem_equivalent_opening_quantity')
+            ->whereNotNull('batch_daily_observations.stem_equivalent_spoiled_quantity')
+            ->where('batch_daily_observations.stem_equivalent_opening_quantity', '>', 0)
+            ->whereColumn('batch_daily_observations.stem_equivalent_spoiled_quantity', '<=', 'batch_daily_observations.stem_equivalent_opening_quantity')
+            ->selectRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, SUM(batch_daily_observations.stem_equivalent_opening_quantity) AS opening, SUM(batch_daily_observations.stem_equivalent_spoiled_quantity) AS spoiled")
+            ->groupByRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END, DATE(batch_daily_observations.observation_date)")
             ->orderBy('flower_id')->orderBy('calendar_date')->get();
 
         $histories = [];
