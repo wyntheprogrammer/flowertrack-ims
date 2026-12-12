@@ -21,13 +21,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use ZipArchive;
 use RuntimeException;
 
 /** Reproducible synthetic data for a fresh local or testing database. */
 class PresentationDemoSeeder extends Seeder
 {
-    private const MARKER = 'Presentation Demo v3 Seeded';
+    private const MARKER = 'Presentation Demo v4 Bouquet Catalog Seeded';
 
     private User $admin;
 
@@ -40,6 +42,14 @@ class PresentationDemoSeeder extends Seeder
 
     /** @var array<int, Flower> */
     private array $flowers = [];
+
+    /** @var list<array{final_filename:string,category:string,flower_name:string,flower_color:string}> */
+    private array $catalogRows = [];
+
+    private ?ZipArchive $catalogArchive = null;
+
+    /** @var array<string, int> */
+    private array $catalogImageIndexes = [];
 
     public function run(): void
     {
@@ -58,6 +68,7 @@ class PresentationDemoSeeder extends Seeder
         $oldImmutable = CarbonImmutable::getTestNow();
         $oldUser = Auth::user();
         try {
+            $this->prepareCatalogArchive();
             DB::transaction(function (): void {
                 Model::withoutEvents(function (): void {
                     $this->accounts();
@@ -74,6 +85,7 @@ class PresentationDemoSeeder extends Seeder
                 });
             });
         } finally {
+            $this->catalogArchive?->close();
             Carbon::setTestNow($oldCarbon);
             CarbonImmutable::setTestNow($oldImmutable);
             if ($oldUser !== null) {
@@ -92,6 +104,185 @@ class PresentationDemoSeeder extends Seeder
         if (! app()->environment('local', 'testing') || ($database !== 'flowertrack_ims' && ! $isolatedTest)) {
             throw new RuntimeException('Presentation seeding requires flowertrack_ims in a local or testing environment, or an in-memory test database.');
         }
+    }
+
+
+    /**
+     * Read and validate the exact catalog source before any database writes.
+     * Local seeding imports images from the supplied ZIP; tests use a tiny manifest fixture.
+     */
+    private function prepareCatalogArchive(): void
+    {
+        if (app()->environment('testing')) {
+            $manifestPath = base_path('tests/Fixtures/flowertrack_catalog_manifest.csv');
+            $contents = file_get_contents($manifestPath);
+            if ($contents === false) {
+                throw new RuntimeException('The presentation catalog test fixture is missing.');
+            }
+            $this->catalogRows = $this->parseCatalogManifest($contents);
+            if (count($this->catalogRows) !== 6) {
+                throw new RuntimeException('The presentation catalog test fixture must contain six bouquet products.');
+            }
+
+            return;
+        }
+
+        if (! class_exists(ZipArchive::class)) {
+            throw new RuntimeException('The PHP zip extension is required to seed the FlowerTrack catalog. Enable extension=zip in php.ini and restart Apache/CLI.');
+        }
+
+        $archivePath = (string) (env('FLOWERTRACK_CATALOG_ARCHIVE')
+            ?: storage_path('app/private/FlowerTrack-Catalog-Bouquet-Mixed-Adjusted.zip'));
+        $zip = new ZipArchive();
+        if (! is_file($archivePath) || $zip->open($archivePath) !== true) {
+            throw new RuntimeException(
+                'The approved FlowerTrack catalog ZIP was not found or could not be opened. Copy it to '
+                .$archivePath.' or set FLOWERTRACK_CATALOG_ARCHIVE in your .env file.'
+            );
+        }
+        $this->catalogArchive = $zip;
+
+        $manifestIndex = null;
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $entry = (string) $zip->getNameIndex($index);
+            if (basename($entry) === 'FlowerTrack-Catalog-Manifest.csv') {
+                $manifestIndex = $index;
+                continue;
+            }
+            $filename = basename($entry);
+            if (preg_match('/^[a-z0-9-]+\.(?:jpg|jpeg)$/i', $filename) === 1) {
+                if (isset($this->catalogImageIndexes[$filename])) {
+                    throw new RuntimeException('The catalog ZIP contains duplicate image filenames: '.$filename);
+                }
+                $this->catalogImageIndexes[$filename] = $index;
+            }
+        }
+
+        if ($manifestIndex === null) {
+            throw new RuntimeException('The catalog ZIP does not contain FlowerTrack-Catalog-Manifest.csv.');
+        }
+
+        $contents = $zip->getFromIndex($manifestIndex);
+        if ($contents === false) {
+            throw new RuntimeException('Unable to read the catalog manifest from the ZIP archive.');
+        }
+
+        $this->catalogRows = $this->parseCatalogManifest($contents);
+        if (count($this->catalogRows) !== 694) {
+            throw new RuntimeException('The approved catalog manifest must contain exactly 694 bouquet products; found '.count($this->catalogRows).'.');
+        }
+
+        foreach ($this->catalogRows as $row) {
+            if (! isset($this->catalogImageIndexes[$row['final_filename']])) {
+                throw new RuntimeException('The catalog ZIP is missing image '.$row['final_filename'].'.');
+            }
+        }
+    }
+
+    /**
+     * @return list<array{final_filename:string,category:string,flower_name:string,flower_color:string}>
+     */
+    private function parseCatalogManifest(string $contents): array
+    {
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $contents);
+        rewind($stream);
+        $headers = fgetcsv($stream, escape: '');
+        if (! is_array($headers)) {
+            fclose($stream);
+
+            throw new RuntimeException('The catalog manifest is empty.');
+        }
+        $headers[0] = ltrim((string) $headers[0], "\xEF\xBB\xBF");
+        $headers = array_map(fn ($header) => trim((string) $header), $headers);
+        $required = ['final_filename', 'category', 'flower_name', 'flower_color', 'item_type'];
+        if (array_diff($required, $headers) !== []) {
+            fclose($stream);
+
+            throw new RuntimeException('The catalog manifest is missing required columns.');
+        }
+
+        $rows = [];
+        $filenames = [];
+        $names = [];
+        while (($values = fgetcsv($stream, escape: '')) !== false) {
+            if (count($values) !== count($headers)) {
+                continue;
+            }
+            $row = array_combine($headers, $values);
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $filename = trim((string) $row['final_filename']);
+            $category = trim((string) $row['category']);
+            $flowerName = trim((string) $row['flower_name']);
+            $itemType = trim((string) $row['item_type']);
+            if ($filename === '' || basename($filename) !== $filename
+                || preg_match('/^[a-z0-9-]+\.(?:jpg|jpeg)$/i', $filename) !== 1
+                || $flowerName === '' || $itemType !== Flower::TYPE_BOUQUET
+                || ! in_array($category, $this->allowedCategories(), true)) {
+                fclose($stream);
+
+                throw new RuntimeException('The catalog manifest contains an invalid or non-bouquet product row.');
+            }
+
+            $nameKey = mb_strtolower($this->displayName($flowerName));
+            if (isset($filenames[$filename]) || isset($names[$nameKey])) {
+                fclose($stream);
+
+                throw new RuntimeException('The catalog manifest contains duplicate filenames or bouquet names.');
+            }
+            $filenames[$filename] = true;
+            $names[$nameKey] = true;
+            $rows[] = [
+                'final_filename' => $filename,
+                'category' => $category,
+                'flower_name' => $flowerName,
+                'flower_color' => trim((string) ($row['flower_color'] ?? '')),
+            ];
+        }
+        fclose($stream);
+
+        if ($rows === []) {
+            throw new RuntimeException('The catalog manifest contains no valid bouquet products.');
+        }
+
+        return $rows;
+    }
+
+    private function allowedCategories(): array
+    {
+        return [
+            'Roses', 'Sunflowers', 'Tulips', 'Lilies', 'Carnations',
+            'Gerberas', 'Fillers', 'Orchids', 'Mixed Flowers',
+            'Chrysanthemums', 'Hydrangeas', 'Others',
+        ];
+    }
+
+    private function displayName(string $value): string
+    {
+        $words = str_replace(['-', '_'], ' ', trim($value));
+
+        return Str::of($words)->replaceMatches('/\s+/', ' ')->title()->toString();
+    }
+
+    private function samplePriceCents(string $category): int
+    {
+        // Illustrative Philippine-peso bouquet prices; replace with approved business prices when available.
+        return [
+            'Roses' => 65000,
+            'Mixed Flowers' => 90000,
+            'Lilies' => 75000,
+            'Tulips' => 70000,
+            'Sunflowers' => 60000,
+            'Gerberas' => 60000,
+            'Orchids' => 100000,
+            'Fillers' => 45000,
+            'Chrysanthemums' => 70000,
+            'Hydrangeas' => 80000,
+            'Others' => 65000,
+        ][$category] ?? 65000;
     }
 
     private function accounts(): void
@@ -119,97 +310,197 @@ class PresentationDemoSeeder extends Seeder
 
     private function catalog(): void
     {
-        foreach ([
-            ['Red Rose', 'Roses', 'Stem', 3500], ['White Rose', 'Roses', 'Stem', 4000],
-            ['Sunflower', 'Sunflowers', 'Stem', 5500], ['Pink Tulip', 'Tulips', 'Stem', 6500],
-            ['Classic Rose Bouquet', 'Roses', 'Bouquet', 65000], ['Mixed Bouquet', 'Others', 'Bouquet', 90000],
-        ] as $index => [$name, $category, $type, $price]) {
+        foreach ($this->catalogRows as $index => $row) {
+            $name = $this->displayName($row['flower_name']);
+            $imagePath = 'flowers/catalog/'.$row['final_filename'];
+
+            if ($this->catalogArchive !== null) {
+                $imageIndex = $this->catalogImageIndexes[$row['final_filename']];
+                $bytes = $this->catalogArchive->getFromIndex($imageIndex);
+                if ($bytes === false || ! Storage::disk('public')->put($imagePath, $bytes)) {
+                    throw new RuntimeException('Unable to extract catalog image '.$row['final_filename'].' to public storage.');
+                }
+            }
+
             $flower = Flower::create([
                 'code' => 'FLW-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
-                'name' => $name, 'category' => $category, 'product_type' => $type,
-                'minimum_stock' => $type === 'Stem' ? 40 : 5,
-                'description' => 'Synthetic presentation product; no actual stock or sales are represented.',
-                'status' => 'Active',
+                'name' => $name,
+                'category' => $row['category'],
+                'product_type' => Flower::TYPE_BOUQUET,
+                'minimum_stock' => 5,
+                'description' => $this->descriptionFor($name, $row['category'], $row['flower_color']),
+                'image_path' => $imagePath,
+                'status' => Flower::STATUS_ACTIVE,
             ]);
             $this->flowers[$index + 1] = $flower;
-            FlowerPrice::create(['flower_id' => $flower->id, 'price_cents' => $price]);
+            FlowerPrice::create([
+                'flower_id' => $flower->id,
+                'price_cents' => $this->samplePriceCents($row['category']),
+            ]);
         }
     }
 
-    /** Import explicit synthetic history with receipts, spoilage and releases reconciling to each closed batch. */
+    /**
+     * Create one synthetic opening batch per bouquet and a continuous daily series.
+     * Daily releases are illustrative non-customer usage; they are not real orders or sales.
+     */
     private function history(): void
     {
-        $file = fopen(database_path('data/flowertrack_demo_history.csv'), 'r');
-        if ($file === false) {
-            throw new RuntimeException('The presentation forecasting CSV is missing.');
+        $start = CarbonImmutable::parse('2026-01-01', 'Asia/Manila')->startOfDay();
+        $end = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        if ($end->lt($start)) {
+            throw new RuntimeException('The presentation history end date cannot be earlier than January 1, 2026.');
         }
-        try {
-            if (fgetcsv($file, escape: '') !== ['flower_id', 'observation_date', 'opening_quantity', 'spoiled_quantity']) {
-                throw new RuntimeException('Unexpected presentation CSV columns.');
-            }
-            $shift = CarbonImmutable::parse('2026-11-27', 'Asia/Manila')->diffInDays(CarbonImmutable::now('Asia/Manila')->subDay()->startOfDay(), false);
+
+        $openingStock = 250;
+        $receivedAt = $start->setTime(8, 0)->utc()->format('Y-m-d H:i:s');
+
+        foreach ($this->flowers as $flower) {
+            $batchId = DB::table('inventory_batches')->insertGetId([
+                'flower_id' => $flower->id,
+                'code' => 'TMP-'.Str::ulid(),
+                'received_date' => $start->toDateString(),
+                'received_quantity' => $openingStock,
+                'receiving_unit' => 'Bouquet',
+                'conversion_factor' => 1,
+                'initial_quantity' => $openingStock,
+                'remaining_quantity' => $openingStock,
+                'spoiled' => false,
+                'storage_condition' => 'Chilled',
+                'remarks' => 'Synthetic presentation opening stock dated January 1, 2026; not an actual supplier receipt.',
+                'created_at' => $receivedAt,
+                'updated_at' => $receivedAt,
+            ]);
+            DB::table('inventory_batches')->where('id', $batchId)->update([
+                'code' => 'BAT-'.str_pad((string) $batchId, 4, '0', STR_PAD_LEFT),
+            ]);
+
+            $operationId = DB::table('inventory_operations')->insertGetId([
+                'request_key' => (string) Str::uuid(),
+                'payload_hash' => hash('sha256', 'synthetic-presentation-history|'.$flower->id.'|'.$start->toDateString().'|'.$end->toDateString()),
+                'flower_id' => $flower->id,
+                'kind' => 'SyntheticHistoryImport',
+                'actor_id' => $this->admin->id,
+                'actor_name' => $this->admin->name,
+                'result' => json_encode(['batch_id' => $batchId, 'synthetic' => true], JSON_THROW_ON_ERROR),
+                'created_at' => $receivedAt,
+                'updated_at' => $receivedAt,
+            ]);
+
+            DB::table('inventory_movements')->insert([
+                'operation_id' => $operationId,
+                'batch_id' => $batchId,
+                'flower_id' => $flower->id,
+                'type' => 'Stock-In',
+                'quantity' => $openingStock,
+                'remarks' => 'Synthetic presentation opening stock; not an actual supplier receipt.',
+                'metadata' => json_encode(['source' => 'SyntheticPresentation', 'synthetic' => true], JSON_THROW_ON_ERROR),
+                'created_at' => $receivedAt,
+                'updated_at' => $receivedAt,
+            ]);
+
+            $closing = $openingStock;
+            $totalSpoiled = 0;
+            $totalReleased = 0;
             $observations = [];
-            while (($row = fgetcsv($file, escape: '')) !== false) {
-                [$flowerKey, $date, $opening, $spoiled] = $row;
-                $flower = $this->flowers[(int) $flowerKey] ?? throw new RuntimeException('Unknown CSV flower.');
-                $opening = (int) $opening;
-                $spoiled = (int) $spoiled;
-                if ($opening <= 0 || $spoiled < 0 || $spoiled > $opening) {
-                    throw new RuntimeException('Invalid synthetic history quantities.');
+            for ($day = $start; $day->lte($end); $day = $day->addDay()) {
+                $date = $day->toDateString();
+                $seed = hexdec(substr(hash('sha256', $flower->code.'|'.$date), 0, 8));
+                $released = $seed % 100 < 35 ? 1 : 0;
+                $spoiled = $seed % 89 === 0 ? 1 : 0;
+                if ($closing <= ($released + $spoiled)) {
+                    $released = 0;
+                    $spoiled = 0;
                 }
-                $day = CarbonImmutable::parse($date, 'Asia/Manila')->addDays((int) $shift);
-                $receivedAt = $day->setTime(8, 0)->utc()->format('Y-m-d H:i:s');
-                $closedAt = $day->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
-                $batchId = DB::table('inventory_batches')->insertGetId([
-                    'flower_id' => $flower->id, 'code' => 'HIS-'.$flowerKey.'-'.$day->format('Ymd'),
-                    'received_date' => $day->toDateString(), 'received_quantity' => $opening,
-                    'receiving_unit' => 'Stem', 'conversion_factor' => 1, 'initial_quantity' => $opening,
-                    'remaining_quantity' => 0, 'spoiled' => false, 'storage_condition' => 'Chilled',
-                    'remarks' => 'Synthetic dataset import; same-day wholesale releases close this historical cohort.',
-                    'created_at' => $receivedAt, 'updated_at' => $closedAt,
-                ]);
-                $operationId = DB::table('inventory_operations')->insertGetId([
-                    'request_key' => (string) Str::uuid(), 'payload_hash' => hash('sha256', implode('|', $row)),
-                    'flower_id' => $flower->id, 'kind' => 'SyntheticHistoryImport',
-                    'actor_id' => $this->admin->id, 'actor_name' => $this->admin->name,
-                    'result' => json_encode(['batch_id' => $batchId], JSON_THROW_ON_ERROR),
-                    'created_at' => $receivedAt, 'updated_at' => $closedAt,
-                ]);
-                $movements = [['Stock-In', $opening, null, $receivedAt]];
-                if ($spoiled > 0) {
-                    $movements[] = ['Stock-Out', -$spoiled, 'Spoilage', $closedAt];
-                }
-                if ($opening > $spoiled) {
-                    $movements[] = ['Stock-Out', -($opening - $spoiled), 'Other use', $closedAt];
-                }
-                foreach ($movements as [$type, $quantity, $reason, $at]) {
-                    DB::table('inventory_movements')->insert([
-                        'operation_id' => $operationId, 'batch_id' => $batchId, 'flower_id' => $flower->id,
-                        'type' => $type, 'quantity' => $quantity, 'remarks' => 'Synthetic historical import; '.($reason ?? 'receipt'),
-                        'metadata' => json_encode(['reason' => $reason, 'synthetic' => true], JSON_THROW_ON_ERROR),
-                        'created_at' => $at, 'updated_at' => $at,
-                    ]);
-                }
+
+                $opening = $closing;
+                $closing -= $released + $spoiled;
+                $totalReleased += $released;
+                $totalSpoiled += $spoiled;
+                $verifiedAt = $day->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
+
                 $observations[] = [
-                    'batch_id' => $batchId, 'flower_id' => $flower->id, 'observation_date' => $day->toDateString(),
-                    'received_date' => $day->toDateString(), 'storage_condition' => 'Chilled', 'base_unit' => 'Stem',
-                    'opening_quantity' => $opening, 'spoiled_quantity' => $spoiled,
-                    'released_quantity' => $opening - $spoiled, 'closing_quantity' => 0,
-                    'is_complete' => true, 'exclusion_reason' => null, 'source' => 'SyntheticPresentationImport',
-                    'collected_by' => $this->admin->id, 'verified_at' => $closedAt,
-                    'created_at' => $closedAt, 'updated_at' => $closedAt,
+                    'batch_id' => $batchId,
+                    'flower_id' => $flower->id,
+                    'observation_date' => $date,
+                    'received_date' => $start->toDateString(),
+                    'storage_condition' => 'Chilled',
+                    'base_unit' => 'Bouquet',
+                    'opening_quantity' => $opening,
+                    'spoiled_quantity' => $spoiled,
+                    'released_quantity' => $released,
+                    'closing_quantity' => $closing,
+                    'is_complete' => true,
+                    'exclusion_reason' => null,
+                    'source' => 'SyntheticPresentation',
+                    'collected_by' => $this->admin->id,
+                    'verified_at' => $verifiedAt,
+                    'created_at' => $verifiedAt,
+                    'updated_at' => $verifiedAt,
                 ];
-                if (count($observations) >= 100) {
+
+                if (count($observations) >= 200) {
                     DB::table('batch_daily_observations')->insert($observations);
                     $observations = [];
                 }
             }
+
             if ($observations !== []) {
                 DB::table('batch_daily_observations')->insert($observations);
             }
-        } finally {
-            fclose($file);
+
+            $closedAt = $end->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
+            foreach ([
+                ['Spoilage', $totalSpoiled, 'Synthetic daily spoilage total; not an actual business loss.'],
+                ['Other use', $totalReleased, 'Synthetic daily release total; not a customer-order deduction or sale.'],
+            ] as [$reason, $quantity, $remarks]) {
+                if ($quantity < 1) {
+                    continue;
+                }
+                DB::table('inventory_movements')->insert([
+                    'operation_id' => $operationId,
+                    'batch_id' => $batchId,
+                    'flower_id' => $flower->id,
+                    'type' => 'Stock-Out',
+                    'quantity' => -$quantity,
+                    'remarks' => $remarks,
+                    'metadata' => json_encode([
+                        'reason' => $reason,
+                        'source' => 'SyntheticPresentation',
+                        'synthetic' => true,
+                        'from' => $start->toDateString(),
+                        'through' => $end->toDateString(),
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => $closedAt,
+                    'updated_at' => $closedAt,
+                ]);
+            }
+
+            DB::table('inventory_batches')->where('id', $batchId)->update([
+                'remaining_quantity' => $closing,
+                'updated_at' => $closedAt,
+            ]);
+            DB::table('inventory_operations')->where('id', $operationId)->update([
+                'result' => json_encode([
+                    'batch_id' => $batchId,
+                    'synthetic' => true,
+                    'start_date' => $start->toDateString(),
+                    'end_date' => $end->toDateString(),
+                    'opening_quantity' => $openingStock,
+                    'spoiled_quantity' => $totalSpoiled,
+                    'released_quantity' => $totalReleased,
+                    'closing_quantity' => $closing,
+                ], JSON_THROW_ON_ERROR),
+                'updated_at' => $closedAt,
+            ]);
         }
+    }
+
+    private function descriptionFor(string $name, string $category, string $color): string
+    {
+        $colorText = trim($color) !== '' ? trim($color).'-toned ' : '';
+
+        return "A {$colorText}{$category} bouquet named {$name}, listed in the FlowerTrack catalog.";
     }
 
     /** All current operational scenarios use the application's real stock, order and finance services. */
