@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
     'code',
     'name',
     'product_type',
+    'component_stem_flower_id',
     'category',
     'minimum_stock',
     'description',
@@ -41,6 +42,16 @@ class Flower extends Model
                 ->whereColumn('flower_id', 'flowers.id')->where('spoiled', false), 'on_hand')
             ->selectSub(InventoryReservation::query()->selectRaw('COALESCE(SUM(quantity), 0)')
                 ->whereColumn('flower_id', 'flowers.id')->where('status', 'Active'), 'reserved');
+    }
+
+    public function componentStem(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(self::class, 'component_stem_flower_id');
+    }
+
+    public function bouquetProducts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(self::class, 'component_stem_flower_id');
     }
 
     public function availableQuantity(): int
