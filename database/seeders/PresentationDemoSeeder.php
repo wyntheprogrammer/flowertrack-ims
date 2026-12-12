@@ -450,6 +450,7 @@ class PresentationDemoSeeder extends Seeder
 
         foreach ($this->flowers as $flower) {
             $unit = $flower->product_type === Flower::TYPE_STEM ? Flower::TYPE_STEM : Flower::TYPE_BOUQUET;
+            $stemsPerBouquet = $unit === Flower::TYPE_BOUQUET ? 12 : null;
             $openingStock = $unit === Flower::TYPE_STEM ? 600 : 250;
             $batchId = DB::table('inventory_batches')->insertGetId([
                 'flower_id' => $flower->id,
@@ -458,6 +459,7 @@ class PresentationDemoSeeder extends Seeder
                 'received_quantity' => $openingStock,
                 'receiving_unit' => $unit,
                 'conversion_factor' => 1,
+                'stems_per_bouquet' => $stemsPerBouquet,
                 'initial_quantity' => $openingStock,
                 'remaining_quantity' => $openingStock,
                 'spoiled' => false,
@@ -489,7 +491,16 @@ class PresentationDemoSeeder extends Seeder
                 'type' => 'Stock-In',
                 'quantity' => $openingStock,
                 'remarks' => 'Synthetic presentation opening stock; not an actual supplier receipt.',
-                'metadata' => json_encode(['source' => 'SyntheticPresentation', 'synthetic' => true], JSON_THROW_ON_ERROR),
+                'metadata' => json_encode([
+                    'source' => 'SyntheticPresentation', 'synthetic' => true,
+                    'receipt' => [
+                        'received' => $start->toDateString(), 'quantity' => $openingStock,
+                        'unit' => $unit, 'factor' => 1, 'stems_per_bouquet' => $stemsPerBouquet,
+                        'initial' => $openingStock, 'remaining' => $openingStock,
+                        'remarks' => 'Synthetic presentation opening stock dated January 1, 2026; not an actual supplier receipt.',
+                        'storage_condition' => 'Chilled',
+                    ],
+                ], JSON_THROW_ON_ERROR),
                 'created_at' => $receivedAt,
                 'updated_at' => $receivedAt,
             ]);
@@ -521,6 +532,9 @@ class PresentationDemoSeeder extends Seeder
                     'received_date' => $start->toDateString(),
                     'storage_condition' => 'Chilled',
                     'base_unit' => $unit,
+                    'stems_per_bouquet' => $stemsPerBouquet,
+                    'stem_equivalent_opening_quantity' => $opening * ($stemsPerBouquet ?? 1),
+                    'stem_equivalent_spoiled_quantity' => $spoiled * ($stemsPerBouquet ?? 1),
                     'opening_quantity' => $opening,
                     'spoiled_quantity' => $spoiled,
                     'released_quantity' => $released,
