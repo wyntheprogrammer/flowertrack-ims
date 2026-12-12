@@ -376,7 +376,10 @@ class SpoilagePredictionService
     {
         return [
             'batch_id' => (int) $batch->id, 'flower_id' => (int) $batch->flower_id,
-            'unit' => $flower->product_type, 'remaining' => (int) $batch->remaining_quantity,
+            'unit' => $flower->product_type,
+            'component_stem_flower_id' => $flower->component_stem_flower_id,
+            'stems_per_bouquet' => $batch->stems_per_bouquet === null ? null : (int) $batch->stems_per_bouquet,
+            'remaining' => (int) $batch->remaining_quantity,
             'spoiled' => (bool) $batch->spoiled,
             'received' => $batch->received_date->toDateString(),
             'storage' => $batch->storage_condition,
