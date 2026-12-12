@@ -172,6 +172,28 @@ class PresentationDemoSeeder extends Seeder
             throw new RuntimeException('The approved catalog manifest must contain exactly 297 products; found '.count($this->catalogRows).'.');
         }
 
+        $expectedCategoryCounts = [
+            'Mixed Flowers' => 100,
+            'Roses' => 126,
+            'Lilies' => 24,
+            'Tulips' => 13,
+            'Sunflowers' => 11,
+            'Gerberas' => 11,
+            'Orchids' => 6,
+            'Fillers' => 3,
+            'Chrysanthemums' => 2,
+            'Hydrangeas' => 1,
+        ];
+        $actualCategoryCounts = [];
+        foreach ($this->catalogRows as $row) {
+            $actualCategoryCounts[$row['category']] = ($actualCategoryCounts[$row['category']] ?? 0) + 1;
+        }
+        ksort($expectedCategoryCounts);
+        ksort($actualCategoryCounts);
+        if ($actualCategoryCounts !== $expectedCategoryCounts) {
+            throw new RuntimeException('The catalog manifest category totals do not match the approved 297-product distribution.');
+        }
+
         foreach ($this->catalogRows as $row) {
             if (! isset($this->catalogImageIndexes[$row['final_filename']])) {
                 throw new RuntimeException('The catalog ZIP is missing image '.$row['final_filename'].'.');
