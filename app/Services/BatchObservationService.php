@@ -37,19 +37,22 @@ class BatchObservationService
             throw ValidationException::withMessages(['to' => 'Collect at most 366 completed days per request.']);
         }
 
+        // Validate the acting user once per collection, not once for every batch.
+        // Batch transactions still lock the flower and batch whose ledger is being rebuilt.
+        $verifier = null;
+        if ($actor !== null) {
+            $verifier = User::query()->findOrFail($actor->id);
+            if (! $verifier->is_active || $verifier->must_change_password
+                || ! in_array($verifier->role, [User::ROLE_ADMIN, User::ROLE_SUPPLIER], true)) {
+                throw ValidationException::withMessages(['actor' => 'Use an active Admin or Supplier with an updated password.']);
+            }
+        }
+
         $results = [];
         InventoryBatch::query()->when($batchId, fn ($query) => $query->whereKey($batchId))
-            ->select(['id', 'flower_id'])->chunkById(100, function ($batches) use ($from, $to, $actor, $automatic, $origin, &$results) {
+            ->select(['id', 'flower_id'])->chunkById(100, function ($batches) use ($from, $to, $verifier, $automatic, $origin, &$results) {
                 foreach ($batches as $candidate) {
-                    $rows = DB::transaction(function () use ($candidate, $from, $to, $actor, $automatic, $origin) {
-                        $verifier = null;
-                        if ($actor !== null) {
-                            $verifier = User::query()->lockForUpdate()->findOrFail($actor->id);
-                            if (! $verifier->is_active || $verifier->must_change_password
-                                || ! in_array($verifier->role, [User::ROLE_ADMIN, User::ROLE_SUPPLIER], true)) {
-                                throw ValidationException::withMessages(['actor' => 'Use an active Admin or Supplier with an updated password.']);
-                            }
-                        }
+                    $rows = DB::transaction(function () use ($candidate, $from, $to, $verifier, $automatic, $origin) {
                         $flower = Flower::query()->lockForUpdate()->findOrFail($candidate->flower_id);
                         $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($candidate->id);
                         $movements = $batch->movements()->with('operation')->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
