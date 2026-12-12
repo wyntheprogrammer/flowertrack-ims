@@ -281,7 +281,8 @@ class BatchObservationService
             $error = 'Ledger totals do not match the current batch.';
         }
         if ($state !== null && (($state['received'] ?? null) !== $batch->received_date->toDateString()
-            || ($state['storage_condition'] ?? null) !== $batch->storage_condition)) {
+            || ($state['storage_condition'] ?? null) !== $batch->storage_condition
+            || (($state['stems_per_bouquet'] ?? null) !== $batch->stems_per_bouquet))) {
             $error = 'Batch metadata is not supported by its ledger snapshots.';
         }
 
