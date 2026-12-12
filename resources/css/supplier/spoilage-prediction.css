@@ -144,6 +144,36 @@
     white-space: nowrap;
 }
 
+/* MANUAL DAILY-RECORD REFRESH */
+
+.prediction-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid var(--prediction-primary);
+    border-radius: 9px;
+    background: var(--prediction-primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.prediction-refresh-btn:hover {
+    opacity: 0.9;
+}
+
+.prediction-refresh-btn:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
 /* ADVISORY NOTICE */
 
 .prediction-notice {
@@ -772,7 +802,7 @@
 
 .prediction-search input:focus-visible,
 .prediction-length select:focus-visible,
-.prediction-view-btn:focus-visible,
+.prediction-view-btn:focus-visible,\n.prediction-refresh-btn:focus-visible,
 .prediction-table-scroll:focus-visible,
 #predictionTable_wrapper .page-link:focus-visible,
 .prediction-modal button:focus-visible {
