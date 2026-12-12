@@ -113,6 +113,7 @@ class DashboardBackendTest extends TestCase
         ] as $name) {
             $this->migrateOne($name);
         }
+        $this->migrateOne('add_bouquet_stem_tracking');
 
         // Create initial actors before enabling audit storage.
         $this->admin = $this->user('admin', User::ROLE_ADMIN);
@@ -160,13 +161,13 @@ class DashboardBackendTest extends TestCase
         ]);
         $bouquet = Flower::create([
             'code' => 'BOUQUET-001', 'name' => 'Finished Bouquet',
-            'product_type' => 'Bouquet', 'category' => 'Roses',
+            'product_type' => 'Bouquet', 'component_stem_flower_id' => $stem->id, 'category' => 'Roses',
             'minimum_stock' => 2, 'description' => 'Fixture', 'status' => 'Active',
         ]);
         app(InventoryService::class)->stockIn([
             'request_key' => (string) Str::uuid(), 'flower_id' => $bouquet->id,
             'quantity' => 1, 'unit' => 'Bouquet', 'received' => '2026-11-01',
-            'remarks' => 'Finished bouquet.',
+            'stems_per_bouquet' => 12, 'remarks' => 'Finished bouquet.',
         ], $this->admin);
         $inactive = Flower::create([
             'code' => 'INACTIVE-001', 'name' => 'Inactive Product',
@@ -422,14 +423,24 @@ class DashboardBackendTest extends TestCase
     {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $received = $today->subDays(8)->toDateString();
+        $componentStemId = null;
+        if ($unit === Flower::TYPE_BOUQUET) {
+            $componentStemId = Flower::create([
+                'code' => 'RISK-STEM-'.Str::ulid(), 'name' => 'Risk fixture component Stem',
+                'product_type' => Flower::TYPE_STEM, 'category' => 'Roses', 'minimum_stock' => 1,
+                'description' => 'Bouquet forecast component.', 'status' => 'Active',
+            ])->id;
+        }
         $flower = Flower::create([
             'code' => 'RISK-'.Str::ulid(), 'name' => 'Risk fixture '.$unit, 'product_type' => $unit,
+            'component_stem_flower_id' => $componentStemId,
             'category' => 'Roses', 'minimum_stock' => 1, 'description' => 'Fixture', 'status' => 'Active',
         ]);
         $result = app(InventoryService::class)->stockIn([
             'request_key' => (string) Str::uuid(), 'flower_id' => $flower->id, 'quantity' => 20,
             'unit' => $unit, 'received' => $received,
             'storage_condition' => 'Ambient', 'remarks' => 'Isolated prediction fixture',
+            ...($unit === Flower::TYPE_BOUQUET ? ['stems_per_bouquet' => 12] : []),
         ], $this->admin);
         $batch = InventoryBatch::findOrFail($result['batch_id']);
         for ($days = 6; $days >= 1; $days--) {
@@ -437,8 +448,12 @@ class DashboardBackendTest extends TestCase
                 'batch_id' => $batch->id, 'flower_id' => $flower->id,
                 'observation_date' => $today->subDays($days)->toDateString(),
                 'received_date' => $received,
-                'storage_condition' => 'Ambient', 'base_unit' => $unit, 'opening_quantity' => 20,
-                'spoiled_quantity' => 0, 'released_quantity' => 0, 'closing_quantity' => 20, 'is_complete' => true,
+                'storage_condition' => 'Ambient', 'base_unit' => $unit,
+                'stems_per_bouquet' => $unit === Flower::TYPE_BOUQUET ? 12 : null,
+                'stem_equivalent_opening_quantity' => 20 * ($unit === Flower::TYPE_BOUQUET ? 12 : 1),
+                'stem_equivalent_spoiled_quantity' => 0,
+                'opening_quantity' => 20, 'spoiled_quantity' => 0, 'released_quantity' => 0,
+                'closing_quantity' => 20, 'is_complete' => true,
             ]);
         }
 
