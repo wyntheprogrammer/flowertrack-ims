@@ -75,15 +75,36 @@ class BatchObservationService
                                 $values = ['exclusion_reason' => 'Existing observation belongs to another source.'];
                             } elseif ($verifier !== null || $automatic) {
                                 if (isset($values['opening_quantity'])) {
-                                    $record = $existing ?? new BatchDailyObservation;
-                                    $record->fill([
-                                        'batch_id' => $batch->id, 'flower_id' => $flower->id,
-                                        'observation_date' => $day, 'source' => self::SOURCE,
+                                    $attributes = [
+                                        'batch_id' => $batch->id,
+                                        'flower_id' => $flower->id,
+                                        'observation_date' => $day,
+                                        'source' => self::SOURCE,
                                         ...$values,
-                                    ]);
-                                    if (! $record->exists || $record->isDirty()) {
-                                        $record->collected_by = $verifier?->id;
-                                        $record->verified_at = $values['is_complete'] ? now() : null;
+                                        'collected_by' => $verifier?->id,
+                                        'verified_at' => $values['is_complete'] ? now() : null,
+                                        'updated_at' => now(),
+                                    ];
+
+                                    // The unique (batch_id, observation_date) index is the final
+                                    // concurrency guard. Insert atomically instead of relying only
+                                    // on a prior SELECT/row lock, which is not a portable gap lock.
+                                    $inserted = false;
+                                    if ($existing === null) {
+                                        $attributes['created_at'] = now();
+                                        $inserted = DB::table('batch_daily_observations')
+                                            ->insertOrIgnore($attributes) === 1;
+                                    }
+
+                                    // Re-read after the atomic insert attempt. Another worker may
+                                    // have inserted this batch-day after our initial range query.
+                                    $record = BatchDailyObservation::query()
+                                        ->where('batch_id', $batch->id)
+                                        ->whereDate('observation_date', $day)
+                                        ->lockForUpdate()
+                                        ->firstOrFail();
+                                    $record->fill($attributes);
+                                    if ($inserted || $record->isDirty()) {
                                         $record->save();
                                         $audit = app(AuditService::class);
                                         if ($audit->enabled($record)) {
