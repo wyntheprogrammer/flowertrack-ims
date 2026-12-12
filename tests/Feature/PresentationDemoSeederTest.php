@@ -132,4 +132,5 @@ class PresentationDemoSeederTest extends TestCase
             $this->assertArrayHasKey('Bouquet', $pair);
             $this->assertSame($pair['Stem'], $pair['Bouquet']);
         }
-    }}
+    }
+}
