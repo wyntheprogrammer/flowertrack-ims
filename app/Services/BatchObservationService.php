@@ -326,6 +326,22 @@ class BatchObservationService
         if ($metadata->fails() || ($state['unit'] === 'Bouquet' ? 'Bouquet' : 'Stem') !== $flower->product_type) {
             return ['exclusion_reason' => 'Historical dates, storage or base unit are inconsistent.'];
         }
+        $stemsPerBouquet = null;
+        if ($flower->product_type === Flower::TYPE_BOUQUET) {
+            $stemsPerBouquet = (int) ($state['stems_per_bouquet'] ?? 0);
+            if (! $flower->component_stem_flower_id || $stemsPerBouquet < 1) {
+                return ['exclusion_reason' => 'Bouquet component Stem or batch stem count is missing.'];
+            }
+        } elseif (($state['stems_per_bouquet'] ?? null) !== null) {
+            return ['exclusion_reason' => 'Stem batch unexpectedly contains a Bouquet stem count.'];
+        }
+        $stemFactor = $stemsPerBouquet ?? 1;
+        $stemOpening = $opening * $stemFactor;
+        $stemSpoiled = $spoiled * $stemFactor;
+        if ($stemOpening > 4294967295 || $stemSpoiled > 4294967295) {
+            return ['exclusion_reason' => 'Stem-equivalent observation exceeds the supported quantity range.'];
+        }
+
         $reason = $changedStorage ? 'Storage changed during this day.' : null;
         if ($ledger['correction_day'] !== null && $day <= $ledger['correction_day']) {
             $reason = 'Receipt or date correction prevents verification of this historical day.';
@@ -337,6 +353,9 @@ class BatchObservationService
         return [
             'received_date' => $state['received'],
             'storage_condition' => $state['storage_condition'] ?? null, 'base_unit' => $flower->product_type,
+            'stems_per_bouquet' => $stemsPerBouquet,
+            'stem_equivalent_opening_quantity' => $stemOpening,
+            'stem_equivalent_spoiled_quantity' => $stemSpoiled,
             'opening_quantity' => $opening, 'spoiled_quantity' => $spoiled,
             'released_quantity' => $released, 'closing_quantity' => $closing,
             'is_complete' => ! $draft && $reason === null, 'exclusion_reason' => $reason,
