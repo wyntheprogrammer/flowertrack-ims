@@ -113,16 +113,19 @@ class PresentationDemoSeederTest extends TestCase
         $file = fopen(base_path('tests/Fixtures/flowertrack_catalog_manifest.csv'), 'r');
         $this->assertSame(['final_filename', 'category', 'flower_name', 'flower_color', 'item_type'], fgetcsv($file, escape: ''));
         $names = [];
+        $types = [];
         $count = 0;
         while (($row = fgetcsv($file, escape: '')) !== false) {
             $this->assertContains($row[4], ['Stem', 'Bouquet']);
             $this->assertSame($row[1] === 'Mixed Flowers' ? 'Bouquet' : 'Stem', $row[4]);
             $this->assertNotContains($row[2], $names);
             $names[] = $row[2];
+            $types[] = $row[4];
             $count++;
         }
         fclose($file);
         $this->assertSame(6, $count);
-        $this->assertSame(4, count(array_filter($types, fn (string $type): bool => $type === 'Bouquet')));\n        $this->assertSame(2, count(array_filter($types, fn (string $type): bool => $type === 'Stem')));
+        $this->assertSame(4, count(array_filter($types, fn (string $type): bool => $type === 'Bouquet')));
+        $this->assertSame(2, count(array_filter($types, fn (string $type): bool => $type === 'Stem')));
     }
 }
