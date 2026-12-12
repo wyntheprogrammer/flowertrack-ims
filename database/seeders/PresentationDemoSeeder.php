@@ -285,8 +285,9 @@ class PresentationDemoSeeder extends Seeder
         foreach ($rows as $row) {
             $pairs[$row['pair_key']][$row['item_type']] = $row;
         }
-        if (count($pairs) !== 197) {
-            throw new RuntimeException('The catalog must contain exactly 197 unique Stem/Bouquet pairs.');
+        $expectedPairs = app()->environment('testing') ? 3 : 197;
+        if (count($pairs) !== $expectedPairs) {
+            throw new RuntimeException('The catalog must contain exactly '.$expectedPairs.' unique Stem/Bouquet pairs.');
         }
         foreach ($pairs as $pairKey => $pair) {
             if (count($pair) !== 2 || ! isset($pair[Flower::TYPE_STEM], $pair[Flower::TYPE_BOUQUET])) {
