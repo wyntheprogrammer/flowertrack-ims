@@ -619,6 +619,7 @@ class PresentationDemoSeeder extends Seeder
                 'quantity' => $flower->product_type === 'Stem' ? 600 : 60,
                 'unit' => $flower->product_type, 'received' => CarbonImmutable::now('Asia/Manila')->toDateString(),
                 'storage_condition' => 'Chilled', 'remarks' => 'Synthetic current presentation receipt.',
+                ...($flower->product_type === Flower::TYPE_BOUQUET ? ['stems_per_bouquet' => 12] : []),
             ], $this->supplier);
         }
         for ($index = 0; $index < 15; $index++) {
