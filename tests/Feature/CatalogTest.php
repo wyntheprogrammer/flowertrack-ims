@@ -438,7 +438,7 @@ class CatalogTest extends TestCase
 
     public function test_home_shows_a_limited_catalog_preview_with_purchasable_flowers_first(): void
     {
-        $bouquet = $this->flower('Zinnia Bouquet', 'Bouquet', 'Mixed Flowers');
+        $bouquet = $this->flower('Zinnia Bouquet', 'Bouquet', 'Roses');
         DB::table('flower_prices')->insert(['flower_id' => $bouquet->id, 'price_cents' => 12500]);
         DB::table('inventory_batches')->insert([
             'flower_id' => $bouquet->id, 'code' => 'BAT-ZINNIA', 'received_date' => '2026-11-01',
