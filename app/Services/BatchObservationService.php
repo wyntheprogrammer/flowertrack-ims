@@ -20,8 +20,8 @@ class BatchObservationService
 
     /**
      * Preview unless a caller explicitly confirms the range or requests ledger
-     * verification. Login/logout catch-up records its triggering user, without
-     * claiming manual confirmation. Receipt-day opening includes the receipt.
+     * verification. Repeated and overlapping collections reconcile the same
+     * batch-day rows without creating duplicates. Receipt-day opening includes the receipt.
      *
      * @return array<int, array<string, mixed>>
      */
