@@ -66,6 +66,10 @@ class SpoilagePredictionService
 
             $trainingFlowers = [];
             foreach ($batches as $batch) {
+                if ($batch->flower?->product_type === Flower::TYPE_BOUQUET
+                    && (int) ($batch->stems_per_bouquet ?? 0) < 1) {
+                    continue;
+                }
                 $trainingFlower = $batch->flower?->product_type === Flower::TYPE_BOUQUET
                     ? $batch->flower->componentStem : $batch->flower;
                 if ($trainingFlower?->product_type === Flower::TYPE_STEM) {
