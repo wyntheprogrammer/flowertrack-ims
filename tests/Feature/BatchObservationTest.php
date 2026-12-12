@@ -363,7 +363,7 @@ class BatchObservationTest extends TestCase
         $this->assertSame(1, BatchDailyObservation::count());
     }
 
-    public function test_day_closing_respects_lock_disable_setting_and_unknown_storage(): void
+    public function test_day_closing_respects_lock_and_unknown_storage(): void
     {
         $this->receive(100, ['storage_condition' => null]);
         $this->closingStarts('2026-11-10');
@@ -500,6 +500,39 @@ class BatchObservationTest extends TestCase
         $this->artisan('spoilage:close-days')->assertSuccessful();
         $this->assertTrue(BatchDailyObservation::first()->is_complete);
         $this->assertSame(3, BatchDailyObservation::first()->spoiled_quantity);
+    }
+
+    public function test_manual_refresh_backfills_zero_movement_days_for_new_batches(): void
+    {
+        $this->receive(100);
+        $this->closingStarts('2026-11-10');
+        $this->at('2026-11-12 01:00:00');
+
+        $first = app(BatchDayClosingService::class)->close(actor: $this->actor, origin: 'Manual Refresh');
+        $this->assertSame('success', $first['status']);
+        $this->assertSame('2026-11-12', DB::table('batch_observation_closing_state')->value('next_date'));
+
+        // A new batch arrives after earlier days have already been closed.
+        $this->at('2026-11-12 02:00:00');
+        $newBatch = $this->receive(100);
+        $this->at('2026-11-14 01:00:00');
+
+        $second = app(BatchDayClosingService::class)->close(actor: $this->actor, origin: 'Manual Refresh');
+        $this->assertSame('success', $second['status']);
+
+        $rows = BatchDailyObservation::where('batch_id', $newBatch->id)
+            ->orderBy('observation_date')->get();
+        $this->assertSame(['2026-11-12', '2026-11-13'], $rows->map(
+            fn (BatchDailyObservation $row) => $row->observation_date->toDateString()
+        )->all());
+        foreach ($rows as $row) {
+            $this->assertTrue($row->is_complete);
+            $this->assertSame(0, $row->spoiled_quantity);
+            $this->assertSame(0, $row->released_quantity);
+            $this->assertSame(100, $row->opening_quantity);
+            $this->assertSame(100, $row->closing_quantity);
+            $this->assertSame($this->actor->id, $row->collected_by);
+        }
     }
 
     public function test_real_login_and_logout_catch_up_completed_days_and_never_close_today(): void
