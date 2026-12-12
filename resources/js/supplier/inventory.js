@@ -546,8 +546,11 @@ const InventoryUI = {
         const total = Number(this.el('inQuantity').value) *
             Number(this.el('inUnit').selectedOptions[0]?.dataset.factor ?? 1);
 
-        this.el('inConversion').textContent =
-            `${number(total || 0)} ${this.model.unitLabel(this.el('inFlower').value)} will be recorded.`;
+        const flower = this.model.flower(this.el('inFlower').value);
+        const bouquetCount = Number(this.el('inStemsPerBouquet').value);
+        this.el('inConversion').textContent = flower.baseUnit === 'Bouquet'
+            ? `${number(total || 0)} bouquets will be recorded. Each contains ${number(bouquetCount || 0)} Stems (${number((total || 0) * (bouquetCount || 0))} Stem-equivalent units).`
+            : `${number(total || 0)} ${this.model.unitLabel(flower.code)} will be recorded.`;
     },
 
     /* ==================================================
