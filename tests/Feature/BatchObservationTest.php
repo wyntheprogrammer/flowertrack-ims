@@ -199,6 +199,11 @@ class BatchObservationTest extends TestCase
         $this->issue($bouquet, 2, 'Spoilage');
         $this->at('2026-11-11 01:00:00');
         $this->collector->collect('2026-11-10', '2026-11-10', actor: $this->actor);
+        $savedObservation = BatchDailyObservation::where('batch_id', $bouquet->id)->firstOrFail();
+        $savedSnapshot = $savedObservation->getRawOriginal();
+        $this->collector->collect('2026-11-10', '2026-11-10', actor: $this->actor);
+        $this->assertSame($savedSnapshot, $savedObservation->fresh()->getRawOriginal());
+        $this->assertSame(2, BatchDailyObservation::count());
 
         $bouquetObservation = BatchDailyObservation::where('batch_id', $bouquet->id)->firstOrFail();
         $this->assertSame(10, $bouquetObservation->opening_quantity);
