@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Flower;
+use App\Services\BatchDayClosingService;
 use App\Services\SpoilagePredictionService;
 use App\Services\SpoilagePythonService;
 use Illuminate\Console\Command;
@@ -16,7 +17,7 @@ class TrainSpoilageModels extends Command
 
     protected $description = 'Select and evaluate a spoilage ARIMA order using Stem-equivalent completed history';
 
-    public function handle(SpoilagePredictionService $predictions, SpoilagePythonService $python): int
+    public function handle(SpoilagePredictionService $predictions, SpoilagePythonService $python, BatchDayClosingService $closing): int
     {
         $id = $this->argument('flower_id');
         if ($id !== null && (! ctype_digit((string) $id) || (int) $id < 1)) {
@@ -39,6 +40,19 @@ class TrainSpoilageModels extends Command
 
             return self::FAILURE;
         }
+
+        $this->info('Checking completed inventory days before training...');
+        do {
+            $daily = $closing->close(origin: 'Manual Training');
+            if ($daily['status'] !== 'success') {
+                foreach ($daily['messages'] as $message) {
+                    $this->error($message);
+                }
+                $this->error('Training stopped because daily closing did not finish.');
+
+                return self::FAILURE;
+            }
+        } while ($daily['has_more'] ?? false);
 
         $total = $flowers->count();
         $workers = min($total, (int) ($limit ?? $total));

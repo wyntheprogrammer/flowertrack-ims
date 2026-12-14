@@ -92,7 +92,7 @@ class SpoilageAutoRefreshTest extends TestCase
             $table->timestamps();
         });
         // Exercise the real observation/prediction migration constraints.
-        foreach (['*_create_batch_daily_observations_table.php', '*_remove_harvest_date_from_batch_daily_observations_table.php', '*_create_batch_spoilage_predictions_table.php', '*_add_spoilage_model_to_flowers_table.php'] as $pattern) {
+        foreach (['*_create_batch_daily_observations_table.php', '*_add_collection_provenance_to_batch_daily_observations_table.php', '*_create_batch_observation_closing_state_table.php', '*_add_revision_to_batch_observation_closing_state_table.php', '*_remove_harvest_date_from_batch_daily_observations_table.php', '*_create_batch_spoilage_predictions_table.php', '*_add_spoilage_model_to_flowers_table.php'] as $pattern) {
             $files = glob(database_path('migrations/'.$pattern)) ?: [];
             $this->assertCount(1, $files);
             (require $files[0])->up();

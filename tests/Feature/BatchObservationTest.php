@@ -14,6 +14,7 @@ use App\Services\BatchDayClosingService;
 use App\Services\BatchObservationService;
 use App\Services\InventoryService;
 use App\Services\SpoilagePredictionService;
+use App\Services\SpoilagePythonService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
@@ -711,6 +712,30 @@ class BatchObservationTest extends TestCase
         $this->assertSame(0, BatchDailyObservation::where('is_complete', true)->count());
         $this->assertSame('2026-11-10', DB::table('batch_observation_closing_state')->value('next_date'));
         $this->assertSame(0, AuditEvent::where('action', 'Daily Observation Collected')->count());
+    }
+
+    public function test_manual_training_closes_all_pending_days_and_page_skips_unchanged_history(): void
+    {
+        $batch = $this->receive();
+        $this->issue($batch, 5, 'Spoilage');
+        $this->closingStarts('2026-11-10');
+        $this->at('2026-12-25 01:00:00');
+        $this->mock(SpoilagePythonService::class)->shouldReceive('train')->once()
+            ->withArgs(fn (array $history) => count($history) === 45 && $history[44]['observation_date'] === '2026-12-24')
+            ->andReturn(['status' => 'Trained', 'order' => [1, 0, 0], 'test' => ['RMSE_rate' => 0.1]]);
+
+        $this->artisan('spoilage:train')->assertSuccessful();
+        $this->assertSame('2026-12-24', $this->flower->fresh()->spoilage_model['history_end']);
+        $this->assertFalse(app(BatchDayClosingService::class)->close(actor: $this->actor, origin: 'Spoilage Page')['has_more']);
+        $this->assertSame(0, app(SpoilagePredictionService::class)->trainNextWave(0)['trained']);
+        $this->artisan('spoilage:train')->expectsOutputToContain('skipped (unchanged)')->assertSuccessful();
+    }
+
+    public function test_manual_training_stops_when_day_closing_is_busy(): void
+    {
+        $this->mock(BatchDayClosingService::class)->shouldReceive('close')->once()
+            ->andReturn(['status' => 'busy', 'messages' => ['Closing in progress.']]);
+        $this->artisan('spoilage:train')->expectsOutputToContain('Closing in progress.')->assertFailed();
     }
 
     private function closingStarts(string $day): void

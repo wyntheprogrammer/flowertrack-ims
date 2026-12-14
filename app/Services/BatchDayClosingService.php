@@ -14,14 +14,14 @@ class BatchDayClosingService
 {
     /**
      * Runs when an administrator or supplier opens or refreshes Spoilage Prediction,
-     * or when the recovery Artisan command is invoked.
+     * or before manual training and during console recovery.
      *
      * @return array{status: string, messages: array<int, string>, has_more?: bool}
      */
     public function close(bool $preview = false, ?User $actor = null, string $origin = 'Console'): array
     {
         try {
-            if (! $preview && function_exists('set_time_limit')) {
+            if (! $preview && PHP_SAPI !== 'cli' && function_exists('set_time_limit')) {
                 set_time_limit(180);
             }
 
