@@ -43,13 +43,43 @@ PYTHON;
         return $this->execute(['-c', $code]);
     }
 
-    public function train(array $history): array
+    public function trainingCapacity(): int
     {
-        $result = $this->execute(
+        try {
+            $host = $this->execute([base_path('scripts/spoilage/training_capacity.py')], timeout: 10);
+
+            // Reserve one logical processor and 1 GiB for the app and desktop.
+            return max(1, min(4, (int) $host['cpu'] - 1, intdiv((int) $host['memory'], 1024 ** 3) - 1));
+        } catch (\Throwable) {
+            return 1;
+        }
+    }
+
+    public function startTraining(array $history): Process
+    {
+        $process = $this->process(
             [base_path('scripts/spoilage/predict.py'), '--train'],
             json_encode(['history' => $history], JSON_THROW_ON_ERROR),
             (float) config('spoilage.training_timeout_seconds', 600)
         );
+        // Avoid multiplying the number of BLAS threads by the worker count.
+        $process->start(null, ['OPENBLAS_NUM_THREADS' => '1', 'MKL_NUM_THREADS' => '1',
+            'OMP_NUM_THREADS' => '1', 'NUMEXPR_NUM_THREADS' => '1', 'BLIS_NUM_THREADS' => '1']);
+
+        return $process;
+    }
+
+    public function train(array $history): array
+    {
+        $process = $this->startTraining($history);
+        $process->wait();
+
+        return $this->trainingResult($process, $history);
+    }
+
+    public function trainingResult(Process $process, array $history): array
+    {
+        $result = $this->response($process);
         if (($result['status'] ?? null) === 'InsufficientData' && is_string($result['message'] ?? null)) {
             return $result;
         }
@@ -173,6 +203,14 @@ PYTHON;
      */
     private function execute(array $arguments, ?string $input = null, ?float $timeout = null): array
     {
+        $process = $this->process($arguments, $input, $timeout);
+        $process->run();
+
+        return $this->response($process);
+    }
+
+    private function process(array $arguments, ?string $input, ?float $timeout): Process
+    {
         $python = config('spoilage.python_binary');
 
         if (! is_string($python) || ! is_file($python)) {
@@ -195,8 +233,11 @@ PYTHON;
             $process->setInput($input);
         }
 
-        $process->run();
+        return $process;
+    }
 
+    private function response(Process $process): array
+    {
         try {
             $result = json_decode(
                 trim($process->getOutput()),

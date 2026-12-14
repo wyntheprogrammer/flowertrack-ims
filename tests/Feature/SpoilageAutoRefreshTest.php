@@ -349,6 +349,8 @@ class SpoilageAutoRefreshTest extends TestCase
 
         $this->artisan('spoilage:train', ['flower_id' => (string) $flower->id])
             ->expectsOutputToContain('ARIMA(2, 1, 0)')->assertSuccessful();
+        $this->artisan('spoilage:train', ['flower_id' => (string) $flower->id])
+            ->expectsOutputToContain('skipped (unchanged)')->assertSuccessful();
         $model = $flower->fresh()->spoilage_model;
         $this->assertSame($report['order'], $model['order']);
         $this->assertSame('2026-11-14', $model['history_end']);
@@ -358,6 +360,29 @@ class SpoilageAutoRefreshTest extends TestCase
         $prediction = app(SpoilagePredictionService::class)->generate($this->first, $this->actor);
         $this->assertSame(SpoilagePythonService::ARIMA, $prediction->method);
         $this->assertSame($report['order'], $prediction->metadata['order']);
+    }
+
+    public function test_training_resumes_and_rechecks_history_and_model_version(): void
+    {
+        $flower = $this->first->flower;
+        $args = ['flower_id' => (string) $flower->id];
+        $python = $this->mock(SpoilagePythonService::class);
+        $python->shouldReceive('train')->times(4)->andReturn([
+            'status' => 'Trained', 'order' => [1, 0, 0], 'test' => ['RMSE_rate' => .02],
+        ]);
+        $this->artisan('spoilage:train', $args)->assertSuccessful();
+        $this->artisan('spoilage:train', $args)->expectsOutputToContain('skipped (unchanged)')->assertSuccessful();
+        $this->artisan('spoilage:train', [...$args, '--force' => true])->expectsOutputToContain('ARIMA')->assertSuccessful();
+        BatchDailyObservation::where('batch_id', $this->first->id)->increment('spoiled_quantity');
+        $this->artisan('spoilage:train', $args)->expectsOutputToContain('ARIMA')->assertSuccessful();
+        config(['spoilage.model_version' => 'test-v2']);
+        $this->artisan('spoilage:train', $args)->expectsOutputToContain('ARIMA')->assertSuccessful();
+    }
+
+    public function test_invalid_worker_limit_is_rejected_before_training(): void
+    {
+        $this->mock(SpoilagePythonService::class)->shouldNotReceive('train', 'startTraining');
+        $this->artisan('spoilage:train', ['--workers' => '0'])->assertFailed();
     }
 
     public function test_insufficient_history_during_retraining_preserves_the_saved_order(): void

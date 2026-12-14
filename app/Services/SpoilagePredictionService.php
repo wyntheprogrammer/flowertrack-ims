@@ -21,14 +21,47 @@ class SpoilagePredictionService
 
     public function train(Flower $flower): array
     {
+        $job = $this->trainingJob($flower, parallel: false, force: true);
+        $job->rewind();
+
+        return $job->getReturn();
+    }
+
+    // Yield while Python runs. Only this PHP process reads and writes the database.
+    public function trainingJob(Flower $flower, bool $parallel, bool $force): \Generator
+    {
         if ($flower->product_type !== Flower::TYPE_STEM) {
             throw new \InvalidArgumentException('Spoilage models can only be trained for Stem products.');
         }
         $date = $this->today()->toDateString();
         $history = $this->histories([$flower->id], $date)[$flower->id] ?? [];
-        $result = $this->python->train($history);
+        $model = $flower->spoilage_model;
+        $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
+        if (! $force && $history && $this->selectedOrder($flower, $date) !== null
+            && ($model['status'] ?? null) === 'Trained'
+            && ($model['history_hash'] ?? null) === $this->hash($history)
+            && ($model['training_engine'] ?? $engine) === $engine) {
+            return ['status' => 'Unchanged'];
+        }
+
+        if ($parallel) {
+            $process = $this->python->startTraining($history);
+            try {
+                while ($process->isRunning()) {
+                    $process->checkTimeout();
+                    yield;
+                }
+                $result = $this->python->trainingResult($process, $history);
+            } finally {
+                if ($process->isRunning()) {
+                    $process->stop(0);
+                }
+            }
+        } else {
+            $result = $this->python->train($history);
+        }
         if ($result['status'] === 'Trained') {
-            DB::transaction(function () use ($flower, $date, $history, $result): void {
+            DB::transaction(function () use ($flower, $date, $history, $result, $engine): void {
                 $current = Flower::query()->lockForUpdate()->findOrFail($flower->id);
                 if ($current->spoilage_model !== $flower->spoilage_model
                     || ($this->histories([$flower->id], $date)[$flower->id] ?? []) !== $history) {
@@ -37,6 +70,7 @@ class SpoilagePredictionService
                 $current->forceFill(['spoilage_model' => [
                     ...$result,
                     'version' => config('spoilage.model_version'),
+                    'training_engine' => $engine,
                     'history_start' => $history[0]['observation_date'],
                     'history_end' => $history[array_key_last($history)]['observation_date'],
                     'history_hash' => $this->hash($history),

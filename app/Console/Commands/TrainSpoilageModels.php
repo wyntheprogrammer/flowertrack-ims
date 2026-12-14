@@ -4,16 +4,19 @@ namespace App\Console\Commands;
 
 use App\Models\Flower;
 use App\Services\SpoilagePredictionService;
+use App\Services\SpoilagePythonService;
 use Illuminate\Console\Command;
 use Throwable;
 
 class TrainSpoilageModels extends Command
 {
-    protected $signature = 'spoilage:train {flower_id? : Train a single Stem product by ID}';
+    protected $signature = 'spoilage:train {flower_id? : Train a single Stem product by ID}
+        {--workers= : Limit automatic concurrency to 1–4 workers}
+        {--force : Retrain even when completed history is unchanged}';
 
     protected $description = 'Select and evaluate a spoilage ARIMA order using Stem-equivalent completed history';
 
-    public function handle(SpoilagePredictionService $predictions): int
+    public function handle(SpoilagePredictionService $predictions, SpoilagePythonService $python): int
     {
         $id = $this->argument('flower_id');
         if ($id !== null && (! ctype_digit((string) $id) || (int) $id < 1)) {
@@ -30,26 +33,65 @@ class TrainSpoilageModels extends Command
             return self::FAILURE;
         }
 
-        $trained = 0;
-        $failed = false;
-        foreach ($flowers as $flower) {
-            try {
-                $result = $predictions->train($flower);
-                if ($result['status'] === 'InsufficientData') {
-                    $this->warn("[{$flower->id}] {$flower->name} — {$result['message']}");
+        $limit = $this->option('workers');
+        if ($limit !== null && ! in_array($limit, ['1', '2', '3', '4'], true)) {
+            $this->error('Use --workers=1, 2, 3 or 4.');
 
-                    continue;
+            return self::FAILURE;
+        }
+
+        $total = $flowers->count();
+        $workers = min($total, (int) ($limit ?? 4));
+        if ($workers > 1) {
+            $workers = min($workers, $python->trainingCapacity());
+        }
+        $this->info("Training {$total} stem(s) with up to {$workers} worker(s).");
+        $next = $done = $trained = $skipped = $failed = $insufficient = 0;
+        $active = [];
+        $start = microtime(true);
+        while ($next < $total || $active) {
+            while ($next < $total && count($active) < $workers) {
+                $active[$next] = $predictions->trainingJob($flowers[$next], $workers > 1, $this->option('force'));
+                $next++;
+            }
+            foreach ($active as $index => $job) {
+                $flower = $flowers[$index];
+                $label = "[{$flower->id}] {$flower->name}";
+                try {
+                    if ($job->valid()) {
+                        $job->next();
+                        if ($job->valid()) {
+                            continue;
+                        }
+                    }
+                    $result = $job->getReturn();
+                    if ($result['status'] === 'Unchanged') {
+                        $this->line("{$label} — skipped (unchanged)");
+                        $skipped++;
+                    } elseif ($result['status'] === 'InsufficientData') {
+                        $this->warn("{$label} — {$result['message']}");
+                        $insufficient++;
+                    } else {
+                        $order = implode(', ', $result['order']);
+                        $this->info("{$label} — ARIMA({$order}), test RMSE {$result['test']['RMSE_rate']}");
+                        $trained++;
+                    }
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $this->error("{$label} — {$exception->getMessage()}");
+                    $failed++;
                 }
-                $order = implode(', ', $result['order']);
-                $this->info("[{$flower->id}] {$flower->name} — ARIMA({$order}), test RMSE {$result['test']['RMSE_rate']}");
-                $trained++;
-            } catch (Throwable $exception) {
-                report($exception);
-                $this->error("[{$flower->id}] {$flower->name} — {$exception->getMessage()}");
-                $failed = true;
+                unset($active[$index]);
+                $done++;
+                $this->line(sprintf('%d/%d (%.0f%%) · %.1fs elapsed', $done, $total, 100 * $done / $total, microtime(true) - $start));
+            }
+            if ($active && ($next === $total || count($active) === $workers)) {
+                usleep(50000);
             }
         }
 
-        return $trained > 0 && ! $failed ? self::SUCCESS : self::FAILURE;
+        $this->info("Trained: {$trained}, skipped: {$skipped}, insufficient: {$insufficient}, failed: {$failed}");
+
+        return $trained + $skipped > 0 && $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 }
