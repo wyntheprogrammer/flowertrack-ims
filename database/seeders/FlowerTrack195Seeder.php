@@ -51,7 +51,7 @@ class FlowerTrack195Seeder extends Seeder
         $this->guardEnvironment();
         if (DB::table('audit_events')->where('source', 'PresentationSeed')->where('action', self::MARKER)->exists()) {
             $this->restoreImages();
-            $this->command?->info('Presentation data already seeded. Missing images restored.');
+            $this->command?->info('Existing presentation batches kept. Missing images restored. Monthly history requires a fresh demo database.');
 
             return;
         }
@@ -76,7 +76,7 @@ class FlowerTrack195Seeder extends Seeder
                     $this->drafts();
                     app(AuditService::class)->record(
                         module: 'Presentation Setup', action: self::MARKER,
-                        description: 'Synthetic revised-dataset presentation import completed; no actual business activity is represented.',
+                        description: 'Synthetic monthly inventory seeded from January 2026.',
                         actor: $this->admin, source: 'PresentationSeed',
                     );
                 });
@@ -184,26 +184,6 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
-    private function series($file): iterable
-    {
-        while (($row = fgetcsv($file, escape: '')) !== false) {
-            yield $row;
-        }
-        // The original four products retain their CSV series. Extend coverage for the rest.
-        $end = CarbonImmutable::parse('2026-11-27', 'Asia/Manila');
-        foreach ($this->flowers as $key => $flower) {
-            if ($key <= 4) {
-                continue;
-            }
-            for ($offset = 89; $offset >= 0; $offset--) {
-                $bytes = hash('sha256', "ft195/$key/$offset", true);
-                $opening = $flower->product_type === 'Stem' ? 120 + ord($bytes[0]) : 12 + ord($bytes[0]) % 35;
-                $spoiled = (int) round($opening * (ord($bytes[1]) % 7) / 100);
-                yield [$key, $end->subDays($offset)->toDateString(), $opening, $spoiled];
-            }
-        }
-    }
-
     private function drafts(): void
     {
         $service = app(BatchObservationService::class);
@@ -220,98 +200,98 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
-    /** Import explicit synthetic history with receipts, spoilage and releases reconciling to each closed batch. */
     private function history(): void
     {
-        $file = fopen(database_path('data/flowertrack_demo_history.csv'), 'r');
-        if ($file === false) {
-            throw new RuntimeException('The presentation forecasting CSV is missing.');
+        $today = CarbonImmutable::now('Asia/Manila');
+        $start = CarbonImmutable::parse('2026-01-01', 'Asia/Manila');
+        if ($today->lt($start)) {
+            throw new RuntimeException('The monthly presentation starts in January 2026.');
         }
-        try {
-            if (fgetcsv($file, escape: '') !== ['flower_id', 'observation_date', 'opening_quantity', 'spoiled_quantity']) {
-                throw new RuntimeException('Unexpected presentation CSV columns.');
+
+        for ($month = $start; $month->lte($today); $month = $month->addMonth()) {
+            $received = $month->setTime(8, 0)->min($today)->utc();
+            Carbon::setTestNow($received);
+            CarbonImmutable::setTestNow($received);
+            foreach ($this->flowers as $key => $flower) {
+                $this->monthlyBatch($flower, $key, $month, $today);
             }
-            $shift = CarbonImmutable::parse('2026-11-27', 'Asia/Manila')->diffInDays(CarbonImmutable::now('Asia/Manila')->subDay()->startOfDay(), false);
-            $observations = [];
-            foreach ($this->series($file) as $row) {
-                [$flowerKey, $date, $opening, $spoiled] = $row;
-                $flower = $this->flowers[(int) $flowerKey] ?? throw new RuntimeException('Unknown CSV flower.');
-                $count = $flower->product_type === 'Bouquet' ? self::STEM_COUNT : null;
-                $opening = (int) $opening;
-                $spoiled = (int) $spoiled;
-                if ($opening <= 0 || $spoiled < 0 || $spoiled > $opening) {
-                    throw new RuntimeException('Invalid synthetic history quantities.');
-                }
-                $day = CarbonImmutable::parse($date, 'Asia/Manila')->addDays((int) $shift);
-                $receivedAt = $day->setTime(8, 0)->utc()->format('Y-m-d H:i:s');
-                $closedAt = $day->setTime(18, 0)->utc()->format('Y-m-d H:i:s');
-                $batchId = DB::table('inventory_batches')->insertGetId([
-                    'flower_id' => $flower->id, 'code' => 'HIS-'.$flowerKey.'-'.$day->format('Ymd'),
-                    'received_date' => $day->toDateString(), 'received_quantity' => $opening,
-                    'receiving_unit' => $flower->product_type, 'stems_per_bouquet' => $count, 'conversion_factor' => 1, 'initial_quantity' => $opening,
-                    'remaining_quantity' => 0, 'spoiled' => false, 'storage_condition' => 'Chilled',
-                    'remarks' => 'Synthetic dataset import; same-day wholesale releases close this historical cohort.',
-                    'created_at' => $receivedAt, 'updated_at' => $closedAt,
-                ]);
-                $operationId = DB::table('inventory_operations')->insertGetId([
-                    'request_key' => (string) Str::uuid(), 'payload_hash' => hash('sha256', implode('|', $row)),
-                    'flower_id' => $flower->id, 'kind' => 'SyntheticHistoryImport',
-                    'actor_id' => $this->admin->id, 'actor_name' => $this->admin->name,
-                    'result' => json_encode(['batch_id' => $batchId], JSON_THROW_ON_ERROR),
-                    'created_at' => $receivedAt, 'updated_at' => $closedAt,
-                ]);
-                $movements = [['Stock-In', $opening, null, $receivedAt]];
-                if ($spoiled > 0) {
-                    $movements[] = ['Stock-Out', -$spoiled, 'Spoilage', $closedAt];
-                }
-                if ($opening > $spoiled) {
-                    $movements[] = ['Stock-Out', -($opening - $spoiled), 'Other use', $closedAt];
-                }
-                foreach ($movements as [$type, $quantity, $reason, $at]) {
-                    DB::table('inventory_movements')->insert([
-                        'operation_id' => $operationId, 'batch_id' => $batchId, 'flower_id' => $flower->id,
-                        'type' => $type, 'quantity' => $quantity, 'remarks' => 'Synthetic historical import; '.($reason ?? 'receipt'),
-                        'metadata' => json_encode(['reason' => $reason, 'synthetic' => true], JSON_THROW_ON_ERROR),
-                        'created_at' => $at, 'updated_at' => $at,
-                    ]);
-                }
-                $observations[] = [
-                    'batch_id' => $batchId, 'flower_id' => $flower->id, 'observation_date' => $day->toDateString(),
-                    'received_date' => $day->toDateString(), 'storage_condition' => 'Chilled', 'base_unit' => $flower->product_type,
-                    'stems_per_bouquet' => $count,
-                    'stem_equivalent_opening_quantity' => $opening * ($count ?? 1),
-                    'stem_equivalent_spoiled_quantity' => $spoiled * ($count ?? 1),
-                    'opening_quantity' => $opening, 'spoiled_quantity' => $spoiled,
-                    'released_quantity' => $opening - $spoiled, 'closing_quantity' => 0,
-                    'is_complete' => true, 'exclusion_reason' => null, 'source' => 'SyntheticPresentationImport',
-                    'collected_by' => $this->admin->id, 'verified_at' => $closedAt,
-                    'created_at' => $closedAt, 'updated_at' => $closedAt,
-                ];
-                if (count($observations) >= 100) {
-                    DB::table('batch_daily_observations')->insert($observations);
-                    $observations = [];
-                }
-            }
-            if ($observations !== []) {
-                DB::table('batch_daily_observations')->insert($observations);
-            }
-        } finally {
-            fclose($file);
         }
+        Carbon::setTestNow($today->utc());
+        CarbonImmutable::setTestNow($today->utc());
     }
 
-    /** All current operational scenarios use the application's real stock, order and finance services. */
+    private function monthlyBatch(Flower $flower, int $key, CarbonImmutable $month, CarbonImmutable $today): void
+    {
+        $stem = $flower->product_type === Flower::TYPE_STEM;
+        $count = $stem ? null : self::STEM_COUNT;
+        $initial = $stem ? 600 : 60;
+        $receipt = app(InventoryService::class)->stockIn([
+            'request_key' => (string) Str::uuid(), 'flower_id' => $flower->id,
+            'quantity' => $initial, 'stems_per_bouquet' => $count,
+            'unit' => $flower->product_type, 'received' => $month->toDateString(),
+            'storage_condition' => 'Chilled', 'remarks' => 'Synthetic monthly presentation receipt.',
+        ], $this->supplier);
+        $batchId = $receipt['batch_id'];
+        if ($month->isSameDay($today)) {
+            return;
+        }
+
+        $end = $month->endOfMonth()->min($today);
+        $operationId = DB::table('inventory_operations')->insertGetId([
+            'request_key' => (string) Str::uuid(), 'payload_hash' => hash('sha256', "monthly/$batchId"),
+            'flower_id' => $flower->id, 'kind' => 'SyntheticHistoryImport',
+            'actor_id' => $this->admin->id, 'actor_name' => $this->admin->name,
+            'result' => json_encode(['batch_id' => $batchId], JSON_THROW_ON_ERROR),
+            'created_at' => $month->setTime(8, 0)->utc(), 'updated_at' => $end->utc(),
+        ]);
+        $movements = $observations = [];
+        $balance = $initial;
+        for ($day = $month; $day->lte($end); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $bytes = hash('sha256', "ft195/$key/$date", true);
+            $at = $day->setTime(18, 0)->min($today)->utc()->toDateTimeString();
+            $opening = $balance;
+            $spoiled = $stem ? ord($bytes[0]) % 5 : (int) ($opening > 12 && ord($bytes[0]) < 48);
+            $released = $stem ? 9 + ord($bytes[1]) % 6 : 1;
+            // Clear the remaining stock only at the end of a completed month.
+            if ($day->isLastOfMonth() && ! $day->isSameDay($today)) {
+                $released = $opening - $spoiled;
+            }
+            $balance -= $spoiled + $released;
+            foreach (['Spoilage' => $spoiled, 'Other use' => $released] as $reason => $quantity) {
+                if ($quantity === 0) {
+                    continue;
+                }
+                $movements[] = [
+                    'operation_id' => $operationId, 'batch_id' => $batchId, 'flower_id' => $flower->id,
+                    'type' => 'Stock-Out', 'quantity' => -$quantity, 'remarks' => 'Synthetic monthly history',
+                    'metadata' => json_encode(['reason' => $reason, 'synthetic' => true], JSON_THROW_ON_ERROR),
+                    'created_at' => $at, 'updated_at' => $at,
+                ];
+            }
+            if ($day->isSameDay($today)) {
+                break; // The ledger service builds today's draft after order fulfillment.
+            }
+            $observations[] = [
+                'batch_id' => $batchId, 'flower_id' => $flower->id, 'observation_date' => $date,
+                'received_date' => $month->toDateString(), 'storage_condition' => 'Chilled', 'base_unit' => $flower->product_type,
+                'stems_per_bouquet' => $count,
+                'stem_equivalent_opening_quantity' => $opening * ($count ?? 1),
+                'stem_equivalent_spoiled_quantity' => $spoiled * ($count ?? 1),
+                'opening_quantity' => $opening, 'spoiled_quantity' => $spoiled,
+                'released_quantity' => $released, 'closing_quantity' => $balance,
+                'is_complete' => true, 'exclusion_reason' => null, 'source' => BatchObservationService::SOURCE,
+                'collected_by' => $this->admin->id, 'verified_at' => $at,
+                'created_at' => $at, 'updated_at' => $at,
+            ];
+        }
+        DB::table('inventory_movements')->insert($movements);
+        DB::table('batch_daily_observations')->insert($observations);
+        DB::table('inventory_batches')->where('id', $batchId)->update(['remaining_quantity' => $balance, 'updated_at' => $at]);
+    }
+
     private function operations(): void
     {
-        foreach ($this->flowers as $flower) {
-            app(InventoryService::class)->stockIn([
-                'request_key' => (string) Str::uuid(), 'flower_id' => $flower->id,
-                'quantity' => $flower->product_type === 'Stem' ? 600 : 60,
-                'stems_per_bouquet' => $flower->product_type === 'Bouquet' ? self::STEM_COUNT : null,
-                'unit' => $flower->product_type, 'received' => CarbonImmutable::now('Asia/Manila')->toDateString(),
-                'storage_condition' => 'Chilled', 'remarks' => 'Synthetic current presentation receipt.',
-            ], $this->supplier);
-        }
         for ($index = 0; $index < 15; $index++) {
             $method = $index >= 12 ? 'Delivery' : 'Customer Pickup';
             $order = app(OrderService::class)->store([

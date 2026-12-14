@@ -57,7 +57,17 @@ class PresentationDemoSeederTest extends TestCase
         $disk->assertExists($path);
         $this->assertSame(220, InventoryBatch::where('remaining_quantity', '>', 0)->count());
         $this->assertSame(220, BatchDailyObservation::where('is_complete', false)->count());
-        $this->assertSame(23824, BatchDailyObservation::where('is_complete', true)->count());
+        $this->assertSame(220 * 12, InventoryBatch::count());
+        for ($month = 1; $month <= 12; $month++) {
+            $this->assertSame(220, InventoryBatch::whereDate('received_date', sprintf('2026-%02d-01', $month))->distinct()->count('flower_id'));
+        }
+        $this->assertSame(0, InventoryBatch::whereDate('received_date', '<', '2026-12-01')->where('remaining_quantity', '>', 0)->count());
+        $this->assertSame(0, BatchDailyObservation::whereRaw('opening_quantity - spoiled_quantity - released_quantity <> closing_quantity')->count());
+        $this->assertCount(25, app(SpoilagePredictionService::class)->pendingStems(0));
+        $ledger = DB::table('inventory_movements')->selectRaw('batch_id, SUM(quantity) AS balance')->groupBy('batch_id');
+        $this->assertSame(0, DB::table('inventory_batches as b')->leftJoinSub($ledger, 'm', 'm.batch_id', '=', 'b.id')
+            ->whereNull('m.balance')->orWhereColumn('m.balance', '<>', 'b.remaining_quantity')->count());
+        $this->assertSame(220 * 345, BatchDailyObservation::where('is_complete', true)->count());
     }
 
     public function test_seed_is_reproducible_coherent_and_demo_accounts_use_normal_login(): void
