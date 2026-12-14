@@ -379,6 +379,26 @@ class SpoilageAutoRefreshTest extends TestCase
         $this->artisan('spoilage:train', $args)->expectsOutputToContain('ARIMA')->assertSuccessful();
     }
 
+    public function test_training_budget_uses_the_lower_cpu_or_memory_allowance(): void
+    {
+        $gib = 1024 ** 3;
+        $this->assertSame(6, SpoilagePythonService::workerBudget(8, 16 * $gib));
+        $this->assertSame(11, SpoilagePythonService::workerBudget(16, 16 * $gib));
+        $this->assertSame(12, SpoilagePythonService::workerBudget(16, 32 * $gib));
+        $this->assertSame(2, SpoilagePythonService::workerBudget(24, 4 * $gib));
+        $this->assertSame(1, SpoilagePythonService::workerBudget(1, 0));
+    }
+
+    public function test_worker_limit_above_four_is_accepted_and_capped_by_stem_count(): void
+    {
+        $python = $this->mock(SpoilagePythonService::class);
+        $python->shouldReceive('train')->once()->andReturn([
+            'status' => 'Trained', 'order' => [1, 0, 0], 'test' => ['RMSE_rate' => .02],
+        ]);
+        $this->artisan('spoilage:train', ['--workers' => '12'])
+            ->expectsOutputToContain('up to 1 worker')->assertSuccessful();
+    }
+
     public function test_invalid_worker_limit_is_rejected_before_training(): void
     {
         $this->mock(SpoilagePythonService::class)->shouldNotReceive('train', 'startTraining');

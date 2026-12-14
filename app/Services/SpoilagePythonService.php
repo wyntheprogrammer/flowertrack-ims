@@ -48,11 +48,19 @@ PYTHON;
         try {
             $host = $this->execute([base_path('scripts/spoilage/training_capacity.py')], timeout: 10);
 
-            // Reserve one logical processor and 1 GiB for the app and desktop.
-            return max(1, min(4, (int) $host['cpu'] - 1, intdiv((int) $host['memory'], 1024 ** 3) - 1));
+            return self::workerBudget((int) $host['cpu'], (int) $host['memory']);
         } catch (\Throwable) {
             return 1;
         }
+    }
+
+    public static function workerBudget(int $logicalProcessors, int $availableBytes): int
+    {
+        // Estimate 1 GiB per Python worker. These budgets select concurrency, not OS quotas.
+        $cpuSlots = (int) floor($logicalProcessors * 0.75);
+        $memorySlots = (int) floor($availableBytes * 0.70 / (1024 ** 3));
+
+        return max(1, min($cpuSlots, $memorySlots));
     }
 
     public function startTraining(array $history): Process

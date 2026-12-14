@@ -11,7 +11,7 @@ use Throwable;
 class TrainSpoilageModels extends Command
 {
     protected $signature = 'spoilage:train {flower_id? : Train a single Stem product by ID}
-        {--workers= : Limit automatic concurrency to 1–4 workers}
+        {--workers= : Optional positive upper limit on automatic workers}
         {--force : Retrain even when completed history is unchanged}';
 
     protected $description = 'Select and evaluate a spoilage ARIMA order using Stem-equivalent completed history';
@@ -34,14 +34,14 @@ class TrainSpoilageModels extends Command
         }
 
         $limit = $this->option('workers');
-        if ($limit !== null && ! in_array($limit, ['1', '2', '3', '4'], true)) {
-            $this->error('Use --workers=1, 2, 3 or 4.');
+        if ($limit !== null && (! ctype_digit((string) $limit) || (int) $limit < 1)) {
+            $this->error('Use a positive integer for --workers.');
 
             return self::FAILURE;
         }
 
         $total = $flowers->count();
-        $workers = min($total, (int) ($limit ?? 4));
+        $workers = min($total, (int) ($limit ?? $total));
         if ($workers > 1) {
             $workers = min($workers, $python->trainingCapacity());
         }
