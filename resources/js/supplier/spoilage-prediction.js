@@ -78,7 +78,7 @@ function riskBadge(item) {
 
 function recommendation(item) {
     if (item.needsRefresh) return 'A current forecast is required before using the saved risk.';
-    if (!usablePrediction(item)) return 'Review completed daily observations for this flower.';
+    if (!usablePrediction(item)) return 'Review daily observations for this flower.';
     return {
         Low: 'Maintain storage conditions and routine inspection.',
         Medium: 'Monitor closely and plan the use of usable stock.',
@@ -248,7 +248,7 @@ class SpoilagePredictionUI {
         const flower = this.forecasts.find((item) => String(item.flowerId) === this.forecastFlowerId);
         const host = document.getElementById('forecastPeriodContent');
         if (!flower) {
-            host.innerHTML = '<p class="forecast-unavailable">No flower forecasts are available. Eligible completed observations are required before a forecast can be generated.</p>';
+            host.innerHTML = '<p class="forecast-unavailable">No flower forecasts are available. Eligible observations are required before a forecast can be generated.</p>';
             return;
         }
         const period = flower.periods?.[key];
@@ -283,7 +283,7 @@ class SpoilagePredictionUI {
             const label = bucket.startDate === bucket.endDate ? date : `${escapeHtml(bucket.label)}<small class="forecast-window d-block">${date}</small>`;
             return `<tr><th scope="row">${label}</th><td class="forecast-value">${percent(bucket.meanDailyFraction)}</td><td><span class="forecast-trend" aria-hidden="true"><span style="width:${maximum > 0 ? Math.max(0, Math.min(100, value / maximum * 100)) : 0}%"></span></span></td><td class="forecast-value">${percent(bucket.cumulativeFraction)}</td></tr>`;
         }).join('')}</tbody></table></div>` : '';
-        host.innerHTML = `${heading}${risk}<div class="forecast-metrics mt-3">${metrics.map(([label, value, ...notes]) => `<div class="forecast-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${notes.map((note) => `<small>${escapeHtml(note)}</small>`).join('')}</div>`).join('')}</div>${breakdown}<p class="forecast-method-note">Method: ${escapeHtml(period.method || 'Unavailable')} · ${number(period.historyDays)} completed history days through ${escapeHtml(formatDate(flower.historyEndDate))}. Risk always uses the same 7-day reference window. Bars compare average daily rates within this view; each row’s exposure applies only to that row’s dates. ${escapeHtml(period.message || '')}</p>`;
+        host.innerHTML = `${heading}${risk}<div class="forecast-metrics mt-3">${metrics.map(([label, value, ...notes]) => `<div class="forecast-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${notes.map((note) => `<small>${escapeHtml(note)}</small>`).join('')}</div>`).join('')}</div>${breakdown}<p class="forecast-method-note">Method: ${escapeHtml(period.method || 'Unavailable')} · ${number(period.historyDays)} observation days through ${escapeHtml(formatDate(flower.historyEndDate))}. Risk always uses the same 7-day reference window. Bars compare average daily rates within this view; each row’s exposure applies only to that row’s dates. ${escapeHtml(period.message || '')}</p>`;
     }
 
     // GET is read-only. The button explicitly runs daily closing, then forecasts.

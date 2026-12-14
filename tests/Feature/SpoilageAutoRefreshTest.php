@@ -381,7 +381,7 @@ class SpoilageAutoRefreshTest extends TestCase
         $this->artisan('spoilage:train', $args)->expectsOutputToContain('ARIMA')->assertSuccessful();
     }
 
-    public function test_page_training_ignores_drafts_and_retrains_only_changed_stems(): void
+    public function test_page_training_ignores_unverified_non_inventory_drafts_and_retrains_only_changed_stems(): void
     {
         $stem = $this->first->flower;
         $row = BatchDailyObservation::where('batch_id', $this->first->id)->firstOrFail();

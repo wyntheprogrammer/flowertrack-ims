@@ -511,13 +511,13 @@ class BatchObservationTest extends TestCase
         $this->assertSame([100, 95, 95], $rows->pluck('opening_quantity')->all());
         $this->assertSame([95, 95, 92], $rows->pluck('closing_quantity')->all());
         $this->assertSame(0, $rows[1]->released_quantity);
-        $this->assertCount(2, app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
+        $this->assertCount(3, app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
         $this->issue($batch, 1);
         $this->assertSame(3, BatchDailyObservation::count());
         $this->assertSame(91, $rows[2]->fresh()->closing_quantity);
     }
 
-    public function test_new_day_movement_creates_another_draft_and_only_closed_history_enters_predictions(): void
+    public function test_new_day_movement_enters_predictions_without_finalizing_the_draft(): void
     {
         $batch = $this->receive();
         $first = BatchDailyObservation::first();
@@ -529,13 +529,14 @@ class BatchObservationTest extends TestCase
         $this->assertSame(6, $today->spoiled_quantity);
         $this->assertFalse($today->is_complete);
         $this->assertTrue($first->fresh()->is_complete);
-        $this->assertCount(1, app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
+        $this->assertCount(2, app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id]['payload']['history']);
         $this->at('2026-11-10 16:10:00');
         $this->artisan('spoilage:close-days')->assertSuccessful();
         $this->assertTrue($first->fresh()->is_complete);
         $this->assertFalse($today->fresh()->is_complete);
         $plan = app(SpoilagePredictionService::class)->plan([$batch->id])[$batch->id];
-        $this->assertCount(1, $plan['payload']['history']);
+        $this->assertCount(2, $plan['payload']['history']);
+        $this->assertSame(6, $plan['payload']['history'][1]['spoiled_quantity']);
         $this->assertSame('2026-11-10', $plan['payload']['history'][0]['observation_date']);
     }
 
@@ -736,6 +737,36 @@ class BatchObservationTest extends TestCase
         $this->mock(BatchDayClosingService::class)->shouldReceive('close')->once()
             ->andReturn(['status' => 'busy', 'messages' => ['Closing in progress.']]);
         $this->artisan('spoilage:train')->expectsOutputToContain('Closing in progress.')->assertFailed();
+    }
+
+    public function test_same_day_bouquet_spoilage_retrains_its_stem_and_counts_idle_stock_once(): void
+    {
+        $stem = $this->receive(100);
+        $flower = Flower::create([
+            'code' => 'BQT-LIVE', 'name' => 'Rose Bouquet', 'product_type' => 'Bouquet',
+            'component_stem_flower_id' => $this->flower->id, 'category' => 'Roses',
+            'minimum_stock' => 1, 'description' => 'Live bouquet', 'status' => 'Active',
+        ]);
+        $batch = $this->receive(50, ['flower_id' => $flower->id, 'unit' => 'Bouquet', 'stems_per_bouquet' => 12]);
+        $this->closingStarts('2026-11-10');
+        $this->at('2026-12-25 01:00:00');
+        $this->mock(SpoilagePythonService::class)->shouldReceive('train')->times(3)
+            ->andReturn(['status' => 'Trained', 'order' => [1, 0, 0], 'test' => ['RMSE_rate' => 0.1]]);
+        $this->artisan('spoilage:train')->assertSuccessful();
+        $service = app(SpoilagePredictionService::class);
+        foreach ([40 => 480, 1 => 492] as $quantity => $spoiled) {
+            $this->issue($batch, $quantity, 'Spoilage');
+            $this->assertSame([$this->flower->id], $service->pendingStems(0)->modelKeys());
+            $this->assertSame(1, $service->trainNextWave(0)['trained']);
+            $this->assertSame('2026-12-25', $this->flower->fresh()->spoilage_model['history_end']);
+            $history = $service->plan([$stem->id])[$stem->id]['payload']['history'];
+            $this->assertCount(46, $history);
+            $this->assertSame(['observation_date' => '2026-12-25', 'opening_quantity' => 700, 'spoiled_quantity' => $spoiled], end($history));
+            $this->assertSame(0, $service->trainNextWave(0)['trained']);
+        }
+        $this->assertSame(1, BatchDailyObservation::whereDate('observation_date', '2026-12-25')->where('is_complete', false)->count());
+        $this->issue($stem, 2);
+        $this->artisan('spoilage:train')->expectsOutputToContain('skipped (unchanged)')->assertSuccessful();
     }
 
     private function closingStarts(string $day): void

@@ -13,9 +13,9 @@ class TrainSpoilageModels extends Command
 {
     protected $signature = 'spoilage:train {flower_id? : Train a single Stem product by ID}
         {--workers= : Optional positive upper limit on automatic workers}
-        {--force : Retrain even when completed history is unchanged}';
+        {--force : Retrain even when history is unchanged}';
 
-    protected $description = 'Select and evaluate a spoilage ARIMA order using Stem-equivalent completed history';
+    protected $description = 'Select and evaluate a spoilage ARIMA order using Stem-equivalent history including today’s movements';
 
     public function handle(SpoilagePredictionService $predictions, SpoilagePythonService $python, BatchDayClosingService $closing): int
     {

@@ -107,6 +107,7 @@ class DashboardBackendTest extends TestCase
             'create_delivery_tables',
             'create_finance_tables',
             'create_batch_daily_observations_table',
+            'add_collection_provenance_to_batch_daily_observations_table',
             'remove_harvest_date_from_batch_daily_observations_table',
             'create_batch_spoilage_predictions_table',
             'add_spoilage_model_to_flowers_table',

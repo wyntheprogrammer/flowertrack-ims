@@ -19,7 +19,7 @@
         const stale = document.querySelector('.prediction-table-container + [role="status"]');
         if (stale) stale.textContent = '';
         try {
-            text.textContent = 'Checking completed days and training changed stems. Keep this page open.';
+            text.textContent = 'Checking daily records including today’s movements and training changed stems. Keep this page open.';
             while (true) {
                 const response = await fetch(progress.dataset.url, {
                     method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -77,7 +77,7 @@
     }, true);
     window.addEventListener('load', () => {
         const notice = document.querySelector('.prediction-notice:not(#trainingProgress) p');
-        if (notice) notice.textContent = 'Opening this page checks completed days, trains changed stems and refreshes forecasts. Today’s draft stays out of training. Inventory balances are unaffected.';
+        if (notice) notice.textContent = 'Training includes today’s recorded movements. Today’s totals are provisional. Reopen this page or refresh after a change to update affected stems and forecasts.';
         run();
     }, {once: true});
 })();

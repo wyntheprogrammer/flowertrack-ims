@@ -33,7 +33,7 @@ class SpoilagePredictionService
     public function pendingStems(int $after): Collection
     {
         $stems = Flower::where('product_type', Flower::TYPE_STEM)->where('id', '>', $after)->orderBy('id')->get();
-        $date = $this->today()->toDateString();
+        $date = $this->today()->addDay()->toDateString();
         $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
         $histories = $this->histories($stems->modelKeys(), $date);
 
@@ -100,7 +100,7 @@ class SpoilagePredictionService
         if ($flower->product_type !== Flower::TYPE_STEM) {
             throw new \InvalidArgumentException('Spoilage models can only be trained for Stem products.');
         }
-        $date = $this->today()->toDateString();
+        $date = $this->today()->addDay()->toDateString();
         $history = $this->histories([$flower->id], $date)[$flower->id] ?? [];
         $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
         if (! $force && $this->isCurrent($flower, $date, $history, $engine)) {
@@ -126,7 +126,8 @@ class SpoilagePredictionService
         if ($result['status'] === 'Trained') {
             DB::transaction(function () use ($flower, $date, $history, $result, $engine): void {
                 $current = Flower::query()->lockForUpdate()->findOrFail($flower->id);
-                if ($current->spoilage_model !== $flower->spoilage_model
+                if ($this->today()->addDay()->toDateString() !== $date
+                    || $current->spoilage_model !== $flower->spoilage_model
                     || ($this->histories([$flower->id], $date)[$flower->id] ?? []) !== $history) {
                     throw new RuntimeException('Flower history or model changed during training. Run training again.');
                 }
@@ -496,27 +497,57 @@ class SpoilagePredictionService
     {
         $stemOpening = "COALESCE(batch_daily_observations.stem_equivalent_opening_quantity, CASE WHEN observed_flowers.product_type = 'Stem' THEN batch_daily_observations.opening_quantity END)";
         $stemSpoiled = "COALESCE(batch_daily_observations.stem_equivalent_spoiled_quantity, CASE WHEN observed_flowers.product_type = 'Stem' THEN batch_daily_observations.spoiled_quantity END)";
-        $rows = BatchDailyObservation::query()->toBase()
+        $today = $this->today();
+        $day = $today->toDateString();
+        $stem = "CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END";
+        $base = BatchDailyObservation::query()->toBase()
             ->join('flowers as observed_flowers', 'observed_flowers.id', '=', 'batch_daily_observations.flower_id')
             ->where(function ($query) use ($flowerIds): void {
                 $query->whereIn('observed_flowers.id', $flowerIds)
                     ->orWhereIn('observed_flowers.component_stem_flower_id', $flowerIds);
             })
-            ->where('batch_daily_observations.is_complete', true)
-            ->whereNull('batch_daily_observations.exclusion_reason')
+            ->whereNull('batch_daily_observations.exclusion_reason');
+        $rows = (clone $base)
+            ->where(function ($query) use ($day): void {
+                $query->where('batch_daily_observations.is_complete', true)
+                    ->orWhere(function ($draft) use ($day): void {
+                        $draft->where('batch_daily_observations.source', BatchObservationService::SOURCE)
+                            ->where('batch_daily_observations.observation_date', '>=', $day);
+                    });
+            })
             ->where('batch_daily_observations.observation_date', '<', $before)
             ->whereRaw("{$stemOpening} > 0")
             ->whereRaw("{$stemSpoiled} >= 0")
             ->whereRaw("{$stemSpoiled} <= {$stemOpening}")
-            ->selectRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, SUM({$stemOpening}) AS opening, SUM({$stemSpoiled}) AS spoiled")
-            ->groupByRaw("CASE WHEN observed_flowers.product_type = 'Bouquet' THEN observed_flowers.component_stem_flower_id ELSE observed_flowers.id END, DATE(batch_daily_observations.observation_date)")
+            ->selectRaw("{$stem} AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, SUM({$stemOpening}) AS opening, SUM({$stemSpoiled}) AS spoiled")
+            ->groupByRaw("{$stem}, DATE(batch_daily_observations.observation_date)")
             ->orderBy('flower_id')->orderBy('calendar_date')->get();
+
+        // A movement writes only its own batch. Include yesterday's closing balance
+        // for untouched sibling batches only when this stem has live data today.
+        $live = $rows->where('calendar_date', $day)->pluck('flower_id');
+        $idle = collect();
+        if ($live->isNotEmpty()) {
+            $idle = $base->whereIn(DB::raw($stem), $live)
+                ->where('batch_daily_observations.is_complete', true)
+                ->where('batch_daily_observations.observation_date', '>=', $today->subDay()->toDateString())
+                ->where('batch_daily_observations.observation_date', '<', $day)
+                ->where('batch_daily_observations.closing_quantity', '>', 0)
+                ->whereNotExists(function ($query) use ($day, $before): void {
+                    $query->selectRaw('1')->from('batch_daily_observations as current_day')
+                        ->whereColumn('current_day.batch_id', 'batch_daily_observations.batch_id')
+                        ->where('current_day.observation_date', '>=', $day)
+                        ->where('current_day.observation_date', '<', $before);
+                })
+                ->selectRaw("{$stem} AS stem_id, SUM(batch_daily_observations.closing_quantity * COALESCE(batch_daily_observations.stems_per_bouquet, 1)) AS balance")
+                ->groupByRaw($stem)->pluck('balance', 'stem_id');
+        }
 
         $histories = [];
         foreach ($rows as $row) {
             $histories[$row->flower_id][] = [
                 'observation_date' => $row->calendar_date,
-                'opening_quantity' => (int) $row->opening,
+                'opening_quantity' => (int) $row->opening + ($row->calendar_date === $day ? (int) $idle->get($row->flower_id, 0) : 0),
                 'spoiled_quantity' => (int) $row->spoiled,
             ];
         }
