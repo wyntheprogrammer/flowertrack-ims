@@ -47,6 +47,7 @@ class PresentationDemoSeederTest extends TestCase
 
     public function test_default_seed_installs_images_and_restores_missing_files_without_duplicate_stock(): void
     {
+        Storage::fake('local');
         $disk = Storage::fake('public');
         $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
         $this->assertSame(195, DB::table('flowers')->where('product_type', 'Bouquet')->whereNotNull('component_stem_flower_id')->count());
@@ -56,7 +57,23 @@ class PresentationDemoSeederTest extends TestCase
         $disk->delete($path);
         $this->seed();
         $disk->assertExists($path);
-        $this->assertSame(220, InventoryBatch::where('remaining_quantity', '>', 0)->count());
+        $this->assertSame(213, InventoryBatch::where('remaining_quantity', '>', 0)->count());
+        $this->assertSame(3, InventoryBatch::where('spoiled', true)->count());
+        $this->assertSame(3, InventoryBatch::whereColumn('initial_quantity', 'remaining_quantity')->count());
+        $this->assertGreaterThan(50, InventoryBatch::whereDate('received_date', '2026-12-01')->distinct()->count('remaining_quantity'));
+        foreach ([
+            'orders' => ['Pending', 'Confirmed', 'Processing', 'Ready for Pickup', 'Ready for Delivery', 'Out for Delivery', 'Delivered', 'Completed', 'Cancelled'],
+            'deliveries' => ['Pending', 'Scheduled', 'Rescheduled', 'Assigned', 'Out for Delivery', 'Failed', 'Cancelled', 'Delivered'],
+            'order_payments' => ['Pending', 'Confirmed', 'Refunded'],
+            'flowers' => ['Active', 'Inactive'],
+            'inventory_reservations' => ['Active', 'Released', 'Consumed'],
+        ] as $table => $statuses) {
+            $this->assertEqualsCanonicalizing($statuses, DB::table($table)->distinct()->pluck('status')->all());
+        }
+        $this->assertSame(3, DB::table('order_payments')->distinct()->count('method'));
+        $this->assertSame(2, DB::table('audit_events')->distinct()->count('result'));
+        $this->assertTrue(User::where('role', User::ROLE_CLIENT)->where('is_active', false)->exists());
+        Storage::disk('local')->assertExists(DB::table('deliveries')->where('status', 'Delivered')->value('proof_path'));
         $this->assertSame(220, BatchDailyObservation::where('is_complete', false)->count());
         $this->assertSame(220 * 12, InventoryBatch::count());
         for ($month = 1; $month <= 12; $month++) {
@@ -72,7 +89,8 @@ class PresentationDemoSeederTest extends TestCase
 
         $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
         $this->actingAs($admin)->withSession([AccountSession::KEY => AccountSession::signature($admin)]);
-        $this->getJson(route('supplier.inventory.data'))->assertOk()->assertJsonMissingPath('data.movements');
+        $inventory = $this->getJson(route('supplier.inventory.data'))->assertOk()->assertJsonMissingPath('data.movements');
+        $this->assertEqualsCanonicalizing(['Normal', 'Low Stock', 'Out of Stock'], array_values(array_unique(array_column($inventory->json('data.flowers'), 'stockStatus'))));
         $this->getJson(route('supplier.batches.data'))->assertOk()->assertJsonMissingPath('data.batches.0.history');
         $batch = InventoryBatch::firstOrFail();
         $this->getJson(route('supplier.batches.history', $batch))->assertOk()
