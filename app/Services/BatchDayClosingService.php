@@ -13,7 +13,7 @@ use Throwable;
 class BatchDayClosingService
 {
     /**
-     * Runs only when an administrator or supplier explicitly refreshes daily records,
+     * Runs when an administrator or supplier opens or refreshes Spoilage Prediction,
      * or when the recovery Artisan command is invoked.
      *
      * @return array{status: string, messages: array<int, string>, has_more?: bool}

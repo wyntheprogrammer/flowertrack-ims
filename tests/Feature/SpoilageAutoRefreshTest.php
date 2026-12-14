@@ -347,8 +347,10 @@ class SpoilageAutoRefreshTest extends TestCase
                 && count($items[0]['payload']['history']) === 43;
         })->andReturnUsing(fn (array $items): array => $this->results($items));
 
-        $this->artisan('spoilage:train', ['flower_id' => (string) $flower->id])
-            ->expectsOutputToContain('ARIMA(2, 1, 0)')->assertSuccessful();
+        $service = app(SpoilagePredictionService::class);
+        $this->assertSame(1, $service->trainNextWave(0)['trained']);
+        $this->assertSame(0, $service->trainNextWave(0)['trained']);
+        $this->assertCount(0, $service->pendingStems(0));
         $this->artisan('spoilage:train', ['flower_id' => (string) $flower->id])
             ->expectsOutputToContain('skipped (unchanged)')->assertSuccessful();
         $model = $flower->fresh()->spoilage_model;
@@ -377,6 +379,27 @@ class SpoilageAutoRefreshTest extends TestCase
         $this->artisan('spoilage:train', $args)->expectsOutputToContain('ARIMA')->assertSuccessful();
         config(['spoilage.model_version' => 'test-v2']);
         $this->artisan('spoilage:train', $args)->expectsOutputToContain('ARIMA')->assertSuccessful();
+    }
+
+    public function test_page_training_ignores_drafts_and_retrains_only_changed_stems(): void
+    {
+        $stem = $this->first->flower;
+        $row = BatchDailyObservation::where('batch_id', $this->first->id)->firstOrFail();
+        for ($i = 1; $i <= 42; $i++) {
+            $row->replicate()->fill(['observation_date' => CarbonImmutable::parse('2026-11-14')->subDays($i),
+                'spoiled_quantity' => $i % 5])->save();
+        }
+        $python = $this->mock(SpoilagePythonService::class);
+        $python->shouldReceive('train')->twice()->andReturn([
+            'status' => 'Trained', 'order' => [1, 0, 0], 'test' => ['RMSE_rate' => .02],
+        ]);
+        $service = app(SpoilagePredictionService::class);
+        $this->assertSame(1, $service->trainNextWave(0)['trained']);
+        $row->replicate()->fill(['observation_date' => '2026-11-15', 'is_complete' => false])->save();
+        $this->assertCount(0, $service->pendingStems(0));
+        $row->increment('spoiled_quantity');
+        $this->assertSame([$stem->id], $service->pendingStems(0)->pluck('id')->all());
+        $this->assertSame(1, $service->trainNextWave(0)['trained']);
     }
 
     public function test_training_budget_uses_the_lower_cpu_or_memory_allowance(): void

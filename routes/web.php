@@ -190,6 +190,10 @@ Route::middleware('auth')->group(function () {
                 Route::get('/spoilage-prediction/data', [SpoilagePredictionController::class, 'data'])
                     ->name('spoilage-prediction.data');
 
+                Route::post('/spoilage-prediction/train-changed', [SpoilagePredictionController::class, 'trainChanged'])
+                    ->middleware('throttle:120,1')
+                    ->name('spoilage-prediction.train-changed');
+
                 Route::post('/spoilage-prediction/refresh', [SpoilagePredictionController::class, 'refresh'])
                     ->middleware('throttle:30,1')
                     ->name('spoilage-prediction.refresh');

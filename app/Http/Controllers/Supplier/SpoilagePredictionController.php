@@ -9,6 +9,7 @@ use App\Services\SpoilagePredictionService;
 use App\Support\CatalogPhotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class SpoilagePredictionController extends Controller
@@ -57,7 +58,41 @@ class SpoilagePredictionController extends Controller
         return response()->json(['data' => $rows, 'forecasts' => $service->forecasts($plans)])->header('Cache-Control', 'no-store');
     }
 
-    // The browser sends one automatic POST after loading saved data.
+    public function trainChanged(Request $request, BatchDayClosingService $closing, SpoilagePredictionService $service): JsonResponse
+    {
+        $this->checkAccess($request);
+        $input = $request->validate(['after' => ['required', 'integer', 'min:0']]);
+        $after = (int) $input['after'];
+        $timeout = (int) config('spoilage.training_timeout_seconds', 600) + 60;
+        $lock = Cache::lock('spoilage-page-training', $timeout + 240);
+        if (! $lock->get()) {
+            return response()->json(['busy' => true]);
+        }
+
+        try {
+            if ($after === 0) {
+                $daily = $closing->close(actor: $request->user(), origin: 'Spoilage Page');
+                if ($daily['status'] === 'busy') {
+                    return response()->json(['busy' => true]);
+                }
+                if ($daily['status'] !== 'success') {
+                    return response()->json(['message' => 'Daily closing failed. Check the Laravel log.'], 422);
+                }
+                if ($daily['has_more']) {
+                    return response()->json(['dailyPending' => true]);
+                }
+            }
+            if (function_exists('set_time_limit')) {
+                set_time_limit($timeout);
+            }
+
+            return response()->json($service->trainNextWave($after));
+        } finally {
+            $lock->release();
+        }
+    }
+
+    // Refresh forecasts after training, retaining the standalone refresh endpoint.
     public function refresh(
         Request $request,
         BatchDayClosingService $closing,

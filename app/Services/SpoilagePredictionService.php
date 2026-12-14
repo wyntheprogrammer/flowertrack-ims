@@ -8,6 +8,7 @@ use App\Models\Flower;
 use App\Models\InventoryBatch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +19,72 @@ use Throwable;
 class SpoilagePredictionService
 {
     public function __construct(private SpoilagePythonService $python) {}
+
+    private function isCurrent(Flower $flower, string $date, array $history, string $engine): bool
+    {
+        $model = $flower->spoilage_model;
+
+        return $history !== [] && $this->selectedOrder($flower, $date) !== null
+            && ($model['status'] ?? null) === 'Trained'
+            && ($model['history_hash'] ?? null) === $this->hash($history)
+            && ($model['training_engine'] ?? $engine) === $engine;
+    }
+
+    public function pendingStems(int $after): Collection
+    {
+        $stems = Flower::where('product_type', Flower::TYPE_STEM)->where('id', '>', $after)->orderBy('id')->get();
+        $date = $this->today()->toDateString();
+        $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
+        $histories = $this->histories($stems->modelKeys(), $date);
+
+        return $stems->filter(function (Flower $stem) use ($date, $engine, $histories) {
+            $history = $histories[$stem->id] ?? [];
+
+            // The existing 70% training split requires at least 30 training days.
+            return count($history) >= 43 && ! $this->isCurrent($stem, $date, $history, $engine);
+        })->values();
+    }
+
+    // Run at most one wave per web request, saving each result as soon as it finishes.
+    public function trainNextWave(int $after): array
+    {
+        $pending = $this->pendingStems($after);
+        $limit = $pending->count() > 1 ? $this->python->trainingCapacity() : 1;
+        $wave = $pending->take($limit);
+        $counts = ['trained' => 0, 'insufficient' => 0, 'unchanged' => 0, 'failed' => 0];
+        $jobs = [];
+        foreach ($wave as $stem) {
+            $jobs[] = $this->trainingJob($stem, $wave->count() > 1, false);
+        }
+        while ($jobs) {
+            foreach ($jobs as $key => $job) {
+                try {
+                    if ($job->valid()) {
+                        $job->next();
+                        if ($job->valid()) {
+                            continue;
+                        }
+                    }
+                    $status = match ($job->getReturn()['status']) {
+                        'Trained' => 'trained',
+                        'Unchanged' => 'unchanged',
+                        'InsufficientData' => 'insufficient',
+                    };
+                    $counts[$status]++;
+                } catch (Throwable $error) {
+                    report($error);
+                    $counts['failed']++;
+                }
+                unset($jobs[$key]);
+            }
+            if ($jobs) {
+                usleep(50000);
+            }
+        }
+
+        return [...$counts, 'remaining' => $pending->count() - $wave->count(),
+            'after' => $wave->last()?->id ?? $after];
+    }
 
     public function train(Flower $flower): array
     {
@@ -35,12 +102,8 @@ class SpoilagePredictionService
         }
         $date = $this->today()->toDateString();
         $history = $this->histories([$flower->id], $date)[$flower->id] ?? [];
-        $model = $flower->spoilage_model;
         $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
-        if (! $force && $history && $this->selectedOrder($flower, $date) !== null
-            && ($model['status'] ?? null) === 'Trained'
-            && ($model['history_hash'] ?? null) === $this->hash($history)
-            && ($model['training_engine'] ?? $engine) === $engine) {
+        if (! $force && $this->isCurrent($flower, $date, $history, $engine)) {
             return ['status' => 'Unchanged'];
         }
 

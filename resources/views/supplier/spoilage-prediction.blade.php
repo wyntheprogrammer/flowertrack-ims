@@ -58,6 +58,14 @@
                 </button>
             </div>
 
+            <div class="prediction-notice" id="trainingProgress" role="status"
+                 data-url="{{ route('supplier.spoilage-prediction.train-changed') }}"
+                 data-token="{{ csrf_token() }}">
+                <i class="bi bi-cpu" aria-hidden="true"></i>
+                <p>Checking completed daily records…</p>
+            </div>
+            <script defer src="{{ asset('spoilage-training.js') }}?v={{ filemtime(public_path('spoilage-training.js')) }}"></script>
+
             <div class="prediction-notice">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
                 <p>

@@ -50,6 +50,13 @@ class BatchObservationService
 
         $results = [];
         InventoryBatch::query()->when($batchId, fn ($query) => $query->whereKey($batchId))
+            // A fully released historical import cannot contribute later idle days.
+            ->when(! $batchId && $automatic, fn ($query) => $query->where(function ($query) use ($from) {
+                $query->where('remaining_quantity', '>', 0)
+                    ->orWhere('received_date', '>=', $from)
+                    ->orWhere('code', 'not like', 'HIS-%')
+                    ->orWhere('updated_at', '>=', CarbonImmutable::parse($from, config('spoilage.observation_timezone'))->utc());
+            }))
             ->select(['id', 'flower_id'])->chunkById(100, function ($batches) use ($from, $to, $verifier, $automatic, $origin, &$results) {
                 foreach ($batches as $candidate) {
                     $rows = DB::transaction(function () use ($candidate, $from, $to, $verifier, $automatic, $origin) {
