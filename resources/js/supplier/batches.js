@@ -67,12 +67,8 @@ class BatchModel {
                 || typeof batch.spoiled !== 'boolean'
                 || !/^[a-f0-9]{64}$/.test(batch.version)
                 || !data.flowers.some(flower => flower.code === batch.flower)
-                || !Number.isFinite(dayNumber(batch.received))
-                || !Array.isArray(batch.history)) {
+                || !Number.isFinite(dayNumber(batch.received))) {
                 throw new Error('Invalid batch record. Refresh the page.');
-            }
-            for (const movement of batch.history) {
-                if (!Number.isSafeInteger(movement.quantity)) throw new Error('Invalid movement quantity.');
             }
         }
         this.flowers = data.flowers;
@@ -428,7 +424,19 @@ const BatchUI = {
        VIEW
     ================================================== */
 
-    view(batch) {
+    async view(batch) {
+        const token = this.viewToken = Symbol();
+        try {
+            const result = await this.request(this.endpoint() + '/' + batch.dbId + '/history');
+            if (this.viewToken !== token || !this.model.batches.includes(batch)) return;
+            if (!Array.isArray(result.data.history) || result.data.history.some(row => !Number.isSafeInteger(row.quantity))) {
+                throw new Error('Invalid movement history.');
+            }
+            batch = { ...batch, ...result.data };
+        } catch (error) {
+            this.notice(error.message);
+            return;
+        }
         const flower = this.model.flower(batch.flower);
 
         const fields = [

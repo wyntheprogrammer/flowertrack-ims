@@ -15,6 +15,7 @@ use App\Models\InventoryUnitSetting;
 use App\Services\InventoryService;
 use App\Support\CatalogPhotos;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -43,8 +44,6 @@ class InventoryController extends Controller
             $reservations = InventoryReservation::query()->where('status', 'Active')
                 ->select('flower_id')->selectRaw('SUM(quantity) AS total')
                 ->groupBy('flower_id')->get()->keyBy('flower_id');
-            $movements = InventoryMovement::query()->with('operation')->orderByDesc('id')->get();
-            $batchById = $batches->keyBy('id');
 
             return [
                 'flowers' => $flowers->map(function (Flower $flower) use ($settings, $onHand, $reservations): array {
@@ -94,22 +93,73 @@ class InventoryController extends Controller
                         'spoiled' => (bool) $batch->spoiled,
                     ];
                 })->values()->all(),
-                'movements' => $movements->map(function (InventoryMovement $movement) use ($byId, $batchById): array {
-                    return [
-                        'id' => $movement->id,
-                        'batch' => $batchById->get($movement->batch_id)->code,
-                        'flower' => $byId->get($movement->flower_id)->code,
-                        'type' => $movement->type,
-                        'quantity' => (int) $movement->quantity,
-                        'remarks' => $movement->remarks ?? '',
-                        'date' => $movement->created_at->copy()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'),
-                        'user' => $movement->operation?->actor_name ?? 'Unknown user',
-                    ];
-                })->values()->all(),
             ];
         });
 
         return response()->json(['data' => $data]);
+    }
+
+    public function movements(Request $request): JsonResponse
+    {
+        $request->validate([
+            'flower_id' => 'sometimes|integer|min:1',
+            'search' => 'nullable|string|max:200',
+            'start' => 'sometimes|integer|min:0',
+            'length' => 'sometimes|integer|between:1,50',
+            'column' => 'sometimes|integer|between:0,5',
+            'direction' => 'sometimes|in:asc,desc',
+        ]);
+
+        $query = InventoryMovement::query()
+            ->join('inventory_batches as b', 'b.id', '=', 'inventory_movements.batch_id')
+            ->join('flowers as f', 'f.id', '=', 'inventory_movements.flower_id')
+            ->leftJoin('inventory_operations as o', 'o.id', '=', 'inventory_movements.operation_id')
+            ->select('inventory_movements.id', 'inventory_movements.created_at', 'inventory_movements.type',
+                'inventory_movements.quantity', 'inventory_movements.remarks', 'b.code as batch_code',
+                'f.code as flower_code', 'f.name as flower_name', 'f.product_type', 'o.actor_name');
+
+        if ($request->has('flower_id')) {
+            $query->where('inventory_movements.flower_id', $request->integer('flower_id'))->orderByDesc('inventory_movements.id');
+        } else {
+            $columns = ['inventory_movements.created_at', 'f.name', 'inventory_movements.type',
+                'inventory_movements.quantity', 'inventory_movements.remarks', 'o.actor_name'];
+            $total = InventoryMovement::count();
+            $search = trim((string) $request->query('search'));
+            if ($search !== '') {
+                $localDate = DB::getDriverName() === 'sqlite'
+                    ? "datetime(inventory_movements.created_at, '+8 hours')"
+                    : 'DATE_ADD(inventory_movements.created_at, INTERVAL 8 HOUR)';
+                foreach (preg_split('/\s+/', $search) as $term) {
+                    $query->where(function ($part) use ($columns, $term, $localDate): void {
+                        $part->whereRaw("$localDate LIKE ?", ["%$term%"]);
+                        foreach ([...array_slice($columns, 1), 'b.code', 'f.code', 'f.product_type'] as $field) {
+                            $part->orWhere($field, 'like', "%$term%");
+                        }
+                    });
+                }
+            }
+            $filtered = $search === '' ? $total : (clone $query)->count();
+            $direction = $request->query('direction', 'desc');
+            $query->orderBy($columns[$request->integer('column')], $direction)
+                ->orderBy('inventory_movements.id', $direction)
+                ->offset($request->integer('start'))->limit($request->integer('length', 5));
+        }
+
+        $rows = $query->get()->map(fn (InventoryMovement $movement): array => [
+            'id' => $movement->id,
+            'batch' => $movement->batch_code,
+            'flower' => $movement->flower_code,
+            'name' => $movement->flower_name,
+            'unit' => $movement->product_type,
+            'type' => $movement->type,
+            'quantity' => (int) $movement->quantity,
+            'remarks' => $movement->remarks ?? '',
+            'date' => $movement->created_at->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'),
+            'user' => $movement->actor_name ?? 'Unknown user',
+        ]);
+
+        return response()->json(['data' => $rows, 'recordsTotal' => $total ?? $rows->count(),
+            'recordsFiltered' => $filtered ?? $rows->count()]);
     }
 
     /**

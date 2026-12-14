@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\SalesRecord;
 use App\Models\User;
 use App\Services\SpoilagePredictionService;
+use App\Support\AccountSession;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PresentationDemoSeeder;
@@ -68,6 +69,19 @@ class PresentationDemoSeederTest extends TestCase
         $this->assertSame(0, DB::table('inventory_batches as b')->leftJoinSub($ledger, 'm', 'm.batch_id', '=', 'b.id')
             ->whereNull('m.balance')->orWhereColumn('m.balance', '<>', 'b.remaining_quantity')->count());
         $this->assertSame(220 * 345, BatchDailyObservation::where('is_complete', true)->count());
+
+        $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
+        $this->actingAs($admin)->withSession([AccountSession::KEY => AccountSession::signature($admin)]);
+        $this->getJson(route('supplier.inventory.data'))->assertOk()->assertJsonMissingPath('data.movements');
+        $this->getJson(route('supplier.batches.data'))->assertOk()->assertJsonMissingPath('data.batches.0.history');
+        $batch = InventoryBatch::firstOrFail();
+        $this->getJson(route('supplier.batches.history', $batch))->assertOk()
+            ->assertJsonCount($batch->movements()->count(), 'data.history');
+        $this->getJson(route('supplier.inventory.movements', ['flower_id' => $batch->flower_id]))->assertOk()
+            ->assertJsonCount(DB::table('inventory_movements')->where('flower_id', $batch->flower_id)->count(), 'data');
+        $this->getJson(route('supplier.inventory.movements', ['search' => $batch->code, 'length' => 5, 'start' => 5]))
+            ->assertOk()->assertJsonCount(5, 'data')->assertJsonPath('data.0.batch', $batch->code);
+        $this->getJson(route('supplier.inventory.movements', ['length' => 500]))->assertUnprocessable();
     }
 
     public function test_seed_is_reproducible_coherent_and_demo_accounts_use_normal_login(): void

@@ -41,7 +41,6 @@ class InventoryModel {
     constructor() {
         this.flowers = [];
         this.batches = [];
-        this.movements = [];
     }
 
     /* ==================================================
@@ -49,8 +48,7 @@ class InventoryModel {
     ================================================== */
 
     hydrate(data) {
-        if (!data || !Array.isArray(data.flowers) || !Array.isArray(data.batches)
-            || !Array.isArray(data.movements)) throw new Error('Invalid inventory response.');
+        if (!data || !Array.isArray(data.flowers) || !Array.isArray(data.batches)) throw new Error('Invalid inventory response.');
         for (const flower of data.flowers) {
             if (!Number.isSafeInteger(Number(flower.id)) || Number(flower.id) < 1
                 || !['Stem', 'Bouquet'].includes(flower.baseUnit)
@@ -67,7 +65,6 @@ class InventoryModel {
         }
         this.flowers = data.flowers;
         this.batches = data.batches;
-        this.movements = data.movements;
     }
 
     /* ==================================================
@@ -213,6 +210,10 @@ const InventoryUI = {
 
         this.tables.history = new DataTable('#inventoryHistoryTable', {
             ...options,
+            serverSide: true,
+            deferLoading: 0,
+            processing: true,
+            ajax: (params, callback) => this.loadHistory(params, callback),
             order: [[0, 'desc']],
             columnDefs: [
                 {
@@ -256,7 +257,11 @@ const InventoryUI = {
         this.el('openStockIn').addEventListener('click', () => this.openIn());
         this.el('openStockOut').addEventListener('click', () => this.openOut());
         ['input', 'search'].forEach(event => {
-            this.el('inventorySearch').addEventListener(event, () => this.search());
+            this.el('inventorySearch').addEventListener(event, () => {
+                clearTimeout(this.searchTimer);
+                if (this.active === 'history') this.searchTimer = setTimeout(() => this.search(), 300);
+                else this.search();
+            });
         });
         this.el('inventoryPageLength').addEventListener('change', event => {
             const length = Number(event.target.value);
@@ -264,6 +269,7 @@ const InventoryUI = {
         });
         document.querySelectorAll('[data-inventory-tab]').forEach(button => {
             button.addEventListener('click', () => {
+                clearTimeout(this.searchTimer);
                 this.active = button.dataset.inventoryTab;
                 document.querySelectorAll('[data-inventory-tab]').forEach(tab => {
                     const selected = tab === button;
@@ -403,26 +409,6 @@ const InventoryUI = {
         ]);
 
         this.tables.inventory.clear().rows.add(inventoryRows).draw(false);
-
-        const historyRows = model.movements.map((movement) => [
-            escapeHTML(movement.date),
-            `
-                <strong>${escapeHTML(model.flower(movement.flower).name)}</strong>
-                <small class="inv-cell-note">${movement.batch} · ${model.flower(movement.flower).baseUnit}</small>
-            `,
-            `
-                <span class="inv-badge ${
-                    movement.quantity >= 0 ? 'normal' : 'empty'
-                }">
-                    ${movement.type}
-                </span>
-            `,
-            movement.quantity,
-            escapeHTML(movement.remarks || '—'),
-            escapeHTML(movement.user)
-        ]);
-
-        this.tables.history.clear().rows.add(historyRows).draw(false);
 
         const total = (method) => ['Stem', 'Bouquet'].map((unit) => {
             const quantity = model.flowers.filter((flower) => flower.baseUnit === unit)
@@ -654,8 +640,40 @@ const InventoryUI = {
        DETAILS
     ================================================== */
 
-    details(code) {
+    async loadHistory(params, callback) {
+        const order = params.order[0] ?? { column: 0, dir: 'desc' };
+        const query = new URLSearchParams({
+            start: params.start, length: params.length, search: params.search.value,
+            column: order.column, direction: order.dir,
+        });
+        try {
+            const result = await this.request(this.endpoint('url') + '/movements?' + query);
+            const data = result.data.map(movement => [
+                escapeHTML(movement.date),
+                `<strong>${escapeHTML(movement.name)}</strong>
+                <small class="inv-cell-note">${escapeHTML(movement.batch)} · ${escapeHTML(movement.unit)}</small>`,
+                `<span class="inv-badge ${movement.quantity >= 0 ? 'normal' : 'empty'}">${escapeHTML(movement.type)}</span>`,
+                movement.quantity, escapeHTML(movement.remarks || '—'), escapeHTML(movement.user),
+            ]);
+            callback({ ...result, draw: params.draw, data });
+        } catch (error) {
+            this.notice(error.message);
+            callback({ draw: params.draw, recordsTotal: 0, recordsFiltered: 0, data: [] });
+        }
+    },
+
+    async details(code) {
         const flower = this.model.flower(code);
+        const token = this.detailToken = Symbol();
+        let movements;
+        try {
+            const result = await this.request(this.endpoint('url') + '/movements?flower_id=' + flower.id);
+            if (this.detailToken !== token || this.model.flower(code) !== flower) return;
+            movements = result.data;
+        } catch (error) {
+            this.notice(error.message);
+            return;
+        }
 
         this.el('inventoryDetailTitle').textContent =
             `${flower.name} — Batch Details`;
@@ -691,15 +709,12 @@ const InventoryUI = {
             `;
         }).join('');
 
-        const historyRows = this.model.movements
-            .filter((movement) => movement.flower === code)
-            .slice()
-            .sort((a, b) => b.id - a.id)
+        const historyRows = movements
             .map((movement) => `
                 <tr>
                     <td>${escapeHTML(movement.date)}</td>
-                    <td>${movement.batch}</td>
-                    <td>${movement.type}</td>
+                    <td>${escapeHTML(movement.batch)}</td>
+                    <td>${escapeHTML(movement.type)}</td>
                     <td>${movementQuantity(movement.quantity)}</td>
                     <td>${escapeHTML(movement.remarks || '—')}</td>
                 </tr>

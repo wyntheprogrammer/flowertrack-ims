@@ -158,6 +158,9 @@ Route::middleware('auth')->group(function () {
                 Route::get('/inventory/data', [InventoryController::class, 'data'])
                     ->name('inventory.data');
 
+                Route::get('/inventory/data/movements', [InventoryController::class, 'movements'])
+                    ->name('inventory.movements');
+
                 Route::post('/inventory/stock-in', [InventoryController::class, 'stockIn'])
                     ->name('inventory.stock-in');
 
@@ -178,6 +181,9 @@ Route::middleware('auth')->group(function () {
 
                 Route::get('/batches/data', [BatchController::class, 'data'])
                     ->name('batches.data');
+
+                Route::get('/batches/data/{batch}/history', [BatchController::class, 'history'])
+                    ->name('batches.history');
 
                 Route::post('/batches/{batch}/update', [BatchController::class, 'update'])
                     ->whereNumber('batch')
