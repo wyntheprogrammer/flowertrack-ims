@@ -22,7 +22,7 @@
                 Manage client accounts and contact details. Deactivation preserves existing records.
             </div>
 
-            
+
             <div class="client-toolbar">
                 <div class="client-length">
                     <label for="clientPageLength">Show</label>
@@ -101,7 +101,7 @@
                 <form id="clientForm">
                     @csrf
                     <div class="modal-body">
-                        <div id="clientFormError" class="client-form-error" role="alert" hidden></div>
+
 
                         <input type="hidden" id="clientEditingId">
 
@@ -267,7 +267,7 @@
 
                 <div class="modal-body">
                     <p class="client-status-message" id="clientStatusMessage"></p>
-                    <div id="clientStatusError" class="client-form-error" role="alert" hidden></div>
+
                 </div>
 
                 <div class="modal-footer">
@@ -296,7 +296,7 @@
                     </div>
                     <div class="modal-body">
                         <p class="client-status-message" id="clientPasswordResetMessage"></p>
-                        <div id="clientPasswordResetError" class="client-form-error" role="alert" hidden></div>
+
                         <div id="clientPasswordResetResult" hidden>
                             <div class="client-field">
                                 <label for="clientTemporaryPassword">Temporary password</label>

@@ -148,7 +148,7 @@
 
                 <form id="deliveryManageForm">
                     <div class="modal-body">
-                        <div id="deliveryManageError" class="delivery-error" role="alert" hidden></div>
+
 
                         <p id="deliveryManageSummary" class="delivery-help"></p>
 

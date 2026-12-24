@@ -101,7 +101,7 @@
                 <form id="orderForm">
                     @csrf
                     <div class="modal-body">
-                        <div id="orderFormError" class="order-error" role="alert" hidden></div>
+
 
                         <input type="hidden" id="orderEditingId">
 
@@ -248,7 +248,7 @@
                 <form id="orderActionForm">
                     @csrf
                     <div class="modal-body">
-                        <div id="orderActionError" class="order-error" role="alert" hidden></div>
+
                         <p id="orderActionMessage" class="order-action-message"></p>
                         <div class="order-field" id="orderCancelField" hidden>
                             <label for="orderCancelReason">

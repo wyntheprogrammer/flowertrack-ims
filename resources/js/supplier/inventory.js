@@ -500,7 +500,6 @@ const InventoryUI = {
         }
         this.el('stockInForm').reset();
         this.editing = id;
-        this.el('stockInError').hidden = true;
         this.el('inFlower').innerHTML = this.flowerOptions(!batch);
         if (!this.el('inFlower').options.length) {
             notify('Add or activate a flower in Flower Management before receiving stock.', 'warning');
@@ -591,7 +590,6 @@ const InventoryUI = {
     openOut() {
         if (!this.ready || this.busy) return;
         this.el('stockOutForm').reset();
-        this.el('stockOutError').hidden = true;
         this.el('outFlower').innerHTML = this.flowerOptions();
         if (!this.el('outFlower').options.length) {
             notify('No catalog records are available. Add a flower first.', 'warning');
@@ -842,7 +840,6 @@ const InventoryUI = {
 
         this.el('unitFlowerCode').value = code;
         this.el('unitFlowerName').textContent = flower.name;
-        this.el('inventoryUnitError').hidden = true;
 
         for (const unit of ['Bunch', 'Bundle', 'Box']) {
             this.el(`unit${unit}`).value = flower.units[unit];
@@ -976,9 +973,8 @@ const InventoryUI = {
        POST A TRANSACTION THEN REFRESH THE DATABASE SNAPSHOT
     ================================================== */
 
-    async submit(url, payload, errorId, modal) {
+    async submit(url, payload, modal) {
         if (this.busy || !this.ready) return;
-        this.el(errorId).hidden = true;
         this.busy = true;
         this.committed = false;
         this.updateAvailability();
@@ -996,8 +992,6 @@ const InventoryUI = {
                     ' Retry this same form to reuse its request key, or refresh to check the saved history.';
             }
             notify(message, 'error');
-            this.el(errorId).textContent = message;
-            this.el(errorId).hidden = false;
         } finally {
             this.busy = false;
             this.committed = false;
@@ -1031,7 +1025,6 @@ const InventoryUI = {
         await this.submit(
             batch ? this.endpoint('correctionUrl', batch.dbId) : this.endpoint('stockInUrl'),
             payload,
-            'stockInError',
             this.formModal,
         );
     },
@@ -1055,7 +1048,6 @@ const InventoryUI = {
                 batch_id: batch?.dbId || null,
                 remarks: data.remarks,
             },
-            'stockOutError',
             this.outModal,
         );
     },
@@ -1074,7 +1066,6 @@ const InventoryUI = {
                 bundle_factor: Number(this.el('unitBundle').value),
                 box_factor: Number(this.el('unitBox').value),
             },
-            'inventoryUnitError',
             this.unitModal,
         );
     },

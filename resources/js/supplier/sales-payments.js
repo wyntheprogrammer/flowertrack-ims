@@ -518,11 +518,9 @@ class SalesPaymentsUI {
         return payment.amount - refunded;
     }
 
-    // Show validation feedback safely inside the action modal.
-    error(message = '') {
-        if (message) notify(message, 'error');
-        this.el('salesActionError').textContent = message;
-        this.el('salesActionError').hidden = !message;
+    // Show transaction feedback without changing the form.
+    error(message) {
+        notify(message, 'error');
     }
 
     // Wrap labelled modal input markup using the approved form styles.
@@ -553,7 +551,6 @@ class SalesPaymentsUI {
             return;
         }
         this.action = { type, id };
-        this.error();
 
         let title = '';
         let fields = '';
@@ -738,7 +735,6 @@ class SalesPaymentsUI {
 
     // Validate the intended mutation and send one versioned idempotent API request.
     async saveAction() {
-        this.error();
         if (this.submitting || this.loading) return;
         if (this.pendingOperation) {
             await this.retryRequest();
@@ -859,7 +855,6 @@ class SalesPaymentsUI {
             this.pendingOperation = null;
             this.el('salesRetryRequest').hidden = true;
             this.pageError('');
-            this.error();
             this.submitting = false;
             this.actionModal.hide();
             notify(response.message || 'Saved successfully.');
@@ -877,7 +872,6 @@ class SalesPaymentsUI {
                 const message =
                     'The result could not be confirmed. Use Retry pending request to safely repeat the same request.';
                 this.error(message);
-                this.pageError(message);
                 this.el('salesRetryRequest').hidden = false;
             }
         } finally {

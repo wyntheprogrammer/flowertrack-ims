@@ -175,7 +175,7 @@
             <form id="stockInForm">
                 @csrf
                 <div class="modal-body">
-                    <div class="inv-error" id="stockInError" role="alert" hidden></div>
+
 
                     <div class="inv-form-grid">
                         <div class="inv-field">
@@ -276,7 +276,7 @@
             <form id="stockOutForm">
                 @csrf
                 <div class="modal-body">
-                    <div class="inv-error" id="stockOutError" role="alert" hidden></div>
+
 
                     <div class="inv-form-grid">
                         <div class="inv-field">
@@ -284,7 +284,7 @@
                             <select id="outReason" required>
                                 <option value="Other use">Other use</option>
                                 <option value="Spoilage">Spoilage</option>
-                                
+
                             </select>
                         </div>
 
@@ -407,10 +407,7 @@
             <form id="inventoryUnitForm">
                 @csrf
                 <div class="modal-body">
-                    <div class="inv-error"
-                         id="inventoryUnitError"
-                         role="alert"
-                         hidden></div>
+
 
                     <input type="hidden" id="unitFlowerCode">
 

@@ -17,7 +17,7 @@ class CollectBatchObservations extends Command
         {--confirm-complete : Save after verifying all actual spoilage and releases have been entered}
         {--actor= : Active Admin or Supplier email required when saving}';
 
-    protected $description = 'Preview or manually confirm daily observations; normal catch-up runs on login/logout';
+    protected $description = 'Preview or manually confirm daily observations; catch-up runs on movements and prediction refresh';
 
     public function handle(BatchObservationService $service): int
     {

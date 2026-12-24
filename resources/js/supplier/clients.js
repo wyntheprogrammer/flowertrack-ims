@@ -258,7 +258,6 @@ class ClientManagementUI {
             this.el('clientPassword').value = '';
             this.editingId = null;
             this.editingVersion = null;
-            this.hideFormError();
         });
         this.el('clientStatusModal').addEventListener('hidden.bs.modal', () => {
             this.pendingStatusId = null;
@@ -466,7 +465,6 @@ class ClientManagementUI {
     openForm(client = null) {
         if (!this.ready || this.saving || this.profileLoading) return;
         this.form.reset();
-        this.hideFormError();
         this.editingId = client?.dbId || null;
         this.editingVersion = client?.version || null;
         const editing = this.editingId !== null;
@@ -492,7 +490,6 @@ class ClientManagementUI {
 
     async saveClient() {
         if (!this.ready || this.saving || !this.form.reportValidity()) return;
-        this.hideFormError();
         const editing = this.editingId !== null;
         const payload = {
             name: this.el('clientName').value.trim(),
@@ -516,7 +513,7 @@ class ClientManagementUI {
             this.announce('');
             notify(result.message || `${client.name} saved successfully.`);
         } catch (error) {
-            this.showFormError(this.errorText(error));
+            notify(this.errorText(error), 'error');
         } finally {
             this.saving = false;
             this.committed = false;
@@ -534,7 +531,6 @@ class ClientManagementUI {
         this.pendingStatusVersion = client.version;
         this.pendingDesiredStatus = client.status === 'Active' ? 'Inactive' : 'Active';
         const deactivate = this.pendingDesiredStatus === 'Inactive';
-        this.el('clientStatusError').hidden = true;
         this.el('clientStatusTitle').textContent = deactivate ? 'Deactivate Client' : 'Activate Client';
         this.el('clientStatusMessage').textContent = deactivate
             ? `Deactivate ${client.name}? The account will become inactive. Existing records will be retained.`
@@ -549,7 +545,6 @@ class ClientManagementUI {
 
     async confirmStatus() {
         if (!this.ready || this.saving || this.pendingStatusId === null) return;
-        this.el('clientStatusError').hidden = true;
         this.saving = true;
         this.committed = false;
         this.updateControls();
@@ -564,9 +559,7 @@ class ClientManagementUI {
             this.announce('');
             notify(result.message || 'Client account status updated.');
         } catch (error) {
-            this.el('clientStatusError').textContent = this.errorText(error);
-            this.el('clientStatusError').hidden = false;
-            notify(this.el('clientStatusError').textContent, 'error');
+            notify(this.errorText(error), 'error');
         } finally {
             this.saving = false;
             this.committed = false;
@@ -579,7 +572,6 @@ class ClientManagementUI {
         this.el('clientPasswordResetTitle').textContent = 'Reset Password';
         this.el('clientPasswordResetMessage').textContent =
             `Reset the password for ${client.name}? This signs the customer out and requires a password change at their next sign-in.`;
-        this.el('clientPasswordResetError').hidden = true;
         this.el('clientPasswordResetResult').hidden = true;
         this.el('clientPasswordCopyStatus').textContent = '';
         this.el('confirmClientPasswordReset').hidden = false;
@@ -589,7 +581,6 @@ class ClientManagementUI {
 
     async confirmPasswordReset() {
         if (this.saving || this.pendingPasswordResetId === null) return;
-        this.el('clientPasswordResetError').hidden = true;
         this.saving = true;
         this.updateControls();
         try {
@@ -608,9 +599,7 @@ class ClientManagementUI {
             this.el('dismissClientPasswordReset').textContent = 'Done';
             this.el('copyClientPassword').focus();
         } catch (error) {
-            this.el('clientPasswordResetError').textContent = this.errorText(error);
-            this.el('clientPasswordResetError').hidden = false;
-            notify(this.el('clientPasswordResetError').textContent, 'error');
+            notify(this.errorText(error), 'error');
         } finally {
             this.saving = false;
             this.updateControls();
@@ -630,25 +619,6 @@ class ClientManagementUI {
             password.select();
             status.textContent = 'Copy the selected password using your device’s copy command.';
         }
-    }
-
-    /* ==================================================
-       CLEAR AND DISPLAY SERVER VALIDATION ERRORS
-    ================================================== */
-
-    hideFormError() {
-        this.el('clientFormError').hidden = true;
-        this.el('clientFormError').textContent = '';
-    }
-
-    /* ==================================================
-       SHOW FORM ERROR
-    ================================================== */
-
-    showFormError(message) {
-        notify(message, 'error');
-        this.el('clientFormError').textContent = message;
-        this.el('clientFormError').hidden = false;
     }
 
     /* ==================================================

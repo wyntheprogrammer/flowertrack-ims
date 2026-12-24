@@ -495,7 +495,6 @@ const BatchUI = {
         this.editingVersion = batch.version;
         this.requestKey = newRequestKey();
         this.el('batchEditForm').reset();
-        this.el('batchEditError').hidden = true;
 
         const storage = this.el('batchEditStorage');
         storage.querySelector('[data-saved-storage]')?.remove();
@@ -667,7 +666,6 @@ const BatchUI = {
 
     async save() {
         if (!this.ready || this.saving || !this.el('batchEditForm').reportValidity()) return;
-        this.el('batchEditError').hidden = true;
         this.saving = true;
         this.committed = false;
         this.updateAvailability();
@@ -690,8 +688,6 @@ const BatchUI = {
                 message += ' Retry this same form to reuse the request key, or refresh to check history.';
             }
             notify(message, 'error');
-            this.el('batchEditError').textContent = message;
-            this.el('batchEditError').hidden = false;
         } finally {
             this.saving = false;
             this.committed = false;

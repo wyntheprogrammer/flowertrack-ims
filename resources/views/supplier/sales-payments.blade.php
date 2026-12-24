@@ -262,7 +262,7 @@
                 <form id="salesActionForm">
                     @csrf
                     <div class="modal-body">
-                        <div id="salesActionError" class="sales-error" role="alert" hidden></div>
+
                         <div id="salesActionFields"></div>
                     </div>
                     <div class="modal-footer">

@@ -89,17 +89,19 @@ if (form) {
                 });
             } catch {
                 selectionFailed = true;
-                notify('Could not save the cart selection.', 'error');
+                notify(error.textContent, 'error');
                 const unsaved = checkboxes.filter(
                     (checkbox) => selected.has(checkbox) !== confirmedSelection.has(checkbox),
                 );
                 const affected = unsaved.length ? unsaved : changedCheckboxes;
                 selectionIssues.forEach((issue, checkbox) => {
                     issue.hidden = !affected.includes(checkbox);
+                    issue.classList.add('visually-hidden');
                     issue.textContent = issue.hidden ? '' : 'Could not save the selection for this flower.';
                 });
             }
             error.hidden = !selectionFailed;
+            error.classList.add('visually-hidden');
             saveButton.hidden = !selectionFailed;
             pendingSelectionSaves--;
         });
@@ -127,8 +129,9 @@ if (form) {
         function showError(message) {
             if (message) notify(message, 'error');
             saveError.textContent = message;
-            issue.hidden = !message && !stockIssue.firstElementChild;
-            if (issue.hidden) {
+            saveError.classList.add('visually-hidden');
+            issue.hidden = !stockIssue.firstElementChild;
+            if (!message && issue.hidden) {
                 input.removeAttribute('aria-invalid');
             } else {
                 input.setAttribute('aria-invalid', 'true');

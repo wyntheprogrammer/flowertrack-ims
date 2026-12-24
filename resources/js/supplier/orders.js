@@ -375,10 +375,8 @@ class OrderManagementUI {
        ERROR
     ================================================== */
 
-    error(id, message = '') {
-        if (message) notify(message, 'error');
-        this.el(id).textContent = message;
-        this.el(id).hidden = !message;
+    error(message) {
+        notify(message, 'error');
     }
 
     /* ==================================================
@@ -392,7 +390,6 @@ class OrderManagementUI {
         this.el('orderForm').reset();
         this.editingVersion = order?.version || null;
         this.requestKey = order ? null : newRequestKey();
-        this.error('orderFormError');
         this.el('orderEditingId').value = order?.id || '';
         this.el('orderCode').value = order?.id || 'Generated after saving';
         this.el('orderFormTitle').textContent = order ? 'Edit Order' : 'Add New Order';
@@ -573,10 +570,9 @@ class OrderManagementUI {
 
     async saveOrder() {
         if (!this.ready || this.saving || !this.el('orderForm').reportValidity()) return;
-        this.error('orderFormError');
         const existing = this.orders.find((order) => order.id === this.el('orderEditingId').value);
         if (existing && !this.editable(existing)) {
-            this.error('orderFormError', 'This order is no longer editable.');
+            this.error('This order is no longer editable.');
             return;
         }
         const client = this.clients.find((item) => item.id === this.el('orderClient').value);
@@ -592,14 +588,11 @@ class OrderManagementUI {
                     item.quantity > 100000,
             )
         ) {
-            this.error(
-                'orderFormError',
-                'Select a client and at least one valid item with a positive whole quantity.',
-            );
+            this.error('Select a client and at least one valid item with a positive whole quantity.');
             return;
         }
         if (this.formDeliveryFee() === null) {
-            this.error('orderFormError', 'Configure the fixed delivery fee before saving Delivery orders.');
+            this.error('Configure the fixed delivery fee before saving Delivery orders.');
             return;
         }
         const payload = {
@@ -617,7 +610,6 @@ class OrderManagementUI {
         await this.submit(
             existing ? this.endpoint('updateUrl', existing.dbId) : this.endpoint('storeUrl'),
             payload,
-            'orderFormError',
             this.formModal,
         );
     }
@@ -634,7 +626,6 @@ class OrderManagementUI {
         const cancelling = action === 'cancel';
         const status = cancelling ? 'Cancelled' : next;
         this.pendingAction = { dbId: order.dbId, status, version: order.version };
-        this.error('orderActionError');
         this.el('orderCancelField').hidden = !cancelling;
         this.el('orderCancelReason').required = cancelling;
         this.el('orderCancelReason').value = '';
@@ -672,7 +663,6 @@ class OrderManagementUI {
                 version: pending.version,
                 reason: this.el('orderCancelReason').value.trim(),
             },
-            'orderActionError',
             this.actionModal,
         );
     }
@@ -681,9 +671,8 @@ class OrderManagementUI {
        POST ONCE; ALWAYS RELOAD REAL STOCK / RESERVATIONS
     ================================================== */
 
-    async submit(url, payload, errorId, modal) {
+    async submit(url, payload, modal) {
         if (this.saving || !this.ready) return;
-        this.error(errorId);
         this.saving = true;
         this.committed = false;
         this.updateControls();
@@ -701,7 +690,7 @@ class OrderManagementUI {
                 message +=
                     ' Refresh to check the saved order before retrying; keep the same create form to reuse its request key.';
             }
-            this.error(errorId, message);
+            this.error(message);
         } finally {
             this.saving = false;
             this.committed = false;

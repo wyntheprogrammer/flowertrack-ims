@@ -266,16 +266,13 @@ class UserManagementUI {
     }
 
     /* Display an error without copying credentials into account data. */
-    error(id, message = '') {
-        if (message) notify(message, 'error');
-        this.el(id).textContent = message;
-        this.el(id).hidden = !message;
+    error(message) {
+        notify(message, 'error');
     }
 
     /* Populate the form; passwords are accepted only when creating an account. */
     openForm(user = null) {
         this.el('userForm').reset();
-        this.error('userFormError');
         this.editingVersion = user?.version || null;
         this.el('userFormTitle').textContent = user ? 'Edit User' : 'Add New User';
         this.el('userEditingId').value = user?.dbId || '';
@@ -305,7 +302,6 @@ class UserManagementUI {
     /* Create or update using an allowlist; never merge credentials into the table model. */
     async save() {
         if (this.busy) return;
-        this.error('userFormError');
         if (!this.el('userForm').reportValidity()) return;
         const id = this.el('userEditingId').value;
         const values = {
@@ -327,10 +323,7 @@ class UserManagementUI {
             this.formModal.hide();
             await this.reloadAfterWrite(result);
         } catch (error) {
-            this.error(
-                'userFormError',
-                error.message || 'Could not verify the update. Refresh before retrying.',
-            );
+            this.error(error.message || 'Could not verify the update. Refresh before retrying.');
         } finally {
             delete values.password;
             this.setBusy(false);
@@ -342,7 +335,6 @@ class UserManagementUI {
         if ((action === 'reset' && !user.canReset) || (action !== 'reset' && !user.canChangeStatus)) return;
         const reset = action === 'reset';
         this.pending = { dbId: user.dbId, action, version: user.version };
-        this.error('userActionError');
         this.el('userActionTitle').textContent = reset
             ? 'Reset Temporary Password'
             : action === 'activate'
@@ -361,7 +353,6 @@ class UserManagementUI {
     /* Apply status/reset with the selected version; there is no unsafe status toggle. */
     async performAction() {
         if (this.busy || !this.pending) return;
-        this.error('userActionError');
         if (!this.el('userActionForm').reportValidity()) return;
         const pending = { ...this.pending };
         const values = { version: pending.version };
@@ -381,10 +372,7 @@ class UserManagementUI {
             this.actionModal.hide();
             await this.reloadAfterWrite(result);
         } catch (error) {
-            this.error(
-                'userActionError',
-                error.message || 'Could not verify the update. Refresh before retrying.',
-            );
+            this.error(error.message || 'Could not verify the update. Refresh before retrying.');
         } finally {
             delete values.password;
             this.setBusy(false);
@@ -436,7 +424,10 @@ class UserManagementUI {
             ['Password Change Required', user.mustChangePassword ? 'Yes — at next login' : 'No'],
         ];
         this.el('userViewContent').innerHTML = `<dl class="user-detail-grid">${fields
-            .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${label === 'Name' ? `<span class="user-identity">${accountAvatar(user, 'user-avatar')}${escapeHtml(value)}</span>` : escapeHtml(value)}</dd></div>`)
+            .map(
+                ([label, value]) =>
+                    `<div><dt>${escapeHtml(label)}</dt><dd>${label === 'Name' ? `<span class="user-identity">${accountAvatar(user, 'user-avatar')}${escapeHtml(value)}</span>` : escapeHtml(value)}</dd></div>`,
+            )
             .join('')}</dl>
             <h6 class="user-section-title">Fixed Role Permissions</h6>
             <ul class="user-permissions">${(rolePermissions[user.role] || []).map((value) => `<li>${escapeHtml(value)}</li>`).join('')}</ul>

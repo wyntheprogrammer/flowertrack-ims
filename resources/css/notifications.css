@@ -33,7 +33,7 @@
 .ft-notification[data-type="warning"] { --accent: #a65c00; background: #fff2d5; --duration: 8s; }
 .ft-notification[data-type="info"] { --accent: #1768ad; background: #e4f1ff; }
 .ft-notification > i { color: var(--accent); font-size: 21px; }
-.ft-notification span { flex: 1; overflow-wrap: anywhere; max-height: 28vh; overflow-y: auto; }
+.ft-notification span { white-space: pre-line; flex: 1; overflow-wrap: anywhere; max-height: 28vh; overflow-y: auto; }
 
 .ft-notification button {
     width: 34px;

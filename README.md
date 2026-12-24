@@ -1,3 +1,7 @@
+# FlowerTrack IMS
+
+Start with the [Windows/XAMPP setup guide](https://github.com/wyntheprogrammer/flowertrack-ims-docs/blob/main/docs/SETUP_GUIDE.md) or the [local presentation walkthrough](PRESENTATION.md). The framework references below are generic Laravel material.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

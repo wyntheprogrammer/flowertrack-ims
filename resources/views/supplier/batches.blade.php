@@ -189,10 +189,7 @@
             <form id="batchEditForm">
                 @csrf
                 <div class="modal-body">
-                    <div class="batch-error"
-                         id="batchEditError"
-                         role="alert"
-                         hidden></div>
+
 
                     <input type="hidden" id="batchEditingId">
 

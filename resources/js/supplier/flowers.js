@@ -16,7 +16,6 @@ const FlowerManagement = {
     formModal: null,
     viewModal: null,
     notice: null,
-    formErrors: null,
     editingId: null,
     imageRemoved: false,
     previewUrl: null,
@@ -75,7 +74,7 @@ const FlowerManagement = {
     },
 
     /* ==================================================
-       CREATE ACCESSIBLE PAGE AND FORM MESSAGES
+       CREATE ACCESSIBLE PAGE STATUS
     ================================================== */
 
     createMessages() {
@@ -85,10 +84,6 @@ const FlowerManagement = {
         this.notice.setAttribute('aria-live', 'polite');
         const anchor = this.elements.table.closest('.flower-table-container') || this.elements.table;
         anchor.parentNode.insertBefore(this.notice, anchor);
-        this.formErrors = document.createElement('div');
-        this.formErrors.className = 'alert alert-danger d-none';
-        this.formErrors.setAttribute('role', 'alert');
-        (this.elements.form.querySelector('.modal-body') || this.elements.form).prepend(this.formErrors);
     },
 
     /* ==================================================
@@ -445,7 +440,6 @@ const FlowerManagement = {
         this.elements.itemType.value = 'Stem';
         this.elements.status.value = 'Active';
         this.clearImage();
-        this.clearErrors();
         this.updateMinimumStockHelp();
     },
 
@@ -518,7 +512,6 @@ const FlowerManagement = {
 
     async saveFlower() {
         if (this.saving || !this.elements.form.reportValidity()) return;
-        this.clearErrors();
         let saved = false;
         try {
             const editing = this.editingId !== null;
@@ -624,23 +617,7 @@ const FlowerManagement = {
     },
 
     showErrors(messages) {
-        notify(messages[0], 'error');
-        this.formErrors.replaceChildren();
-        const list = document.createElement('ul');
-        list.className = 'mb-0';
-        messages.forEach((message) => {
-            const item = document.createElement('li');
-            item.textContent = String(message);
-            list.appendChild(item);
-        });
-        this.formErrors.appendChild(list);
-        this.formErrors.classList.remove('d-none');
-        this.formErrors.scrollIntoView({ block: 'nearest' });
-    },
-
-    clearErrors() {
-        this.formErrors.replaceChildren();
-        this.formErrors.classList.add('d-none');
+        notify([...new Set(messages)].join('\n'), 'error');
     },
 
     /* ==================================================
@@ -661,7 +638,6 @@ const FlowerManagement = {
             this.showErrors(['Select a JPG, PNG or WebP image no larger than 2 MB.']);
             return;
         }
-        this.clearErrors();
         this.imageRemoved = false;
         this.previewUrl = URL.createObjectURL(file);
         this.showImagePreview(this.previewUrl);

@@ -52,7 +52,7 @@
                 </div>
                 <form id="userForm">
                     <div class="modal-body">
-                        <div id="userFormError" class="user-error" role="alert" hidden></div><input type="hidden"
+                        <input type="hidden"
                             id="userEditingId">
                         <div class="user-form-grid">
                             <div class="user-field"><label for="userCode">User ID</label><input id="userCode" readonly>
@@ -94,7 +94,7 @@
                 </div>
                 <form id="userActionForm">
                     <div class="modal-body">
-                        <div id="userActionError" class="user-error" role="alert" hidden></div>
+
                         <p id="userActionMessage" class="user-help"></p>
                         <div class="user-field" id="userResetField" hidden><label for="userResetPassword">New Temporary
                                 Password *</label><input id="userResetPassword" type="password" minlength="12"

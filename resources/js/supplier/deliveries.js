@@ -391,10 +391,8 @@ class DeliveryManagementUI {
     }
 
     /* Show validation errors without discarding a retry's request identity. */
-    showError(message = '') {
-        if (message) notify(message, 'error');
-        this.el('deliveryManageError').textContent = message;
-        this.el('deliveryManageError').hidden = !message;
+    showError(message) {
+        notify(message, 'error');
     }
 
     /* Start an edit using the server version and supported actions. */
@@ -423,7 +421,6 @@ class DeliveryManagementUI {
             fingerprint: null,
             requestKey: null,
         };
-        this.showError();
         const recordingPayment = actions[0][0] === 'payment';
         this.setPaymentDialog(recordingPayment);
         if (!recordingPayment) this.el('deliveryManageTitle').textContent = `Manage ${delivery.id}`;
@@ -439,7 +436,6 @@ class DeliveryManagementUI {
 
     /* Render inputs for the selected server-backed action. */
     renderActionFields() {
-        this.showError();
 
         const delivery = this.deliveries.find((item) => item.id === this.selected?.id);
 
@@ -618,7 +614,6 @@ class DeliveryManagementUI {
     /* Submit only validated inputs; stock and workflow changes belong to the server. */
     async saveAction() {
         if (this.busy || !this.selected) return;
-        this.showError();
         if (!this.el('deliveryManageForm').reportValidity()) return;
         const selected = this.selected;
         const delivery = this.deliveries.find((row) => row.id === selected.id);
