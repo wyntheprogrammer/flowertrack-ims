@@ -19,6 +19,11 @@ class PresentationAccountSeeder extends Seeder
             foreach (config('presentation') as $login => $profile) {
                 $user = DB::table('users')->where('email', $login.'@demo.example.test')->where('name', 'like', 'Demo %')->lockForUpdate()->first();
                 if (! $user) {
+                    $user = DB::table('users')
+                        ->where('email', 'ft195.'.$profile['avatar'].'@gmail.com')
+                        ->where('name', $profile['name'])->lockForUpdate()->first();
+                }
+                if (! $user) {
                     continue;
                 }
                 if (DB::table('users')->where('email', $profile['email'])->exists()) {
