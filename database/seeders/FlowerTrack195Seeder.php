@@ -61,6 +61,7 @@ class FlowerTrack195Seeder extends Seeder
         $this->guardEnvironment();
         if (DB::table('audit_events')->where('source', 'PresentationSeed')->where('action', self::MARKER)->exists()) {
             $this->restoreImages();
+            $this->call(PresentationAccountSeeder::class);
             $this->command?->info('Existing presentation batches kept. Missing images restored. Rebuilding the status showcase requires a fresh demo database.');
 
             return;
@@ -108,6 +109,7 @@ class FlowerTrack195Seeder extends Seeder
                 Auth::forgetUser();
             }
         }
+        $this->call(PresentationAccountSeeder::class);
         $this->command?->info('Synthetic presentation data seeded. Demo login password: 123. Run php artisan spoilage:train then php artisan db:seed --class=FlowerTrackForecastSeeder for forecasts.');
     }
 

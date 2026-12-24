@@ -433,8 +433,8 @@ class UserManagementUI {
             ['Registered', user.created ? formatTime(user.created) : '—'],
             ['Password Change Required', user.mustChangePassword ? 'Yes — at next login' : 'No'],
         ];
-        this.el('userViewContent').innerHTML = `${accountAvatar(user, 'user-avatar')}<dl class="user-detail-grid">${fields
-            .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`)
+        this.el('userViewContent').innerHTML = `<dl class="user-detail-grid">${fields
+            .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${label === 'Name' ? `<span class="user-identity">${accountAvatar(user, 'user-avatar')}${escapeHtml(value)}</span>` : escapeHtml(value)}</dd></div>`)
             .join('')}</dl>
             <h6 class="user-section-title">Fixed Role Permissions</h6>
             <ul class="user-permissions">${(rolePermissions[user.role] || []).map((value) => `<li>${escapeHtml(value)}</li>`).join('')}</ul>

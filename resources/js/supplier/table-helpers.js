@@ -42,7 +42,7 @@ function initials(name) {
 
 export function accountAvatar(account, className) {
     if (account.avatar) {
-        return `<span class="${className}"><img class="account-portrait" src="${escapeHtml(account.avatar)}" alt="${escapeHtml(account.name)}"></span>`;
+        return `<span class="${className}"><img class="account-portrait rounded-circle" width="38" height="38" src="${escapeHtml(account.avatar)}" alt="${escapeHtml(account.name)}"></span>`;
     }
     return `<span class="${className}" aria-hidden="true">${escapeHtml(initials(account.name))}</span>`;
 }
