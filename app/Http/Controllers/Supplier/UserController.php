@@ -16,9 +16,7 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function __construct(private readonly UserService $users)
-    {
-    }
+    public function __construct(private readonly UserService $users) {}
 
     public function index(): View
     {
@@ -38,6 +36,7 @@ class UserController extends Controller
     public function store(StoreUserRequest $request): JsonResponse
     {
         $user = $this->users->store($request->validated(), $request->user());
+
         return response()->json([
             'message' => 'Account created. Share the temporary password privately; a password change is required at first login.',
             'data' => $this->users->row($user, $request->user()),
@@ -51,6 +50,7 @@ class UserController extends Controller
             $request->session()->regenerate();
             AccountSession::remember($request, $updated);
         }
+
         return response()->json([
             'message' => 'Account updated. Changes to role, email or status revoke previous account sessions.',
             'data' => $this->users->row($updated, $request->user()),
@@ -60,6 +60,7 @@ class UserController extends Controller
     public function status(User $user, UserStatusRequest $request): JsonResponse
     {
         $updated = $this->users->status($user, $request->validated(), $request->user());
+
         return response()->json([
             'message' => 'Account status saved.',
             'data' => $this->users->row($updated, $request->user()),
@@ -69,6 +70,7 @@ class UserController extends Controller
     public function resetPassword(User $user, ResetUserPasswordRequest $request): JsonResponse
     {
         $updated = $this->users->resetPassword($user, $request->validated(), $request->user());
+
         return response()->json([
             'message' => 'Temporary password replaced. Previous sessions are revoked; the account must change password after signing in.',
             'data' => $this->users->row($updated, $request->user()),

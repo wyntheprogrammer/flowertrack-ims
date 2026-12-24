@@ -1,15 +1,7 @@
+import { escapeHtml, newRequestKey } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 import { renderOrderItemFlowers } from './flower-table';
-
-const escapeHtml = (value) =>
-    String(value ?? '').replace(/[&<>"']/g, (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;',
-    })[character]);
 
 const money = (value) =>
     new Intl.NumberFormat('en-PH', {
@@ -75,28 +67,46 @@ class OrderManagementUI {
        EL
     ================================================== */
 
-    el(id) { return document.getElementById(id); }
+    el(id) {
+        return document.getElementById(id);
+    }
     /* ==================================================
        TOTAL
     ================================================== */
 
-    total(order) { return order.totalCents; }
+    total(order) {
+        return order.totalCents;
+    }
     /* ==================================================
        HAS RESERVATION
     ================================================== */
 
     hasReservation(order) {
-        return !order.stockedOut && ['Confirmed','Processing','Ready for Delivery','Ready for Pickup','Out for Delivery'].includes(order.status);
+        return (
+            !order.stockedOut &&
+            [
+                'Confirmed',
+                'Processing',
+                'Ready for Delivery',
+                'Ready for Pickup',
+                'Out for Delivery',
+            ].includes(order.status)
+        );
     }
     /* ==================================================
        AVAILABLE
     ================================================== */
 
     available(flowerId, excludeOrderId = '') {
-        const own = this.orders.find(order => order.id === excludeOrderId);
-        return Number(this.flowers.find(flower => flower.id === flowerId)?.available || 0)
-            + (own && this.hasReservation(own) ? own.items.filter(item => item.flowerId === flowerId)
-                .reduce((sum, item) => sum + item.quantity, 0) : 0);
+        const own = this.orders.find((order) => order.id === excludeOrderId);
+        return (
+            Number(this.flowers.find((flower) => flower.id === flowerId)?.available || 0) +
+            (own && this.hasReservation(own)
+                ? own.items
+                      .filter((item) => item.flowerId === flowerId)
+                      .reduce((sum, item) => sum + item.quantity, 0)
+                : 0)
+        );
     }
     /* ==================================================
        NEXT STATUS
@@ -109,7 +119,9 @@ class OrderManagementUI {
        EDITABLE
     ================================================== */
 
-    editable(order) { return order.editable && ['Pending', 'Confirmed'].includes(order.status); }
+    editable(order) {
+        return order.editable && ['Pending', 'Confirmed'].includes(order.status);
+    }
 
     /* ==================================================
        INITIALIZE TABLE
@@ -120,7 +132,10 @@ class OrderManagementUI {
             data: this.orders,
             autoWidth: false,
             pageLength: 5,
-            order: [[2, 'desc'], [0, 'desc']],
+            order: [
+                [2, 'desc'],
+                [0, 'desc'],
+            ],
             layout: {
                 topStart: null,
                 topEnd: null,
@@ -157,17 +172,16 @@ class OrderManagementUI {
                     data: 'items',
                     orderable: false,
                     searchable: false,
-                    render: (items, type) => type === 'display' ? renderOrderItemFlowers(items, escapeHtml) : '',
+                    render: (items, type) =>
+                        type === 'display' ? renderOrderItemFlowers(items, escapeHtml) : '',
                 },
                 {
                     data: 'date',
-                    render: (value, type) =>
-                        type === 'display' ? formatDate(value) : value,
+                    render: (value, type) => (type === 'display' ? formatDate(value) : value),
                 },
                 {
                     data: 'method',
-                    render: (value, type) =>
-                        type === 'display' ? escapeHtml(value) : value,
+                    render: (value, type) => (type === 'display' ? escapeHtml(value) : value),
                 },
                 {
                     data: null,
@@ -176,20 +190,17 @@ class OrderManagementUI {
                 },
                 {
                     data: 'payment',
-                    render: (value, type) =>
-                        type === 'display' ? badge(value) : value,
+                    render: (value, type) => (type === 'display' ? badge(value) : value),
                 },
                 {
                     data: 'status',
-                    render: (value, type) =>
-                        type === 'display' ? badge(value) : value,
+                    render: (value, type) => (type === 'display' ? badge(value) : value),
                 },
                 {
                     data: null,
                     orderable: false,
                     searchable: false,
-                    render: (_value, type, row) =>
-                        type === 'display' ? this.actionButtons(row) : '',
+                    render: (_value, type, row) => (type === 'display' ? this.actionButtons(row) : ''),
                 },
             ],
         });
@@ -216,15 +227,17 @@ class OrderManagementUI {
         return `
             <div class="order-actions">
                 ${button('view', 'eye', 'View order')}
-                ${this.editable(order)
-                    ? button('edit', 'pencil-square', 'Edit order')
-                    : ''}
-                ${this.nextStatus(order)
-                    ? button('advance', 'arrow-right-circle', `Move to ${this.nextStatus(order)}`)
-                    : ''}
-                ${!['Completed', 'Cancelled', 'Delivered'].includes(order.status)
-                    ? button('cancel', 'x-circle', 'Cancel order')
-                    : ''}
+                ${this.editable(order) ? button('edit', 'pencil-square', 'Edit order') : ''}
+                ${
+                    this.nextStatus(order)
+                        ? button('advance', 'arrow-right-circle', `Move to ${this.nextStatus(order)}`)
+                        : ''
+                }
+                ${
+                    !['Completed', 'Cancelled', 'Delivered'].includes(order.status)
+                        ? button('cancel', 'x-circle', 'Cancel order')
+                        : ''
+                }
             </div>
         `;
     }
@@ -262,9 +275,17 @@ class OrderManagementUI {
     bindEvents() {
         this.el('addOrderBtn').addEventListener('click', () => this.openForm());
 
-        ['input', 'search'].forEach(event => this.el('orderSearch').addEventListener(event, () => {
-            this.table.search(this.el('orderSearch').value.trim(), {regex: false, smart: true, caseInsensitive: true}).draw();
-        }));
+        ['input', 'search'].forEach((event) =>
+            this.el('orderSearch').addEventListener(event, () => {
+                this.table
+                    .search(this.el('orderSearch').value.trim(), {
+                        regex: false,
+                        smart: true,
+                        caseInsensitive: true,
+                    })
+                    .draw();
+            }),
+        );
 
         this.el('orderPageLength').addEventListener('change', (event) => {
             const length = Number(event.target.value);
@@ -276,9 +297,7 @@ class OrderManagementUI {
         });
 
         this.el('orderClient').addEventListener('change', () => {
-            const client = this.clients.find(
-                (item) => item.id === this.el('orderClient').value,
-            );
+            const client = this.clients.find((item) => item.id === this.el('orderClient').value);
 
             this.el('orderAddress').value = client?.address || '';
         });
@@ -289,14 +308,13 @@ class OrderManagementUI {
             const row = event.target.closest('.order-item-row');
 
             if (event.target.matches('[data-flower]')) {
-                const flower = this.flowers.find(
-                    (item) => item.id === event.target.value,
-                );
+                const flower = this.flowers.find((item) => item.id === event.target.value);
 
                 const existing = this.orders.find((order) => order.id === this.el('orderEditingId').value);
                 const snapshot = existing?.items.find((item) => item.flowerId === flower?.id);
                 row.dataset.unitPrice = String(snapshot?.unitPrice ?? flower?.price ?? 0);
-                row.querySelector('[data-quantity-label]').textContent = `Quantity (${flower?.baseUnit || 'units'}) *`;
+                row.querySelector('[data-quantity-label]').textContent =
+                    `Quantity (${flower?.baseUnit || 'units'}) *`;
             }
 
             this.updateTotals();
@@ -323,9 +341,7 @@ class OrderManagementUI {
 
             if (!button || button.disabled || !this.ready || this.saving) return;
 
-            const order = this.orders.find(
-                (item) => item.id === button.dataset.orderId,
-            );
+            const order = this.orders.find((item) => item.id === button.dataset.orderId);
 
             if (!order) return;
 
@@ -341,10 +357,14 @@ class OrderManagementUI {
             this.performAction();
         });
 
-        this.table.on('length', (_event, _settings, length) => { this.el('orderPageLength').value = String(length); });
-        ['orderFormModal', 'orderActionModal'].forEach(id => this.el(id).addEventListener('hide.bs.modal', event => {
-            if (this.saving && !this.committed) event.preventDefault();
-        }));
+        this.table.on('length', (_event, _settings, length) => {
+            this.el('orderPageLength').value = String(length);
+        });
+        ['orderFormModal', 'orderActionModal'].forEach((id) =>
+            this.el(id).addEventListener('hide.bs.modal', (event) => {
+                if (this.saving && !this.committed) event.preventDefault();
+            }),
+        );
         this.el('orderActionModal').addEventListener('hidden.bs.modal', () => {
             this.pendingAction = null;
         });
@@ -369,7 +389,7 @@ class OrderManagementUI {
 
         this.el('orderForm').reset();
         this.editingVersion = order?.version || null;
-        this.requestKey = order ? null : this.newRequestKey();
+        this.requestKey = order ? null : newRequestKey();
         this.error('orderFormError');
         this.el('orderEditingId').value = order?.id || '';
         this.el('orderCode').value = order?.id || 'Generated after saving';
@@ -377,7 +397,9 @@ class OrderManagementUI {
 
         this.el('orderClient').innerHTML = `
             <option value="">Select client</option>
-            ${this.clients.map((client) => `
+            ${this.clients
+                .map(
+                    (client) => `
                 <option
                     value="${escapeHtml(client.id)}"
                     ${client.id === order?.clientId ? 'selected' : ''}
@@ -386,10 +408,13 @@ class OrderManagementUI {
                     ${escapeHtml(client.name)}
                     ${client.status === 'Inactive' ? '(Inactive)' : ''}
                 </option>
-            `).join('')}
+            `,
+                )
+                .join('')}
         `;
 
-        this.el('orderMethod').value = order?.method || (this.deliveryFeeCents === null ? 'Customer Pickup' : 'Delivery');
+        this.el('orderMethod').value =
+            order?.method || (this.deliveryFeeCents === null ? 'Customer Pickup' : 'Delivery');
         this.el('orderAddress').value = order?.address || '';
         this.el('orderNotes').value = order?.notes || '';
         this.el('orderItemList').innerHTML = '';
@@ -418,15 +443,19 @@ class OrderManagementUI {
                 <label for="orderFlower${sequence}">Flower *</label>
                 <select id="orderFlower${sequence}" data-flower required>
                     <option value="">Select flower</option>
-                    ${this.flowers.map((flower) => `
+                    ${this.flowers
+                        .map(
+                            (flower) => `
                         <option
                             value="${escapeHtml(flower.id)}"
                             ${flower.id === item?.flowerId ? 'selected' : ''}
                             ${(flower.status !== 'Active' || flower.price === null) && flower.id !== item?.flowerId ? 'disabled' : ''}
                         >
-                            ${escapeHtml(flower.name)} · ${flower.baseUnit} · ${(item?.flowerId === flower.id || flower.price !== null) ? money(item?.flowerId === flower.id ? item.unitPrice : flower.price) : 'Not priced'} / ${flower.baseUnit}
+                            ${escapeHtml(flower.name)} · ${flower.baseUnit} · ${item?.flowerId === flower.id || flower.price !== null ? money(item?.flowerId === flower.id ? item.unitPrice : flower.price) : 'Not priced'} / ${flower.baseUnit}
                         </option>
-                    `).join('')}
+                    `,
+                        )
+                        .join('')}
                 </select>
             </div>
 
@@ -469,21 +498,18 @@ class OrderManagementUI {
     ================================================== */
 
     readItems() {
-        return [...this.el('orderItemList').querySelectorAll('.order-item-row')]
-            .map((row) => {
-                const flower = this.flowers.find(
-                    (item) => item.id === row.querySelector('[data-flower]').value,
-                );
+        return [...this.el('orderItemList').querySelectorAll('.order-item-row')].map((row) => {
+            const flower = this.flowers.find((item) => item.id === row.querySelector('[data-flower]').value);
 
-                return {
-                    flowerId: flower?.id || '',
-                    flowerName: flower?.name || '',
-                    itemType: flower?.itemType || '',
-                    baseUnit: flower?.baseUnit || '',
-                    quantity: Number(row.querySelector('[data-quantity]').value),
-                    unitPrice: Number(row.dataset.unitPrice),
-                };
-            });
+            return {
+                flowerId: flower?.id || '',
+                flowerName: flower?.name || '',
+                itemType: flower?.itemType || '',
+                baseUnit: flower?.baseUnit || '',
+                quantity: Number(row.querySelector('[data-quantity]').value),
+                unitPrice: Number(row.dataset.unitPrice),
+            };
+        });
     }
 
     /* ==================================================
@@ -493,9 +519,7 @@ class OrderManagementUI {
     formDeliveryFee() {
         if (this.el('orderMethod').value !== 'Delivery') return 0;
 
-        const existing = this.orders.find(
-            (order) => order.id === this.el('orderEditingId').value,
-        );
+        const existing = this.orders.find((order) => order.id === this.el('orderEditingId').value);
 
         return existing ? existing.deliveryFeeSnapshotCents : this.deliveryFeeCents;
     }
@@ -521,58 +545,84 @@ class OrderManagementUI {
     updateTotals() {
         let subtotal = 0;
 
-        this.el('orderItemList').querySelectorAll('.order-item-row').forEach((row) => {
-            const quantity = Number(row.querySelector('[data-quantity]').value);
-            const price = Number(row.dataset.unitPrice);
-            const lineTotal = Number.isFinite(quantity) ? quantity * price : 0;
+        this.el('orderItemList')
+            .querySelectorAll('.order-item-row')
+            .forEach((row) => {
+                const quantity = Number(row.querySelector('[data-quantity]').value);
+                const price = Number(row.dataset.unitPrice);
+                const lineTotal = Number.isFinite(quantity) ? quantity * price : 0;
 
-            row.querySelector('[data-item-total]').textContent = money(lineTotal);
-            subtotal += lineTotal;
-        });
+                row.querySelector('[data-item-total]').textContent = money(lineTotal);
+                subtotal += lineTotal;
+            });
 
         const fee = this.formDeliveryFee();
 
         this.el('orderDeliveryFee').value = fee === null ? 'Not configured' : money(fee);
         this.el('orderSubtotal').textContent = money(subtotal);
         this.el('orderFeeTotal').textContent = fee === null ? 'Not configured' : money(fee);
-        this.el('orderGrandTotal').textContent = fee === null ? 'Delivery fee required' : money(subtotal + fee);
+        this.el('orderGrandTotal').textContent =
+            fee === null ? 'Delivery fee required' : money(subtotal + fee);
     }
 
     /* ==================================================
        SUBMIT CREATE / EDIT WITHOUT CLIENT-SUPPLIED PRICES
     ================================================== */
 
-    
-
     async saveOrder() {
         if (!this.ready || this.saving || !this.el('orderForm').reportValidity()) return;
         this.error('orderFormError');
-        const existing = this.orders.find(order => order.id === this.el('orderEditingId').value);
-        if (existing && !this.editable(existing)) { this.error('orderFormError', 'This order is no longer editable.'); return; }
-        const client = this.clients.find(item => item.id === this.el('orderClient').value);
-        const items = this.readItems();
-        if (!client || !items.length || items.some(item => !item.flowerId || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100000)) {
-            this.error('orderFormError', 'Select a client and at least one valid item with a positive whole quantity.'); return;
+        const existing = this.orders.find((order) => order.id === this.el('orderEditingId').value);
+        if (existing && !this.editable(existing)) {
+            this.error('orderFormError', 'This order is no longer editable.');
+            return;
         }
-        if (this.formDeliveryFee() === null) { this.error('orderFormError', 'Configure the fixed delivery fee before saving Delivery orders.'); return; }
+        const client = this.clients.find((item) => item.id === this.el('orderClient').value);
+        const items = this.readItems();
+        if (
+            !client ||
+            !items.length ||
+            items.some(
+                (item) =>
+                    !item.flowerId ||
+                    !Number.isSafeInteger(item.quantity) ||
+                    item.quantity < 1 ||
+                    item.quantity > 100000,
+            )
+        ) {
+            this.error(
+                'orderFormError',
+                'Select a client and at least one valid item with a positive whole quantity.',
+            );
+            return;
+        }
+        if (this.formDeliveryFee() === null) {
+            this.error('orderFormError', 'Configure the fixed delivery fee before saving Delivery orders.');
+            return;
+        }
         const payload = {
             client_id: client.dbId,
             method: this.el('orderMethod').value,
             address: this.el('orderAddress').value.trim(),
             notes: this.el('orderNotes').value.trim(),
-            items: items.map(item => ({flower_id: this.flowers.find(flower => flower.id === item.flowerId).dbId, quantity: item.quantity})),
+            items: items.map((item) => ({
+                flower_id: this.flowers.find((flower) => flower.id === item.flowerId).dbId,
+                quantity: item.quantity,
+            })),
         };
         if (existing) payload.version = this.editingVersion;
         else payload.request_key = this.requestKey;
-        await this.submit(existing ? this.endpoint('updateUrl', existing.dbId) : this.endpoint('storeUrl'), payload,
-            'orderFormError', this.formModal);
+        await this.submit(
+            existing ? this.endpoint('updateUrl', existing.dbId) : this.endpoint('storeUrl'),
+            payload,
+            'orderFormError',
+            this.formModal,
+        );
     }
 
     /* ==================================================
        EXPLICIT TRANSITION / CANCELLATION CONFIRMATION
     ================================================== */
-
-    
 
     openAction(order, action) {
         if (!this.ready || this.saving) return;
@@ -581,19 +631,25 @@ class OrderManagementUI {
         if (action === 'cancel' && ['Completed', 'Cancelled', 'Delivered'].includes(order.status)) return;
         const cancelling = action === 'cancel';
         const status = cancelling ? 'Cancelled' : next;
-        this.pendingAction = {dbId: order.dbId, status, version: order.version};
+        this.pendingAction = { dbId: order.dbId, status, version: order.version };
         this.error('orderActionError');
         this.el('orderCancelField').hidden = !cancelling;
         this.el('orderCancelReason').required = cancelling;
         this.el('orderCancelReason').value = '';
-        this.el('orderActionTitle').textContent = cancelling ? `Cancel ${order.id}` : `${order.id} — ${status}`;
+        this.el('orderActionTitle').textContent = cancelling
+            ? `Cancel ${order.id}`
+            : `${order.id} — ${status}`;
         this.el('orderActionConfirm').textContent = cancelling ? 'Cancel Order' : `Mark ${status}`;
         const messages = {
-            Confirmed: 'Confirmation checks all items and reserves the complete quantity. Physical stock is not deducted.',
+            Confirmed:
+                'Confirmation checks all items and reserves the complete quantity. Physical stock is not deducted.',
             Processing: 'Begin preparing this order. Its stock remains reserved.',
-            'Ready for Pickup': 'Mark this order ready for pickup. Confirm full payment in Sales & Payments to complete it.',
-            'Ready for Delivery': 'Mark ready for Delivery Management. This does not dispatch or deduct stock.',
-            Cancelled: 'Cancel this order and release its active stock reservations. Enter the reason. Existing payment records are retained.',
+            'Ready for Pickup':
+                'Mark this order ready for pickup. Confirm full payment in Sales & Payments to complete it.',
+            'Ready for Delivery':
+                'Mark ready for Delivery Management. This does not dispatch or deduct stock.',
+            Cancelled:
+                'Cancel this order and release its active stock reservations. Enter the reason. Existing payment records are retained.',
         };
         this.el('orderActionMessage').textContent = messages[status] || '';
         this.actionModal.show();
@@ -604,19 +660,24 @@ class OrderManagementUI {
     ================================================== */
 
     async performAction() {
-        if (!this.ready || this.saving || !this.pendingAction || !this.el('orderActionForm').reportValidity()) return;
+        if (!this.ready || this.saving || !this.pendingAction || !this.el('orderActionForm').reportValidity())
+            return;
         const pending = this.pendingAction;
-        await this.submit(this.endpoint('actionUrl', pending.dbId), {
-            status: pending.status, version: pending.version,
-            reason: this.el('orderCancelReason').value.trim(),
-        }, 'orderActionError', this.actionModal);
+        await this.submit(
+            this.endpoint('actionUrl', pending.dbId),
+            {
+                status: pending.status,
+                version: pending.version,
+                reason: this.el('orderCancelReason').value.trim(),
+            },
+            'orderActionError',
+            this.actionModal,
+        );
     }
 
     /* ==================================================
        POST ONCE; ALWAYS RELOAD REAL STOCK / RESERVATIONS
     ================================================== */
-
-    
 
     async submit(url, payload, errorId, modal) {
         if (this.saving || !this.ready) return;
@@ -634,8 +695,9 @@ class OrderManagementUI {
             const messages = Object.values(error.errors || {}).flat();
             let message = messages.length ? messages.join('\n') : error.message;
             if (error.errors?.version) message += ' Close this dialog, refresh, and reopen the order.';
-            if (!messages.length && ![401,403,404,419,422].includes(error.status)) {
-                message += ' Refresh to check the saved order before retrying; keep the same create form to reuse its request key.';
+            if (!messages.length && ![401, 403, 404, 419, 422].includes(error.status)) {
+                message +=
+                    ' Refresh to check the saved order before retrying; keep the same create form to reuse its request key.';
             }
             this.error(errorId, message);
         } finally {
@@ -649,32 +711,49 @@ class OrderManagementUI {
        PUBLIC ORDER RESPONSE MAPPING — ALL MONEY IN CENTAVOS
     ================================================== */
 
-    
-
     mapOrder(row) {
-        if (!row || !Number.isSafeInteger(row.dbId) || row.dbId < 1 || !/^[a-f0-9]{64}$/.test(row.version)
-            || !Number.isSafeInteger(row.totalCents) || row.totalCents < 1
-            || !Number.isSafeInteger(row.subtotalCents) || row.subtotalCents < 1
-            || !Number.isSafeInteger(row.deliveryFeeCents) || row.deliveryFeeCents < 0
-            || !Number.isSafeInteger(row.paidCents) || row.paidCents < 0
-            || !['Delivery', 'Customer Pickup'].includes(row.method)
-            || !Array.isArray(row.items) || !Array.isArray(row.history)) {
+        if (
+            !row ||
+            !Number.isSafeInteger(row.dbId) ||
+            row.dbId < 1 ||
+            !/^[a-f0-9]{64}$/.test(row.version) ||
+            !Number.isSafeInteger(row.totalCents) ||
+            row.totalCents < 1 ||
+            !Number.isSafeInteger(row.subtotalCents) ||
+            row.subtotalCents < 1 ||
+            !Number.isSafeInteger(row.deliveryFeeCents) ||
+            row.deliveryFeeCents < 0 ||
+            !Number.isSafeInteger(row.paidCents) ||
+            row.paidCents < 0 ||
+            !['Delivery', 'Customer Pickup'].includes(row.method) ||
+            !Array.isArray(row.items) ||
+            !Array.isArray(row.history)
+        ) {
             throw new Error('Invalid order response. Refresh before retrying.');
         }
-        if (row.items.some(item => !Number.isSafeInteger(item.quantity) || item.quantity < 1
-            || !Number.isSafeInteger(item.unitPriceCents) || item.unitPriceCents < 1
-            || !['Stem', 'Bouquet'].includes(item.baseUnit))) {
+        if (
+            row.items.some(
+                (item) =>
+                    !Number.isSafeInteger(item.quantity) ||
+                    item.quantity < 1 ||
+                    !Number.isSafeInteger(item.unitPriceCents) ||
+                    item.unitPriceCents < 1 ||
+                    !['Stem', 'Bouquet'].includes(item.baseUnit),
+            )
+        ) {
             throw new Error('Invalid order item snapshot. Refresh before retrying.');
         }
-        return {...row, deliveryFee: row.deliveryFeeCents, paid: row.paidCents,
-            items: row.items.map(item => ({...item, unitPrice: item.unitPriceCents}))};
+        return {
+            ...row,
+            deliveryFee: row.deliveryFeeCents,
+            paid: row.paidCents,
+            items: row.items.map((item) => ({ ...item, unitPrice: item.unitPriceCents })),
+        };
     }
 
     /* ==================================================
        ENDPOINTS AND CSRF-PROTECTED JSON REQUESTS
     ================================================== */
-
-    
 
     endpoint(name, id = null) {
         let url = this.element.dataset[name];
@@ -691,21 +770,39 @@ class OrderManagementUI {
     ================================================== */
 
     async request(url, payload = null) {
-        const headers = {Accept: 'application/json'};
+        const headers = { Accept: 'application/json' };
         if (payload !== null) {
             const token = this.el('orderForm').querySelector('[name="_token"]')?.value;
             if (!token) throw new Error('Missing CSRF token. Replace the Blade form too.');
             headers['X-CSRF-TOKEN'] = token;
             headers['Content-Type'] = 'application/json';
         }
-        const response = await fetch(url, {method: payload === null ? 'GET' : 'POST', headers,
-            credentials: 'same-origin', redirect: 'error', ...(payload === null ? {} : {body: JSON.stringify(payload)})});
+        const response = await fetch(url, {
+            method: payload === null ? 'GET' : 'POST',
+            headers,
+            credentials: 'same-origin',
+            redirect: 'error',
+            ...(payload === null ? {} : { body: JSON.stringify(payload) }),
+        });
         const isJson = (response.headers.get('content-type') || '').includes('application/json');
         const result = isJson ? await response.json() : {};
         if (!response.ok) {
-            const messages = {401:'Your session expired. Log in again.',403:'Your account cannot perform this action.',404:'The order or endpoint was not found. Refresh.',419:'Your session token expired. Refresh.'};
-            const error = new Error(messages[response.status] || (response.status >= 500 ? 'The server could not complete the request.' : result.message) || 'Unable to complete the request.');
-            error.status = response.status; error.errors = result.errors || {}; throw error;
+            const messages = {
+                401: 'Your session expired. Log in again.',
+                403: 'Your account cannot perform this action.',
+                404: 'The order or endpoint was not found. Refresh.',
+                419: 'Your session token expired. Refresh.',
+            };
+            const error = new Error(
+                messages[response.status] ||
+                    (response.status >= 500
+                        ? 'The server could not complete the request.'
+                        : result.message) ||
+                    'Unable to complete the request.',
+            );
+            error.status = response.status;
+            error.errors = result.errors || {};
+            throw error;
         }
         if (!isJson) throw new Error('Unexpected response. Refresh and check your login.');
         return result;
@@ -715,29 +812,51 @@ class OrderManagementUI {
        LOAD AUTHORITATIVE ORDERS, CATALOG AND AVAILABILITY
     ================================================== */
 
-    
-
     async loadOrders(successMessage = '') {
         if (this.loading) return false;
-        this.loading = true; this.ready = false; this.updateControls();
+        this.loading = true;
+        this.ready = false;
+        this.updateControls();
         this.announce('Loading orders and available stock...');
         try {
             const result = await this.request(this.endpoint('url'));
-            if (!Array.isArray(result.data) || !Array.isArray(result.clients) || !Array.isArray(result.flowers)) throw new Error('Invalid order list response.');
-            this.orders = result.data.map(row => this.mapOrder(row));
+            if (
+                !Array.isArray(result.data) ||
+                !Array.isArray(result.clients) ||
+                !Array.isArray(result.flowers)
+            )
+                throw new Error('Invalid order list response.');
+            this.orders = result.data.map((row) => this.mapOrder(row));
             this.clients = result.clients;
-            this.flowers = result.flowers.map(flower => ({...flower,price:flower.priceCents}));
+            this.flowers = result.flowers.map((flower) => ({ ...flower, price: flower.priceCents }));
             this.deliveryFeeCents = result.deliveryFeeCents;
-            this.refresh(); this.ready = true;
-            this.announce(successMessage || (this.orders.length ? '' : 'No orders yet. Create an order using an active client and priced catalog items.'));
+            this.refresh();
+            this.ready = true;
+            this.announce(
+                successMessage ||
+                    (this.orders.length
+                        ? ''
+                        : 'No orders yet. Create an order using an active client and priced catalog items.'),
+            );
             return true;
         } catch (error) {
-            this.announce(successMessage ? `${successMessage} The list could not reload. Refresh before another transaction.` : error.message);
+            this.announce(
+                successMessage
+                    ? `${successMessage} The list could not reload. Refresh before another transaction.`
+                    : error.message,
+            );
             return false;
         } finally {
-            this.loading = false; this.updateControls();
-            if (this.ready && !this.saving && !this.autoCreateHandled && new URLSearchParams(window.location.search).get('create') === '1') {
-                this.autoCreateHandled = true; this.openForm();
+            this.loading = false;
+            this.updateControls();
+            if (
+                this.ready &&
+                !this.saving &&
+                !this.autoCreateHandled &&
+                new URLSearchParams(window.location.search).get('create') === '1'
+            ) {
+                this.autoCreateHandled = true;
+                this.openForm();
             }
         }
     }
@@ -746,16 +865,18 @@ class OrderManagementUI {
        DISABLE WRITES WHILE REQUESTS ARE RUNNING
     ================================================== */
 
-    
-
     updateControls() {
         const disabled = !this.ready || this.loading || this.saving;
         this.el('addOrderBtn').disabled = disabled;
-        this.element.querySelectorAll('[data-order-action]').forEach(button => {button.disabled = disabled;});
-        ['orderForm','orderActionForm'].forEach(id => {
-            this.el(id).querySelectorAll('input,select,textarea,button').forEach(field => {
-                if (field.type !== 'hidden') field.disabled = this.saving;
-            });
+        this.element.querySelectorAll('[data-order-action]').forEach((button) => {
+            button.disabled = disabled;
+        });
+        ['orderForm', 'orderActionForm'].forEach((id) => {
+            this.el(id)
+                .querySelectorAll('input,select,textarea,button')
+                .forEach((field) => {
+                    if (field.type !== 'hidden') field.disabled = this.saving;
+                });
         });
         this.el('orderAddress').disabled = this.saving || this.el('orderMethod').value !== 'Delivery';
     }
@@ -764,34 +885,22 @@ class OrderManagementUI {
        LOAD REAL DETAILS INCLUDING PAYMENT / STATUS HISTORY
     ================================================== */
 
-    
-
     async showOrder(order) {
         if (!this.ready || this.saving) return;
         try {
             const result = await this.request(this.endpoint('showUrl', order.dbId));
             this.renderOrder(this.mapOrder(result.data));
-        } catch (error) { this.announce(error.message || 'Unable to load order details.'); }
+        } catch (error) {
+            this.announce(error.message || 'Unable to load order details.');
+        }
     }
 
     /* ==================================================
        ANNOUNCE
     ================================================== */
 
-    announce(message) { this.el('orderAnnouncement').textContent = message; }
-
-    /* ==================================================
-       UUID RETAINED FOR SAME-FORM CREATION RETRIES
-    ================================================== */
-
-    
-
-    newRequestKey() {
-        if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
-        const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-        bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
-        const h=[...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
-        return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+    announce(message) {
+        this.el('orderAnnouncement').textContent = message;
     }
 
     /* ==================================================
@@ -804,19 +913,23 @@ class OrderManagementUI {
         const stockState = order.stockedOut
             ? 'Stock-Out recorded at actual fulfillment'
             : this.hasReservation(order)
-                ? 'Stock reserved; on-hand not deducted'
-                : 'No active reservation';
+              ? 'Stock reserved; on-hand not deducted'
+              : 'No active reservation';
 
-        const history = order.history.map((entry) => `
+        const history = order.history
+            .map(
+                (entry) => `
             <li>
                 <strong>${escapeHtml(entry.status)}</strong>
                 — ${escapeHtml(entry.note)}
                 <small>
-                    ${escapeHtml(new Date(entry.date).toLocaleString('en-PH', {timeZone: 'Asia/Manila'}))}
+                    ${escapeHtml(new Date(entry.date).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }))}
                     · ${escapeHtml(entry.actor)}
                 </small>
             </li>
-        `).join('');
+        `,
+            )
+            .join('');
 
         this.el('orderViewContent').innerHTML = `
             <dl class="order-profile-grid">
@@ -876,14 +989,18 @@ class OrderManagementUI {
                         </tr>
                     </thead>
                     <tbody>
-                        ${order.items.map((item) => `
+                        ${order.items
+                            .map(
+                                (item) => `
                             <tr>
                                 <td>${renderOrderItemFlowers([item], escapeHtml)}</td>
                                 <td>${item.quantity} ${escapeHtml(item.baseUnit)}</td>
                                 <td>${money(item.unitPrice)}</td>
                                 <td>${money(item.quantity * item.unitPrice)}</td>
                             </tr>
-                        `).join('')}
+                        `,
+                            )
+                            .join('')}
                     </tbody>
                 </table>
             </div>
@@ -933,7 +1050,3 @@ if (document.readyState === 'loading') {
 } else {
     initializeOrderManagement();
 }
-
-
-
-

@@ -5,7 +5,7 @@ if (form) {
     const status = form.querySelector('[data-order-status]');
     let submitting = false;
 
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', (event) => {
         if (submitting) {
             event.preventDefault();
             return;

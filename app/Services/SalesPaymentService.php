@@ -96,42 +96,13 @@ class SalesPaymentService
                 })->all(),
                 'orders' => $orderRows,
                 'sales' => SalesRecord::orderByDesc('id')->get()->map(function (SalesRecord $sale) use ($ordersById) {
-                    return [
-                        'dbId' => (int) $sale->id, 'id' => $sale->code,
-                        'orderId' => $ordersById->get($sale->order_id)?->code,
-                        'client' => $sale->client_name, 'date' => $this->time($sale->completed_at),
-                        'gross' => (int) $sale->total_cents,
-                        'items' => collect($sale->items)->map(fn ($item) => [
-                            'flowerId' => $item['flowerId'], 'name' => $item['flowerName'],
-                            'itemType' => $item['itemType'], 'baseUnit' => $item['baseUnit'],
-                            'quantity' => (int) $item['quantity'], 'unitPrice' => (int) $item['unitPriceCents'],
-                        ])->all(),
-                    ];
+                    return $this->saleRow($sale, $ordersById);
                 })->all(),
                 'payments' => $payments->map(function (OrderPayment $payment) use ($ordersById, $sums, $deliveryProofs) {
-                    $order = $ordersById->get($payment->order_id);
-
-                    return [
-                        'dbId' => (int) $payment->id, 'id' => $payment->code,
-                        'orderId' => $order?->code, 'client' => $order?->client_name,
-                        'method' => $payment->method, 'reference' => $payment->reference ?? '',
-                        'proofUrl' => filled($deliveryProofs->get($payment->id)?->metadata['proof_path'] ?? null)
-                            ? route('supplier.sales-payments.proof', $payment) : null,
-                        'amount' => (int) $payment->amount_cents, 'status' => $payment->status,
-                        'date' => $this->time($payment->created_at), 'confirmedAt' => $this->time($payment->confirmed_at),
-                        'version' => $this->paymentVersion($payment, $order, $sums[$payment->id] ?? 0),
-                    ];
+                    return $this->paymentRow($payment, $ordersById, $sums, $deliveryProofs);
                 })->all(),
                 'refunds' => $refunds->map(function (PaymentRefund $refund) use ($paymentsById, $ordersById) {
-                    $payment = $paymentsById->get($refund->payment_id);
-
-                    return [
-                        'dbId' => (int) $refund->id, 'id' => $refund->code,
-                        'paymentId' => $payment?->code,
-                        'orderId' => $ordersById->get($payment?->order_id)?->code,
-                        'amount' => (int) $refund->amount_cents,
-                        'date' => $this->time($refund->created_at), 'reason' => $refund->reason,
-                    ];
+                    return $this->refundRow($refund, $paymentsById, $ordersById);
                 })->all(),
                 'history' => FinanceOperation::whereNotNull('order_id')->orderBy('id')->get()
                     ->map(fn (FinanceOperation $operation) => [
@@ -512,5 +483,52 @@ class SalesPaymentService
     private function invalid(string $field, string $message): never
     {
         throw ValidationException::withMessages([$field => $message]);
+    }
+
+    /** Show original sale prices even after a catalog price change. */
+    private function saleRow(SalesRecord $sale, $ordersById): array
+    {
+        return [
+            'dbId' => (int) $sale->id, 'id' => $sale->code,
+            'orderId' => $ordersById->get($sale->order_id)?->code,
+            'client' => $sale->client_name, 'date' => $this->time($sale->completed_at),
+            'gross' => (int) $sale->total_cents,
+            'items' => collect($sale->items)->map(fn ($item) => [
+                'flowerId' => $item['flowerId'], 'name' => $item['flowerName'],
+                'itemType' => $item['itemType'], 'baseUnit' => $item['baseUnit'],
+                'quantity' => (int) $item['quantity'], 'unitPrice' => (int) $item['unitPriceCents'],
+            ])->all(),
+        ];
+    }
+
+    /** Link the payment to its order, refund total and optional receipt. */
+    private function paymentRow(OrderPayment $payment, $ordersById, array $sums, $deliveryProofs): array
+    {
+        $order = $ordersById->get($payment->order_id);
+
+        return [
+            'dbId' => (int) $payment->id, 'id' => $payment->code,
+            'orderId' => $order?->code, 'client' => $order?->client_name,
+            'method' => $payment->method, 'reference' => $payment->reference ?? '',
+            'proofUrl' => filled($deliveryProofs->get($payment->id)?->metadata['proof_path'] ?? null)
+                ? route('supplier.sales-payments.proof', $payment) : null,
+            'amount' => (int) $payment->amount_cents, 'status' => $payment->status,
+            'date' => $this->time($payment->created_at), 'confirmedAt' => $this->time($payment->confirmed_at),
+            'version' => $this->paymentVersion($payment, $order, $sums[$payment->id] ?? 0),
+        ];
+    }
+
+    /** Resolve the order through the payment that was refunded. */
+    private function refundRow(PaymentRefund $refund, $paymentsById, $ordersById): array
+    {
+        $payment = $paymentsById->get($refund->payment_id);
+
+        return [
+            'dbId' => (int) $refund->id, 'id' => $refund->code,
+            'paymentId' => $payment?->code,
+            'orderId' => $ordersById->get($payment?->order_id)?->code,
+            'amount' => (int) $refund->amount_cents,
+            'date' => $this->time($refund->created_at), 'reason' => $refund->reason,
+        ];
     }
 }

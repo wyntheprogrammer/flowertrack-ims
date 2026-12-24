@@ -1,15 +1,7 @@
+import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 import { renderOrderItemFlowers } from './flower-table';
-
-const escapeHtml = (value) =>
-    String(value ?? '').replace(/[&<>"']/g, (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;',
-    })[character]);
 
 function badge(value) {
     const className = value.toLowerCase().replaceAll(' ', '-');
@@ -52,16 +44,22 @@ class DeliveryManagementUI {
     }
 
     /* Find a page or modal element. */
-    el(id) { return document.getElementById(id); }
+    el(id) {
+        return document.getElementById(id);
+    }
 
     /* Announce loading, success or recovery messages. */
-    announce(message) { this.el('deliveryAnnouncement').textContent = message; }
+    announce(message) {
+        this.el('deliveryAnnouncement').textContent = message;
+    }
 
     /* Match numeric account IDs and retain inactive personnel names on old records. */
     personName(id) {
-        return this.personnel.find((person) => String(person.id) === String(id))?.name
-            || this.deliveries.find((row) => id != null && String(row.personId) === String(id))?.personName
-            || 'Unassigned';
+        return (
+            this.personnel.find((person) => String(person.id) === String(id))?.name ||
+            this.deliveries.find((row) => id != null && String(row.personId) === String(id))?.personName ||
+            'Unassigned'
+        );
     }
 
     /* Only current active delivery accounts may receive a new assignment. */
@@ -70,22 +68,36 @@ class DeliveryManagementUI {
     }
 
     /* Terminal deliveries expose details only. */
-    terminal(delivery) { return ['Delivered', 'Cancelled'].includes(delivery.status); }
+    terminal(delivery) {
+        return ['Delivered', 'Cancelled'].includes(delivery.status);
+    }
 
     /* Show connected actions; the server rechecks every workflow transition. */
     actionsFor(delivery) {
         if (this.isPersonnel) {
-            if (delivery.status === 'Delivered' && delivery.orderStatus === 'Delivered' && !delivery.paymentRecorded) {
+            if (
+                delivery.status === 'Delivered' &&
+                delivery.orderStatus === 'Delivered' &&
+                !delivery.paymentRecorded
+            ) {
                 return [['payment', 'Record Payment']];
             }
             if (delivery.status === 'Out for Delivery') {
-                return [['deliver', 'Mark Delivered'], ['fail', 'Record Failed Attempt']];
+                return [
+                    ['deliver', 'Mark Delivered'],
+                    ['fail', 'Record Failed Attempt'],
+                ];
             }
             return ['Assigned', 'Scheduled', 'Rescheduled', 'Failed'].includes(delivery.status)
-                ? [['dispatch', 'Start Delivery']] : [];
+                ? [['dispatch', 'Start Delivery']]
+                : [];
         }
-        if (!['Pending', 'Assigned', 'Scheduled', 'Rescheduled', 'Failed'].includes(delivery.status)) return [];
-        return [['assign', delivery.personId ? 'Reassign Personnel' : 'Assign Personnel'], ['cancel', 'Cancel Delivery']];
+        if (!['Pending', 'Assigned', 'Scheduled', 'Rescheduled', 'Failed'].includes(delivery.status))
+            return [];
+        return [
+            ['assign', delivery.personId ? 'Reassign Personnel' : 'Assign Personnel'],
+            ['cancel', 'Cancel Delivery'],
+        ];
     }
 
     /* Preserve column alignment, native sorting and compact pagination. */
@@ -132,7 +144,8 @@ class DeliveryManagementUI {
                     data: 'items',
                     orderable: false,
                     searchable: false,
-                    render: (items, type) => type === 'display' ? renderOrderItemFlowers(items, escapeHtml) : '',
+                    render: (items, type) =>
+                        type === 'display' ? renderOrderItemFlowers(items, escapeHtml) : '',
                 },
                 {
                     data: 'client',
@@ -156,15 +169,18 @@ class DeliveryManagementUI {
                 {
                     data: 'status',
                     render: (value, type, row) => {
-                        const status = this.isPersonnel && value === 'Delivered' && row.orderStatus === 'Completed'
-                            ? 'Completed' : value;
+                        const status =
+                            this.isPersonnel && value === 'Delivered' && row.orderStatus === 'Completed'
+                                ? 'Completed'
+                                : value;
                         if (type === 'sort' || type === 'type') return this.statusRank(status);
                         if (type !== 'display') return status;
-                        const payment = {
-                            Confirmed: 'Paid',
-                            Pending: 'Payment awaiting confirmation',
-                            Refunded: 'Refunded',
-                        }[row.paymentStatus] ?? 'Awaiting payment';
+                        const payment =
+                            {
+                                Confirmed: 'Paid',
+                                Pending: 'Payment awaiting confirmation',
+                                Refunded: 'Refunded',
+                            }[row.paymentStatus] ?? 'Awaiting payment';
                         return value === 'Delivered'
                             ? `${badge(status)}<small class="delivery-payment-status">${payment}</small>`
                             : badge(status);
@@ -177,7 +193,8 @@ class DeliveryManagementUI {
                     render: (_value, type, row) => {
                         if (type !== 'display') return '';
                         const actions = this.actionsFor(row);
-                        const actionLabel = actions[0]?.[0] === 'payment' ? 'Record Payment' : 'Manage Delivery';
+                        const actionLabel =
+                            actions[0]?.[0] === 'payment' ? 'Record Payment' : 'Manage Delivery';
 
                         return `
                             <div class="delivery-actions">
@@ -192,7 +209,9 @@ class DeliveryManagementUI {
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </button>
 
-                                ${actions.length ? `
+                                ${
+                                    actions.length
+                                        ? `
                                     <button
                                         type="button"
                                         class="delivery-action-btn manage"
@@ -203,7 +222,9 @@ class DeliveryManagementUI {
                                     >
                                         <i class="bi ${actions[0][0] === 'payment' ? 'bi-cash-coin' : 'bi-pencil-square'}" aria-hidden="true"></i>
                                     </button>
-                                ` : ''}
+                                `
+                                        : ''
+                                }
                             </div>
                         `;
                     },
@@ -227,10 +248,7 @@ class DeliveryManagementUI {
         wrapper.className = 'delivery-table-scroll';
         wrapper.tabIndex = 0;
         wrapper.setAttribute('role', 'region');
-        wrapper.setAttribute(
-            'aria-label',
-            'Deliveries table. Scroll horizontally to see all columns.',
-        );
+        wrapper.setAttribute('aria-label', 'Deliveries table. Scroll horizontally to see all columns.');
 
         this.element.before(wrapper);
         wrapper.append(this.element);
@@ -246,21 +264,32 @@ class DeliveryManagementUI {
     /* Read JSON while preserving Laravel validation errors and session failures. */
     async request(url, options = {}) {
         const response = await fetch(url, {
-            ...options, credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': this.csrf, ...options.headers },
+            ...options,
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': this.csrf,
+                ...options.headers,
+            },
         });
         const result = await response.json().catch(() => null);
         if (!response.ok || !result || response.redirected) {
             const defaults = {
-                401: 'Please sign in again.', 403: 'Your account cannot perform this action.',
-                404: 'Delivery not found. Refresh the list.', 419: 'Your session expired. Refresh the page.',
+                401: 'Please sign in again.',
+                403: 'Your account cannot perform this action.',
+                404: 'Delivery not found. Refresh the list.',
+                419: 'Your session expired. Refresh the page.',
                 413: 'The upload exceeds the server limit. Choose a smaller image.',
             };
-            const error = new Error(defaults[response.status]
-                || (result?.errors ? Object.values(result.errors).flat().join(' ') : null)
-                || (response.status >= 500 ? 'Server error. Refresh the delivery before retrying.' : result?.message)
-                || 'Unable to load the response. Refresh the page.');
+            const error = new Error(
+                defaults[response.status] ||
+                    (result?.errors ? Object.values(result.errors).flat().join(' ') : null) ||
+                    (response.status >= 500
+                        ? 'Server error. Refresh the delivery before retrying.'
+                        : result?.message) ||
+                    'Unable to load the response. Refresh the page.',
+            );
             error.status = response.status;
             error.errors = result?.errors || {};
             throw error;
@@ -280,7 +309,9 @@ class DeliveryManagementUI {
             this.personnel = result.personnel;
             if (this.isPersonnel) {
                 const active = this.deliveries.filter((delivery) => !this.terminal(delivery)).length;
-                const unpaid = this.deliveries.filter((delivery) => this.actionsFor(delivery)[0]?.[0] === 'payment').length;
+                const unpaid = this.deliveries.filter(
+                    (delivery) => this.actionsFor(delivery)[0]?.[0] === 'payment',
+                ).length;
                 const count = this.el('deliveryNotificationCount');
                 count.textContent = active + unpaid > 99 ? '99+' : active + unpaid;
                 count.hidden = active + unpaid === 0;
@@ -288,14 +319,26 @@ class DeliveryManagementUI {
                 this.el('deliveryUnpaidCount').textContent = unpaid;
             }
             this.refresh();
-            this.announce(this.deliveries.length ? '' : (this.isPersonnel ? 'No deliveries are assigned to your account.' : 'No delivery records yet. Mark a Delivery order Ready for Delivery.'));
-        } finally { this.loading = false; }
+            this.announce(
+                this.deliveries.length
+                    ? ''
+                    : this.isPersonnel
+                      ? 'No deliveries are assigned to your account.'
+                      : 'No delivery records yet. Mark a Delivery order Ready for Delivery.',
+            );
+        } finally {
+            this.loading = false;
+        }
     }
 
     /* Bind compact search, page size, modal actions and busy guards. */
     bindEvents() {
-        this.el('deliverySearch').addEventListener('input', (event) => this.table.search(event.target.value).draw());
-        this.el('deliveryPageLength').addEventListener('change', (event) => this.table.page.len(Number(event.target.value)).draw());
+        this.el('deliverySearch').addEventListener('input', (event) =>
+            this.table.search(event.target.value).draw(),
+        );
+        this.el('deliveryPageLength').addEventListener('change', (event) =>
+            this.table.page.len(Number(event.target.value)).draw(),
+        );
         this.element.addEventListener('click', (event) => {
             const button = event.target.closest('[data-delivery-action]');
             if (!button || this.busy || this.loading) return;
@@ -316,7 +359,8 @@ class DeliveryManagementUI {
             if (event.target.id === 'deliveryPaymentMethod') this.syncPaymentReference();
         });
         this.el('deliveryManageForm').addEventListener('submit', (event) => {
-            event.preventDefault(); this.saveAction();
+            event.preventDefault();
+            this.saveAction();
         });
         this.el('deliveryManageModal').addEventListener('hide.bs.modal', (event) => {
             if (this.busy) event.preventDefault();
@@ -334,12 +378,15 @@ class DeliveryManagementUI {
         try {
             const result = await this.request(`${this.base}/${Number(delivery.dbId)}`);
             if (!result.data?.version) throw new Error('Delivery details are unavailable.');
-            this.deliveries = this.deliveries.map((row) => row.dbId === delivery.dbId ? result.data : row);
+            this.deliveries = this.deliveries.map((row) => (row.dbId === delivery.dbId ? result.data : row));
             this.refresh();
             if (action === 'view') this.showDetails(result.data);
             else this.openManage(result.data);
-        } catch (error) { this.announce(error.message); }
-        finally { this.loading = false; }
+        } catch (error) {
+            this.announce(error.message);
+        } finally {
+            this.loading = false;
+        }
     }
 
     /* Show validation errors without discarding a retry's request identity. */
@@ -350,7 +397,9 @@ class DeliveryManagementUI {
 
     /* Start an edit using the server version and supported actions. */
     setPaymentDialog(recordingPayment) {
-        this.el('deliveryManageModal').querySelector('.modal-dialog').classList.toggle('modal-lg', !recordingPayment);
+        this.el('deliveryManageModal')
+            .querySelector('.modal-dialog')
+            .classList.toggle('modal-lg', !recordingPayment);
         this.el('deliveryManageModal').querySelector('.delivery-eyebrow').hidden = recordingPayment;
         this.el('deliveryActionField').hidden = recordingPayment;
         this.el('deliveryAction').disabled = recordingPayment;
@@ -361,17 +410,27 @@ class DeliveryManagementUI {
 
     openManage(delivery) {
         const actions = this.actionsFor(delivery);
-        if (!actions.length) { this.announce('No actions are available for this delivery.'); return; }
-        this.selected = { id: delivery.id, dbId: delivery.dbId, version: delivery.version,
-            fingerprint: null, requestKey: null };
+        if (!actions.length) {
+            this.announce('No actions are available for this delivery.');
+            return;
+        }
+        this.selected = {
+            id: delivery.id,
+            dbId: delivery.dbId,
+            version: delivery.version,
+            fingerprint: null,
+            requestKey: null,
+        };
         this.showError();
         const recordingPayment = actions[0][0] === 'payment';
         this.setPaymentDialog(recordingPayment);
         if (!recordingPayment) this.el('deliveryManageTitle').textContent = `Manage ${delivery.id}`;
         this.el('deliveryManageSummary').textContent = recordingPayment
-            ? '' : `${delivery.orderId} · ${delivery.client} · Current status: ${delivery.status}`;
-        this.el('deliveryAction').innerHTML = actions.map(([value, label]) =>
-            `<option value="${value}">${escapeHtml(label)}</option>`).join('');
+            ? ''
+            : `${delivery.orderId} · ${delivery.client} · Current status: ${delivery.status}`;
+        this.el('deliveryAction').innerHTML = actions
+            .map(([value, label]) => `<option value="${value}">${escapeHtml(label)}</option>`)
+            .join('');
         this.renderActionFields();
         this.manageModal.show();
     }
@@ -380,9 +439,7 @@ class DeliveryManagementUI {
     renderActionFields() {
         this.showError();
 
-        const delivery = this.deliveries.find(
-            (item) => item.id === this.selected?.id,
-        );
+        const delivery = this.deliveries.find((item) => item.id === this.selected?.id);
 
         if (!delivery) return;
 
@@ -419,17 +476,18 @@ class DeliveryManagementUI {
                     <select id="deliveryPersonnel" required>
                         <option value="">Select personnel</option>
                         ${this.personnel
-                            .filter((person) =>
-                                true,
-                            )
-                            .map((person) => `
+                            .filter((person) => true)
+                            .map(
+                                (person) => `
                                 <option
                                     value="${escapeHtml(person.id)}"
                                     ${String(person.id) === String(delivery.personId) ? 'selected' : ''}
                                 >
                                     ${escapeHtml(person.name)}
                                 </option>
-                            `).join('')}
+                            `,
+                            )
+                            .join('')}
                     </select>
                 </div>
                 <div class="delivery-field">
@@ -509,7 +567,9 @@ class DeliveryManagementUI {
     updatePaymentFields(delivery) {
         const amount = delivery.totalCents / 100;
         this.el('deliveryPaymentAmount').value = amount.toFixed(2);
-        const formatted = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(amount);
+        const formatted = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(
+            amount,
+        );
         this.el('deliveryPaymentHelp').textContent = `Full payment required: ${formatted}.`;
     }
 
@@ -562,10 +622,14 @@ class DeliveryManagementUI {
         const delivery = this.deliveries.find((row) => row.id === selected.id);
         const action = this.el('deliveryAction').value;
         if (!delivery || !this.actionsFor(delivery).some(([value]) => value === action)) {
-            this.showError('This action is unavailable. Close and refresh the delivery.'); return;
+            this.showError('This action is unavailable. Close and refresh the delivery.');
+            return;
         }
-        const values = { action, version: selected.version,
-            reason: this.el('deliveryReason')?.value.trim() || '' };
+        const values = {
+            action,
+            version: selected.version,
+            reason: this.el('deliveryReason')?.value.trim() || '',
+        };
         const file = this.el('deliveryProof')?.files[0];
         this.setBusy(true);
         try {
@@ -573,11 +637,13 @@ class DeliveryManagementUI {
             if (action === 'payment') {
                 values.payment_method = this.el('deliveryPaymentMethod').value;
                 values.payment_amount = this.el('deliveryPaymentAmount').value;
-                values.payment_reference = values.payment_method === 'Cash' ? '' : this.el('deliveryPaymentReference').value.trim();
+                values.payment_reference =
+                    values.payment_method === 'Cash' ? '' : this.el('deliveryPaymentReference').value.trim();
             }
             if (action === 'assign') {
                 values.assigned_to = this.el('deliveryPersonnel').value;
-                if (!this.activePerson(values.assigned_to)) throw new Error('Select active delivery personnel.');
+                if (!this.activePerson(values.assigned_to))
+                    throw new Error('Select active delivery personnel.');
             }
             if (action === 'deliver') {
                 values.recipient_name = this.el('deliveryRecipient').value.trim();
@@ -594,23 +660,34 @@ class DeliveryManagementUI {
                 bytes[6] = (bytes[6] & 15) | 64;
                 bytes[8] = (bytes[8] & 63) | 128;
                 const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-                selected.requestKey = hex.replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
+                selected.requestKey = hex.replace(
+                    /^(........)(....)(....)(....)(............)$/,
+                    '$1-$2-$3-$4-$5',
+                );
             }
             const body = new FormData();
             Object.entries(values).forEach(([key, value]) => body.append(key, value));
             body.append('request_key', selected.requestKey);
             if (file) body.append('proof', file);
-            const result = await this.request(`${this.base}/${Number(selected.dbId)}/action`, { method: 'POST', body });
-            if (!result.data?.version) throw new Error('Update response is incomplete. Keep this dialog open and retry.');
-            this.deliveries = this.deliveries.map((row) => row.dbId === result.data.dbId ? result.data : row);
+            const result = await this.request(`${this.base}/${Number(selected.dbId)}/action`, {
+                method: 'POST',
+                body,
+            });
+            if (!result.data?.version)
+                throw new Error('Update response is incomplete. Keep this dialog open and retry.');
+            this.deliveries = this.deliveries.map((row) =>
+                row.dbId === result.data.dbId ? result.data : row,
+            );
             this.refresh();
             this.setBusy(false);
             this.manageModal.hide();
             try {
                 await this.load();
-                this.announce(action === 'payment'
-                    ? `${result.data.orderId}: payment submitted for Sales & Payments confirmation.`
-                    : `${result.data.id}: ${result.data.status}. ${result.message || 'Update saved.'}`);
+                this.announce(
+                    action === 'payment'
+                        ? `${result.data.orderId}: payment submitted for Sales & Payments confirmation.`
+                        : `${result.data.id}: ${result.data.status}. ${result.message || 'Update saved.'}`,
+                );
             } catch {
                 this.announce('Update saved. Refresh the page to reload the complete list.');
             }
@@ -622,14 +699,19 @@ class DeliveryManagementUI {
                 await this.load().catch(() => {});
                 this.announce('Delivery changed. Reopen it before applying another update.');
             }
-        } finally { this.setBusy(false); }
+        } finally {
+            this.setBusy(false);
+        }
     }
 
     /* Prevent edits and dismissal while an upload or write is in progress. */
     setBusy(value) {
         this.busy = value;
-        this.el('deliveryManageModal').querySelectorAll('input, select, textarea, button')
-            .forEach((control) => { control.disabled = value; });
+        this.el('deliveryManageModal')
+            .querySelectorAll('input, select, textarea, button')
+            .forEach((control) => {
+                control.disabled = value;
+            });
         if (!value && this.el('deliveryPaymentMethod')) {
             this.el('deliveryAction').disabled = true;
             this.syncPaymentReference();
@@ -639,12 +721,17 @@ class DeliveryManagementUI {
     /* Render canonical history and the protected proof endpoint. */
     showDetails(delivery) {
         this.el('deliveryViewTitle').textContent = `Delivery Details — ${delivery.id}`;
-        const history = (delivery.history || []).map((entry) => `
+        const history = (delivery.history || [])
+            .map(
+                (entry) => `
             <li><strong>${escapeHtml(entry.status)}</strong> — ${escapeHtml(entry.note)}
-                <small>${escapeHtml(formatDateTime(entry.date))} · ${escapeHtml(entry.actor)}</small></li>`).join('');
+                <small>${escapeHtml(formatDateTime(entry.date))} · ${escapeHtml(entry.actor)}</small></li>`,
+            )
+            .join('');
         const detail = (label, value, full = false) => `
             <div class="${full ? 'delivery-full' : ''}"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || '—')}</dd></div>`;
-        const proof = delivery.hasProof ? `
+        const proof = delivery.hasProof
+            ? `
             <dl class="delivery-detail-grid">
                 ${detail('Recipient', delivery.recipient)}
                 ${detail('Completed At', delivery.completedAt ? formatDateTime(delivery.completedAt) : '')}
@@ -662,9 +749,13 @@ class DeliveryManagementUI {
                 ${detail('Scheduled Delivery', formatDateTime(delivery.schedule))}
                 <div><dt>Delivery Status</dt><dd>${badge(delivery.status)}</dd></div>
                 ${detail('Linked Order Status', delivery.orderStatus)}
-                ${detail('Inventory Coordination', delivery.status === 'Delivered' && delivery.orderStatus === 'Completed'
-                    ? 'Completed delivery; reserved stock issued and sale recorded.'
-                    : 'This delivery has not issued stock.', true)}
+                ${detail(
+                    'Inventory Coordination',
+                    delivery.status === 'Delivered' && delivery.orderStatus === 'Completed'
+                        ? 'Completed delivery; reserved stock issued and sale recorded.'
+                        : 'This delivery has not issued stock.',
+                    true,
+                )}
             </dl>
             <h6 class="delivery-section-title">Proof of Delivery</h6>${proof}
             <h6 class="delivery-section-title">Delivery History</h6>
@@ -683,5 +774,6 @@ function initializeDeliveryManagement() {
 }
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initializeDeliveryManagement, { once: true });
-} else { initializeDeliveryManagement(); }
-
+} else {
+    initializeDeliveryManagement();
+}

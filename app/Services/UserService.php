@@ -27,7 +27,7 @@ class UserService
     public static function rules(string $operation): array
     {
         $version = ['required', 'string', 'size:64', 'regex:/\A[a-f0-9]{64}\z/'];
-        $password = ['required', 'string', Password::min(12), new SafeAccountPassword()];
+        $password = ['required', 'string', Password::min(12), new SafeAccountPassword];
         $rules = match ($operation) {
             'store' => [
                 'name' => ['required', 'string', 'max:120'],
@@ -55,7 +55,7 @@ class UserService
             'remember_token', 'password_hash', 'email_verified_at', 'created_at', 'updated_at'] as $field) {
             $rules[$field] = ['prohibited'];
         }
-        if (!in_array($operation, ['store', 'reset'], true)) {
+        if (! in_array($operation, ['store', 'reset'], true)) {
             $rules['password'] = ['prohibited'];
         }
 
@@ -95,7 +95,7 @@ class UserService
             'created' => $user->created_at?->copy()->setTimezone('Asia/Manila')->toIso8601String(),
             'version' => $this->version($user),
             'isSelf' => $self, 'isLastAdmin' => $last,
-            'canReset' => !$self, 'canChangeStatus' => !$self && !$last,
+            'canReset' => ! $self, 'canChangeStatus' => ! $self && ! $last,
         ];
     }
 
@@ -103,10 +103,11 @@ class UserService
     public function store(array $input, User $actor): User
     {
         $values = $this->validateInput('store', $input);
+
         return $this->write(function () use ($values, $actor) {
             $this->lockAdmins($actor);
             $this->uniqueEmail($values['email']);
-            $user = new User();
+            $user = new User;
             $user->name = $values['name'];
             $user->email = $values['email'];
             $user->role = $values['role'];
@@ -115,6 +116,7 @@ class UserService
             $user->must_change_password = true;
             $user->save();
             $this->audit('created', $actor, $user, ['name', 'email', 'role', 'status']);
+
             return $user;
         });
     }
@@ -123,6 +125,7 @@ class UserService
     public function update(User $target, array $input, User $actor): User
     {
         $values = $this->validateInput('update', $input);
+
         return $this->write(function () use ($target, $values, $actor) {
             $admins = $this->lockAdmins($actor);
             $user = User::query()->lockForUpdate()->findOrFail($target->id);
@@ -135,17 +138,28 @@ class UserService
                 || $user->role !== $values['role'] || (bool) $user->is_active !== $active;
             $fields = [];
             foreach (['name', 'email', 'role'] as $field) {
-                if ($user->{$field} !== $values[$field]) $fields[] = $field;
+                if ($user->{$field} !== $values[$field]) {
+                    $fields[] = $field;
+                }
             }
-            if ((bool) $user->is_active !== $active) $fields[] = 'status';
-            if ($user->email !== $values['email']) $user->email_verified_at = null;
+            if ((bool) $user->is_active !== $active) {
+                $fields[] = 'status';
+            }
+            if ($user->email !== $values['email']) {
+                $user->email_verified_at = null;
+            }
             $user->name = $values['name'];
             $user->email = $values['email'];
             $user->role = $values['role'];
             $user->is_active = $active;
-            if ($accessChanged) $user->remember_token = Str::random(60);
+            if ($accessChanged) {
+                $user->remember_token = Str::random(60);
+            }
             $user->save();
-            if ($fields !== []) $this->audit('updated', $actor, $user, $fields);
+            if ($fields !== []) {
+                $this->audit('updated', $actor, $user, $fields);
+            }
+
             return $user;
         });
     }
@@ -154,18 +168,22 @@ class UserService
     public function status(User $target, array $input, User $actor): User
     {
         $values = $this->validateInput('status', $input);
+
         return $this->write(function () use ($target, $values, $actor) {
             $admins = $this->lockAdmins($actor);
             $user = User::query()->lockForUpdate()->findOrFail($target->id);
             $this->operational($user);
             $active = $values['status'] === 'Active';
-            if ((bool) $user->is_active === $active) return $user;
+            if ((bool) $user->is_active === $active) {
+                return $user;
+            }
             $this->assertVersion($user, $values['version']);
             $this->protectAccess($user, $actor, $user->role, $active, $admins);
             $user->is_active = $active;
             $user->remember_token = Str::random(60);
             $user->save();
             $this->audit('status_changed', $actor, $user, ['status']);
+
             return $user;
         });
     }
@@ -174,6 +192,7 @@ class UserService
     public function resetPassword(User $target, array $input, User $actor): User
     {
         $values = $this->validateInput('reset', $input);
+
         return $this->write(function () use ($target, $values, $actor) {
             $this->lockAdmins($actor);
             $user = User::query()->lockForUpdate()->findOrFail($target->id);
@@ -190,6 +209,7 @@ class UserService
             $user->remember_token = Str::random(60);
             $user->save();
             $this->audit('temporary_password_reset', $actor, $user, ['password', 'must_change_password']);
+
             return $user;
         });
     }
@@ -199,13 +219,14 @@ class UserService
     {
         $admins = User::query()->where('role', User::ROLE_ADMIN)->orderBy('id')->lockForUpdate()->get();
         $current = $admins->firstWhere('id', $actor->id);
-        abort_unless($current && $current->is_active && !$current->must_change_password, 403);
+        abort_unless($current && $current->is_active && ! $current->must_change_password, 403);
+
         return $admins;
     }
 
     private function authorize(User $actor): void
     {
-        abort_unless($actor->role === User::ROLE_ADMIN && $actor->is_active && !$actor->must_change_password, 403);
+        abort_unless($actor->role === User::ROLE_ADMIN && $actor->is_active && ! $actor->must_change_password, 403);
     }
 
     private function operational(User $user): void
@@ -218,11 +239,11 @@ class UserService
 
     private function protectAccess(User $user, User $actor, string $role, bool $active, $admins): void
     {
-        if ((int) $user->id === (int) $actor->id && ($role !== User::ROLE_ADMIN || !$active)) {
+        if ((int) $user->id === (int) $actor->id && ($role !== User::ROLE_ADMIN || ! $active)) {
             $this->invalid('role', 'You cannot deactivate or remove Admin access from your own account.');
         }
         if ($user->role === User::ROLE_ADMIN && $user->is_active
-            && ($role !== User::ROLE_ADMIN || !$active)
+            && ($role !== User::ROLE_ADMIN || ! $active)
             && $admins->where('is_active', true)->count() <= 1) {
             $this->invalid('role', 'The last active Admin must remain active and retain the Admin role.');
         }
@@ -241,7 +262,7 @@ class UserService
 
     private function assertVersion(User $user, string $expected): void
     {
-        if (!hash_equals($this->version($user), $expected)) {
+        if (! hash_equals($this->version($user), $expected)) {
             $this->invalid('version', 'Account changed. Close and reopen this dialog.');
         }
     }
@@ -249,14 +270,23 @@ class UserService
     private function uniqueEmail(string $email, ?int $ignore = null): void
     {
         $query = User::query()->whereRaw('LOWER(email) = ?', [$email]);
-        if ($ignore !== null) $query->where('id', '!=', $ignore);
-        if ($query->exists()) $this->invalid('email', 'This email already belongs to an account.');
+        if ($ignore !== null) {
+            $query->where('id', '!=', $ignore);
+        }
+        if ($query->exists()) {
+            $this->invalid('email', 'This email already belongs to an account.');
+        }
     }
 
     private function validateInput(string $operation, array $input): array
     {
-        if (isset($input['name']) && is_string($input['name'])) $input['name'] = trim($input['name']);
-        if (isset($input['email']) && is_string($input['email'])) $input['email'] = Str::lower(trim($input['email']));
+        if (isset($input['name']) && is_string($input['name'])) {
+            $input['name'] = trim($input['name']);
+        }
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = Str::lower(trim($input['email']));
+        }
+
         return Validator::make($input, self::rules($operation))->validate();
     }
 

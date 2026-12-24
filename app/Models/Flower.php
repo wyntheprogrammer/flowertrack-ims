@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Hidden(['spoilage_model'])]
 #[Fillable([
@@ -44,12 +46,12 @@ class Flower extends Model
                 ->whereColumn('flower_id', 'flowers.id')->where('status', 'Active'), 'reserved');
     }
 
-    public function componentStem(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function componentStem(): BelongsTo
     {
         return $this->belongsTo(self::class, 'component_stem_flower_id');
     }
 
-    public function bouquetProducts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function bouquetProducts(): HasMany
     {
         return $this->hasMany(self::class, 'component_stem_flower_id');
     }

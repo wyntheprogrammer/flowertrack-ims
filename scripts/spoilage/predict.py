@@ -16,6 +16,7 @@ MAX_FORECAST_DAYS = 366
 
 
 def daily_series(history):
+    """Keep missing dates visible so a gap never becomes a zero-spoilage day."""
     dates, rates = [], []
     for row in history:
         opening, spoiled = row["opening_quantity"], row["spoiled_quantity"]
@@ -31,6 +32,7 @@ def daily_series(history):
 
 
 def determine_d(train):
+    """Select zero or one differencing step using only the training period."""
     p_original = float(adfuller(train, autolag="AIC", result_object=False)[1])
     if p_original < 0.05:
         return 0, p_original
@@ -46,6 +48,39 @@ def determine_d(train):
     return 1, p_original
 
 
+def fit_arima(series, order):
+    """Use the same fitting options for validation, testing and live forecasts."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = ARIMA(
+            series, order=order,
+            enforce_stationarity=False, enforce_invertibility=False,
+        )
+        return model.fit()
+
+
+def evaluate_candidate(train, validation, order):
+    """Measure how well one order predicts the validation days."""
+    fitted = fit_arima(train, order)
+    forecast = np.asarray(fitted.forecast(steps=len(validation)), dtype=float)
+    if not np.isfinite(forecast).all() or not np.isfinite([fitted.aic, fitted.bic]).all():
+        return None
+    forecast = np.clip(forecast, 0, 1)
+
+    mae = mean_absolute_error(validation.values, forecast)
+    mse = mean_squared_error(validation.values, forecast)
+    rmse = np.sqrt(mse)
+
+    return {
+        "order": order,
+        "validation_MAE": mae,
+        "validation_MSE": mse,
+        "validation_RMSE": rmse,
+        "AIC": fitted.aic,
+        "BIC": fitted.bic,
+    }
+
+
 def select_best_order(train, validation):
     # STEP 4: STATIONARITY TESTING / DETERMINE d FROM TRAIN
     d, adf_p_value = determine_d(train)
@@ -59,31 +94,9 @@ def select_best_order(train, validation):
 
             order = (p, d, q)
             try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    model = ARIMA(
-                        train, order=order,
-                        enforce_stationarity=False, enforce_invertibility=False,
-                    )
-                    fitted = model.fit()
-
-                forecast = np.asarray(fitted.forecast(steps=len(validation)), dtype=float)
-                if not np.isfinite(forecast).all() or not np.isfinite([fitted.aic, fitted.bic]).all():
-                    continue
-                forecast = np.clip(forecast, 0, 1)
-
-                mae = mean_absolute_error(validation.values, forecast)
-                mse = mean_squared_error(validation.values, forecast)
-                rmse = np.sqrt(mse)
-
-                candidates.append({
-                    "order": order,
-                    "validation_MAE": mae,
-                    "validation_MSE": mse,
-                    "validation_RMSE": rmse,
-                    "AIC": fitted.aic,
-                    "BIC": fitted.bic,
-                })
+                candidate = evaluate_candidate(train, validation, order)
+                if candidate is not None:
+                    candidates.append(candidate)
             except (ValueError, RuntimeError, ArithmeticError, np.linalg.LinAlgError):
                 continue
 
@@ -102,7 +115,7 @@ def select_best_order(train, validation):
 # ============================================================
 def train_model(payload):
     # STEP 1: HISTORICAL DATA COLLECTION
-    # Laravel supplies completed batch quantities pooled by flower and date.
+    # Laravel combines batches by stem and date, including valid movements today.
     history = payload["history"]
 
     # STEP 2: TIME SERIES DATA PREPARATION
@@ -128,12 +141,7 @@ def train_model(payload):
 
     # STEP 6: FINAL MODEL FITTING
     pre_test = pd.concat([train, validation])
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        final_model = ARIMA(
-            pre_test, order=order,
-            enforce_stationarity=False, enforce_invertibility=False,
-        ).fit()
+    final_model = fit_arima(pre_test, order)
 
     # STEP 7: FORECAST THE UNTOUCHED TEST PERIOD
     predicted = np.asarray(final_model.forecast(steps=len(test)), dtype=float)
@@ -197,14 +205,9 @@ def predict(payload):
                 0 <= p <= 4 and d in (0, 1) and 0 <= q <= 4 and p + q > 0
             ):
                 raise ValueError("Invalid selected ARIMA order.")
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                model = ARIMA(
-                    series, order=tuple(order),
-                    enforce_stationarity=False, enforce_invertibility=False,
-                )
-                fitted = model.fit()
+            fitted = fit_arima(series, tuple(order))
 
+            # Forecast any missing days between the last observation and the requested start.
             daily_rates = np.asarray(fitted.forecast(steps=bridge_days + horizon), dtype=float)
             if not np.isfinite(daily_rates).all():
                 raise ValueError("ARIMA returned a nonfinite forecast.")
@@ -231,7 +234,8 @@ def inventory_result(daily_rates, method, message=None):
     predicted_fraction = 0.0
     cumulative_fractions = []
     for rate in rates:
-        predicted_fraction += (1 - predicted_fraction) * float(rate)
+        surviving_fraction = 1 - predicted_fraction
+        predicted_fraction += surviving_fraction * float(rate)
         cumulative_fractions.append(predicted_fraction)
     return {
         "status": "Predicted", "predicted_fraction": predicted_fraction,

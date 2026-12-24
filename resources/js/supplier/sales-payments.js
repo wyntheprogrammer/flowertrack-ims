@@ -1,15 +1,7 @@
+import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
-// Escape API text before inserting it into approved table and modal markup.
-const escapeHtml = (value) =>
-    String(value ?? '').replace(/[&<>"']/g, (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;',
-    })[character]);
 
 const MAX_CENTS = 999999999999;
 
@@ -20,22 +12,29 @@ function money(centavos) {
     const whole = BigInt(Math.floor(absolute / 100));
     const signed = centavos < 0 ? (whole === 0n ? -0 : -whole) : whole;
     const fraction = String(absolute % 100).padStart(2, '0');
-    return new Intl.NumberFormat('en-PH', {style: 'currency', currency: 'PHP'})
-        .formatToParts(signed).map((part) => part.type === 'fraction' ? fraction : part.value).join('');
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
+        .formatToParts(signed)
+        .map((part) => (part.type === 'fraction' ? fraction : part.value))
+        .join('');
 }
 
 // Refuse unsafe addition instead of rounding an accumulated financial amount.
 function addCents(total, value) {
-    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(value)
-        || !Number.isSafeInteger(total + value)) throw new Error('Financial total exceeds safe integer precision.');
+    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(value) || !Number.isSafeInteger(total + value))
+        throw new Error('Financial total exceeds safe integer precision.');
     return total + value;
 }
 
 // Multiply whole-unit quantities by integer-centavo snapshots with overflow checks.
 function itemTotal(item) {
-    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1
-        || !Number.isSafeInteger(item.unitPrice) || item.unitPrice < 0 || item.unitPrice > MAX_CENTS
-        || !Number.isSafeInteger(item.quantity * item.unitPrice)) {
+    if (
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1 ||
+        !Number.isSafeInteger(item.unitPrice) ||
+        item.unitPrice < 0 ||
+        item.unitPrice > MAX_CENTS ||
+        !Number.isSafeInteger(item.quantity * item.unitPrice)
+    ) {
         throw new Error('Invalid or unsafe order-item amount.');
     }
     return item.quantity * item.unitPrice;
@@ -57,7 +56,12 @@ function parseMoney(value) {
 function dateKey(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
-    const parts = new Intl.DateTimeFormat('en-US', {timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(date);
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).formatToParts(date);
     const part = (type) => parts.find((entry) => entry.type === type)?.value;
     return `${part('year')}-${part('month')}-${part('day')}`;
 }
@@ -67,7 +71,11 @@ function dateTime(value) {
     if (!value) return '—';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '—';
-    return new Intl.DateTimeFormat('en-PH', {timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short'}).format(date);
+    return new Intl.DateTimeFormat('en-PH', {
+        timeZone: 'Asia/Manila',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
 }
 
 // Convert integer centavos to an exact decimal string for API writes.
@@ -79,7 +87,8 @@ function decimalMoney(centavos) {
 // Generate one idempotency key for each intended mutation, retained on retry.
 function requestKey() {
     if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-    if (!globalThis.crypto?.getRandomValues) throw new Error('A secure browser context is required to record financial changes.');
+    if (!globalThis.crypto?.getRandomValues)
+        throw new Error('A secure browser context is required to record financial changes.');
     const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6] & 15) | 64;
     bytes[8] = (bytes[8] & 63) | 128;
@@ -90,7 +99,10 @@ function requestKey() {
 // Render status labels without allowing markup from API values.
 function badge(value) {
     return `
-        <span class="sales-badge ${String(value).toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9-]/g, '')}">
+        <span class="sales-badge ${String(value)
+            .toLowerCase()
+            .replaceAll(' ', '-')
+            .replace(/[^a-z0-9-]/g, '')}">
             ${escapeHtml(value)}
         </span>
     `;
@@ -111,7 +123,8 @@ class SalesPaymentsUI {
     constructor() {
         this.page = document.querySelector('.sales-page');
         this.baseUrl = this.page.dataset.url.replace(/\/$/, '');
-        this.csrf = this.page.dataset.csrf || document.querySelector('meta[name="csrf-token"]')?.content || '';
+        this.csrf =
+            this.page.dataset.csrf || document.querySelector('meta[name="csrf-token"]')?.content || '';
         this.prices = [];
         this.orders = [];
         this.payments = [];
@@ -145,14 +158,19 @@ class SalesPaymentsUI {
 
     // Calculate the immutable item-price snapshots and delivery fee in centavos.
     orderTotal(order) {
-        return addCents(order.items.reduce((sum, item) => addCents(sum, itemTotal(item)), 0), order.deliveryFee);
+        let subtotal = 0;
+        for (const item of order.items) {
+            subtotal = addCents(subtotal, itemTotal(item));
+        }
+        return addCents(subtotal, order.deliveryFee);
     }
 
     // Count confirmed receipts, including receipts later refunded.
     confirmedPaid(orderId) {
         return this.payments
-            .filter((payment) =>
-                payment.orderId === orderId && ['Confirmed', 'Refunded'].includes(payment.status),
+            .filter(
+                (payment) =>
+                    payment.orderId === orderId && ['Confirmed', 'Refunded'].includes(payment.status),
             )
             .reduce((sum, payment) => addCents(sum, payment.amount), 0);
     }
@@ -167,9 +185,7 @@ class SalesPaymentsUI {
     // Sum receipts still awaiting manual verification.
     pendingPaid(orderId) {
         return this.payments
-            .filter((payment) =>
-                payment.orderId === orderId && payment.status === 'Pending',
-            )
+            .filter((payment) => payment.orderId === orderId && payment.status === 'Pending')
             .reduce((sum, payment) => addCents(sum, payment.amount), 0);
     }
 
@@ -185,10 +201,13 @@ class SalesPaymentsUI {
 
     // Allow one full receipt only for non-cancelled orders without any prior receipt or refund.
     eligibleForPayment(order) {
-        return Boolean(order)
-            && order.method === 'Customer Pickup' && order.status === 'Ready for Pickup'
-            && this.refunded(order.id) === 0
-            && !this.payments.some((payment) => payment.orderId === order.id);
+        return (
+            Boolean(order) &&
+            order.method === 'Customer Pickup' &&
+            order.status === 'Ready for Pickup' &&
+            this.refunded(order.id) === 0 &&
+            !this.payments.some((payment) => payment.orderId === order.id)
+        );
     }
 
     // Render an accessible action button with escaped identifiers.
@@ -223,23 +242,26 @@ class SalesPaymentsUI {
                 data: 'name',
                 width: '30%',
                 render: (value, type, row) =>
-                    type === 'display' ? cell(value, `${row.id} · ${row.baseUnit}`) : `${value} ${row.id} ${row.baseUnit}`,
+                    type === 'display'
+                        ? cell(value, `${row.id} · ${row.baseUnit}`)
+                        : `${value} ${row.id} ${row.baseUnit}`,
             },
             {
                 data: 'category',
                 width: '20%',
-                render: (value, type) => type === 'display' ? escapeHtml(value) : value,
+                render: (value, type) => (type === 'display' ? escapeHtml(value) : value),
             },
             {
-                data: 'price', width: '18%', className: 'sales-money',
-                render: (value, type) => type === 'display'
-                    ? (value === null ? 'Not set' : money(value))
-                    : (value ?? -1),
+                data: 'price',
+                width: '18%',
+                className: 'sales-money',
+                render: (value, type) =>
+                    type === 'display' ? (value === null ? 'Not set' : money(value)) : (value ?? -1),
             },
             {
                 data: 'updated',
                 width: '22%',
-                render: (value, type) => type === 'display' ? dateTime(value) : value,
+                render: (value, type) => (type === 'display' ? dateTime(value) : value),
             },
             {
                 data: null,
@@ -249,95 +271,116 @@ class SalesPaymentsUI {
                 searchable: false,
                 render: (_value, type, row) =>
                     type === 'display'
-                        ? (this.permissions.managePrices && row.canEdit !== false
-                            ? this.icon('price', row.id, 'pencil-square', `Edit price ${row.name}`, 'edit') : '')
+                        ? this.permissions.managePrices && row.canEdit !== false
+                            ? this.icon('price', row.id, 'pencil-square', `Edit price ${row.name}`, 'edit')
+                            : ''
                         : '',
             },
         ]);
 
-        this.tables.records = this.makeTable('recordsTable', this.sales, [
-            {
-                data: 'id',
-                render: (value, type, row) =>
-                    type === 'display' ? cell(value, row.orderId) : `${value} ${row.orderId}`,
-            },
-            {
-                data: 'client',
-                render: (value, type) => type === 'display' ? escapeHtml(value) : value,
-            },
-            {
-                data: 'date',
-                render: (value, type) => type === 'display' ? dateTime(value) : value,
-            },
-            moneyColumn((row) => row.gross),
-            moneyColumn((row) => this.refunded(row.orderId)),
-            moneyColumn((row) => row.gross - this.refunded(row.orderId)),
-            {
-                data: null,
-                className: 'sales-center',
-                orderable: false,
-                searchable: false,
-                render: (_value, type, row) =>
-                    type === 'display'
-                        ? this.icon('view', row.orderId, 'eye', `View ${row.id}`)
-                        : '',
-            },
-        ], [[2, 'desc']]);
-
-        this.tables.payments = this.makeTable('paymentsTable', this.payments, [
-            {
-                data: 'id',
-                render: (value, type, row) =>
-                    type === 'display' ? cell(value, row.orderId) : `${value} ${row.orderId}`,
-            },
-            {
-                data: null,
-                render: (_value, type, row) => {
-                    const client = this.order(row.orderId)?.client || '';
-                    return type === 'display' ? escapeHtml(client) : client;
+        this.tables.records = this.makeTable(
+            'recordsTable',
+            this.sales,
+            [
+                {
+                    data: 'id',
+                    render: (value, type, row) =>
+                        type === 'display' ? cell(value, row.orderId) : `${value} ${row.orderId}`,
                 },
-            },
-            {
-                data: 'date',
-                render: (value, type) => type === 'display' ? dateTime(value) : value,
-            },
-            {
-                data: 'method',
-                render: (value, type, row) =>
-                    type === 'display'
-                        ? cell(value, row.reference || 'No reference required')
-                        : `${value} ${row.reference}`,
-            },
-            moneyColumn((row) => row.amount),
-            {
-                data: 'status',
-                className: 'sales-center',
-                render: (value, type) => type === 'display' ? badge(value) : value,
-            },
-            {
-                data: null,
-                className: 'sales-center',
-                orderable: false,
-                searchable: false,
-                render: (_value, type, row) => {
-                    if (type !== 'display') return '';
+                {
+                    data: 'client',
+                    render: (value, type) => (type === 'display' ? escapeHtml(value) : value),
+                },
+                {
+                    data: 'date',
+                    render: (value, type) => (type === 'display' ? dateTime(value) : value),
+                },
+                moneyColumn((row) => row.gross),
+                moneyColumn((row) => this.refunded(row.orderId)),
+                moneyColumn((row) => row.gross - this.refunded(row.orderId)),
+                {
+                    data: null,
+                    className: 'sales-center',
+                    orderable: false,
+                    searchable: false,
+                    render: (_value, type, row) =>
+                        type === 'display' ? this.icon('view', row.orderId, 'eye', `View ${row.id}`) : '',
+                },
+            ],
+            [[2, 'desc']],
+        );
 
-                    return `
+        this.tables.payments = this.makeTable(
+            'paymentsTable',
+            this.payments,
+            [
+                {
+                    data: 'id',
+                    render: (value, type, row) =>
+                        type === 'display' ? cell(value, row.orderId) : `${value} ${row.orderId}`,
+                },
+                {
+                    data: null,
+                    render: (_value, type, row) => {
+                        const client = this.order(row.orderId)?.client || '';
+                        return type === 'display' ? escapeHtml(client) : client;
+                    },
+                },
+                {
+                    data: 'date',
+                    render: (value, type) => (type === 'display' ? dateTime(value) : value),
+                },
+                {
+                    data: 'method',
+                    render: (value, type, row) =>
+                        type === 'display'
+                            ? cell(value, row.reference || 'No reference required')
+                            : `${value} ${row.reference}`,
+                },
+                moneyColumn((row) => row.amount),
+                {
+                    data: 'status',
+                    className: 'sales-center',
+                    render: (value, type) => (type === 'display' ? badge(value) : value),
+                },
+                {
+                    data: null,
+                    className: 'sales-center',
+                    orderable: false,
+                    searchable: false,
+                    render: (_value, type, row) => {
+                        if (type !== 'display') return '';
+
+                        return `
                         <div class="sales-actions">
                             ${this.icon('view', row.orderId, 'eye', `View ${row.id}`)}
-                            ${this.permissions.confirm && row.status === 'Pending'
-                                && this.order(row.orderId)?.status !== 'Cancelled'
-                                ? this.icon('confirm', row.id, 'check-lg', `Confirm ${row.id}`, 'confirm')
-                                : ''}
-                            ${this.permissions.refund && ['Confirmed', 'Refunded'].includes(row.status)
-                                && this.paymentRefundable(row) > 0
-                                ? this.icon('refund', row.id, 'arrow-counterclockwise', `Refund ${row.id}`, 'refund')
-                                : ''}
+                            ${
+                                this.permissions.confirm &&
+                                row.status === 'Pending' &&
+                                this.order(row.orderId)?.status !== 'Cancelled'
+                                    ? this.icon('confirm', row.id, 'check-lg', `Confirm ${row.id}`, 'confirm')
+                                    : ''
+                            }
+                            ${
+                                this.permissions.refund &&
+                                ['Confirmed', 'Refunded'].includes(row.status) &&
+                                this.paymentRefundable(row) > 0
+                                    ? this.icon(
+                                          'refund',
+                                          row.id,
+                                          'arrow-counterclockwise',
+                                          `Refund ${row.id}`,
+                                          'refund',
+                                      )
+                                    : ''
+                            }
                         </div>
                     `;
+                    },
                 },
-            },
-        ], [[2, 'desc']]);
+            ],
+            [[2, 'desc']],
+        );
     }
 
     // Build one searchable table with compact controls and horizontal scrolling.
@@ -491,9 +534,18 @@ class SalesPaymentsUI {
             this.announce('Resolve the pending request using Retry before starting another change.');
             return;
         }
-        try { await this.loadData(); }
-        catch (error) { this.pageError(error.message); return; }
-        const permission = {price: 'managePrices', payment: 'recordPayment', confirm: 'confirm', refund: 'refund'}[type];
+        try {
+            await this.loadData();
+        } catch (error) {
+            this.pageError(error.message);
+            return;
+        }
+        const permission = {
+            price: 'managePrices',
+            payment: 'recordPayment',
+            confirm: 'confirm',
+            refund: 'refund',
+        }[type];
         if (!permission || !this.permissions[permission]) {
             this.announce('You do not have permission to perform this action.');
             return;
@@ -529,7 +581,8 @@ class SalesPaymentsUI {
             if (!eligible.length) {
                 this.action = null;
                 this.el('salesActionTitle').textContent = 'Record Payment';
-                this.el('salesActionFields').innerHTML = '<p class="sales-help">No unpaid orders are ready for pickup. Mark a pickup order Ready for Pickup to record its payment. Rider submissions appear in Payments for review.</p>';
+                this.el('salesActionFields').innerHTML =
+                    '<p class="sales-help">No unpaid orders are ready for pickup. Mark a pickup order Ready for Pickup to record its payment. Rider submissions appear in Payments for review.</p>';
                 this.el('salesActionSubmit').classList.add('d-none');
                 this.actionModal.show();
                 return;
@@ -541,11 +594,15 @@ class SalesPaymentsUI {
                 ${this.field(
                     '<label for="financeOrder">Order *</label>',
                     `<select id="financeOrder" required>
-                        ${eligible.map((order) => `
+                        ${eligible
+                            .map(
+                                (order) => `
                             <option value="${order.id}">
                                 ${escapeHtml(order.id)} · ${escapeHtml(order.client)}
                             </option>
-                        `).join('')}
+                        `,
+                            )
+                            .join('')}
                     </select>`,
                 )}
                 <p id="financeOrderHelp" class="sales-help"></p>
@@ -578,8 +635,12 @@ class SalesPaymentsUI {
 
         if (type === 'confirm') {
             const payment = this.payments.find((item) => item.id === id);
-            if (!payment || payment.status !== 'Pending'
-                || this.order(payment.orderId)?.status === 'Cancelled') return;
+            if (
+                !payment ||
+                payment.status !== 'Pending' ||
+                this.order(payment.orderId)?.status === 'Cancelled'
+            )
+                return;
 
             title = `Confirm ${payment.id}`;
 
@@ -602,8 +663,12 @@ class SalesPaymentsUI {
         if (type === 'refund') {
             const payment = this.payments.find((item) => item.id === id);
 
-            if (!payment || !['Confirmed', 'Refunded'].includes(payment.status)
-                || this.paymentRefundable(payment) <= 0) return;
+            if (
+                !payment ||
+                !['Confirmed', 'Refunded'].includes(payment.status) ||
+                this.paymentRefundable(payment) <= 0
+            )
+                return;
 
             title = `Record Refund — ${payment.id}`;
 
@@ -673,51 +738,96 @@ class SalesPaymentsUI {
     async saveAction() {
         this.error();
         if (this.submitting || this.loading) return;
-        if (this.pendingOperation) { await this.retryRequest(); return; }
+        if (this.pendingOperation) {
+            await this.retryRequest();
+            return;
+        }
         if (!this.action || !this.el('salesActionForm').reportValidity()) return;
         const { type, id } = this.action;
         const amount = this.el('financeAmount') ? parseMoney(this.el('financeAmount').value) : null;
         const reason = this.el('financeReason')?.value.trim() || '';
         if (['price', 'payment', 'refund'].includes(type) && amount === null) {
-            this.error('Enter a positive amount with no more than two decimal places.'); return;
+            this.error('Enter a positive amount with no more than two decimal places.');
+            return;
         }
         if (['confirm', 'refund'].includes(type) && !reason) {
-            this.error('Enter the required remarks or reason.'); return;
+            this.error('Enter the required remarks or reason.');
+            return;
         }
-        const required = {price: 'managePrices', payment: 'recordPayment', confirm: 'confirm', refund: 'refund'}[type];
-        if (!this.permissions[required]) { this.error('This action is not permitted.'); return; }
+        const required = {
+            price: 'managePrices',
+            payment: 'recordPayment',
+            confirm: 'confirm',
+            refund: 'refund',
+        }[type];
+        if (!this.permissions[required]) {
+            this.error('This action is not permitted.');
+            return;
+        }
         let path;
         let payload;
         if (type === 'price') {
             const flower = this.prices.find((item) => item.id === id);
-            if (!flower || flower.canEdit === false) { this.error('This price cannot be edited.'); return; }
+            if (!flower || flower.canEdit === false) {
+                this.error('This price cannot be edited.');
+                return;
+            }
             path = `/prices/${flower.dbId}`;
             payload = { version: flower.version, amount: decimalMoney(amount) };
         } else if (type === 'payment') {
             const order = this.order(this.el('financeOrder').value);
             const method = this.el('financeMethod').value;
             const reference = method === 'Cash' ? '' : this.el('financeReference').value.trim();
-            if (!this.eligibleForPayment(order)) { this.error('This order is no longer eligible for payment.'); return; }
-            if (!['Cash', 'GCash', 'Bank Transfer'].includes(method)) { this.error('Select a valid payment method.'); return; }
-            if (method !== 'Cash' && !reference) { this.error('Enter the transfer or GCash reference number.'); return; }
-            if (amount !== this.orderTotal(order)) { this.error('A single payment must match the full order total.'); return; }
+            if (!this.eligibleForPayment(order)) {
+                this.error('This order is no longer eligible for payment.');
+                return;
+            }
+            if (!['Cash', 'GCash', 'Bank Transfer'].includes(method)) {
+                this.error('Select a valid payment method.');
+                return;
+            }
+            if (method !== 'Cash' && !reference) {
+                this.error('Enter the transfer or GCash reference number.');
+                return;
+            }
+            if (amount !== this.orderTotal(order)) {
+                this.error('A single payment must match the full order total.');
+                return;
+            }
             path = '/payments';
-            payload = { order_id: order.dbId, version: order.version, method, reference, amount: decimalMoney(amount) };
+            payload = {
+                order_id: order.dbId,
+                version: order.version,
+                method,
+                reference,
+                amount: decimalMoney(amount),
+            };
         } else {
             const payment = this.payments.find((item) => item.id === id);
-            if (!payment) { this.error('Payment not found. Refresh the records.'); return; }
+            if (!payment) {
+                this.error('Payment not found. Refresh the records.');
+                return;
+            }
             const order = this.order(payment.orderId);
             if (type === 'confirm') {
-                if (payment.status !== 'Pending' || !order || order.status === 'Cancelled'
-                    || this.refunded(order.id) > 0) {
-                    this.error('This payment can no longer be confirmed.'); return;
+                if (
+                    payment.status !== 'Pending' ||
+                    !order ||
+                    order.status === 'Cancelled' ||
+                    this.refunded(order.id) > 0
+                ) {
+                    this.error('This payment can no longer be confirmed.');
+                    return;
                 }
                 path = `/payments/${payment.dbId}/confirm`;
                 payload = { version: payment.version, reason };
             } else if (type === 'refund') {
-                if (!['Confirmed', 'Refunded'].includes(payment.status)
-                    || amount > this.paymentRefundable(payment)) {
-                    this.error('Refund exceeds the confirmed amount still available.'); return;
+                if (
+                    !['Confirmed', 'Refunded'].includes(payment.status) ||
+                    amount > this.paymentRefundable(payment)
+                ) {
+                    this.error('Refund exceeds the confirmed amount still available.');
+                    return;
                 }
                 path = `/payments/${payment.dbId}/refund`;
                 payload = { version: payment.version, amount: decimalMoney(amount), reason };
@@ -739,7 +849,10 @@ class SalesPaymentsUI {
         this.submitting = true;
         this.setBusy(true);
         try {
-            const response = await this.request(operation.path, {method: 'POST', body: JSON.stringify(operation.payload)});
+            const response = await this.request(operation.path, {
+                method: 'POST',
+                body: JSON.stringify(operation.payload),
+            });
             this.acceptData(response.data);
             this.pendingOperation = null;
             this.el('salesRetryRequest').hidden = true;
@@ -760,7 +873,8 @@ class SalesPaymentsUI {
                     await this.loadData().catch((loadError) => this.pageError(loadError.message));
                 }
             } else {
-                const message = 'The result could not be confirmed. Use Retry pending request to safely repeat the same request.';
+                const message =
+                    'The result could not be confirmed. Use Retry pending request to safely repeat the same request.';
                 this.error(message);
                 this.pageError(message);
                 this.el('salesRetryRequest').hidden = false;
@@ -779,7 +893,7 @@ class SalesPaymentsUI {
                 credentials: 'same-origin',
                 ...options,
                 headers: {
-                    'Accept': 'application/json',
+                    Accept: 'application/json',
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': this.csrf,
@@ -790,15 +904,25 @@ class SalesPaymentsUI {
             throw new Error('Connection interrupted. The server result is unknown; retry the same request.');
         }
         let payload;
-        try { payload = await response.json(); }
-        catch {
-            const error = new Error(response.ok ? 'The server returned an unreadable response.' : `Request failed (${response.status}).`);
+        try {
+            payload = await response.json();
+        } catch {
+            const error = new Error(
+                response.ok
+                    ? 'The server returned an unreadable response.'
+                    : `Request failed (${response.status}).`,
+            );
             error.status = response.status;
             error.definitive = response.status >= 400 && response.status < 500 && response.status !== 408;
             throw error;
         }
         if (!response.ok) {
-            const validation = payload.errors && Object.values(payload.errors).flat().filter((value) => typeof value === 'string').join(' ');
+            const validation =
+                payload.errors &&
+                Object.values(payload.errors)
+                    .flat()
+                    .filter((value) => typeof value === 'string')
+                    .join(' ');
             const error = new Error(validation || payload.message || `Request failed (${response.status}).`);
             error.status = response.status;
             error.definitive = response.status >= 400 && response.status < 500 && response.status !== 408;
@@ -829,19 +953,33 @@ class SalesPaymentsUI {
 
     // Validate the dataset envelope before replacing any UI collection.
     acceptData(data) {
-        if (!data || !['flowers', 'orders', 'sales', 'payments', 'refunds', 'history'].every((key) => Array.isArray(data[key]))
-            || !data.permissions || typeof data.permissions !== 'object') {
+        if (
+            !data ||
+            !['flowers', 'orders', 'sales', 'payments', 'refunds', 'history'].every((key) =>
+                Array.isArray(data[key]),
+            ) ||
+            !data.permissions ||
+            typeof data.permissions !== 'object'
+        ) {
             throw new Error('The server returned an incomplete financial dataset.');
         }
         // Reject invalid or unsafe integer data before replacing the previous canonical state.
         const storedMoney = (value) => Number.isSafeInteger(value) && value >= 0 && value <= MAX_CENTS;
-        const amounts = [...data.payments.map((row) => row.amount), ...data.refunds.map((row) => row.amount),
-            ...data.sales.map((row) => row.gross), ...data.flowers.filter((row) => row.price !== null).map((row) => row.price),
-            ...data.orders.map((row) => row.deliveryFee)];
+        const amounts = [
+            ...data.payments.map((row) => row.amount),
+            ...data.refunds.map((row) => row.amount),
+            ...data.sales.map((row) => row.gross),
+            ...data.flowers.filter((row) => row.price !== null).map((row) => row.price),
+            ...data.orders.map((row) => row.deliveryFee),
+        ];
         if (!amounts.every(storedMoney)) throw new Error('The server returned an invalid financial amount.');
         data.orders.forEach((order) => this.orderTotal(order));
         data.sales.forEach((sale) => (sale.items || []).forEach((item) => itemTotal(item)));
-        for (const amounts of [data.payments.map((row) => row.amount), data.refunds.map((row) => row.amount), data.sales.map((row) => row.gross)]) {
+        for (const amounts of [
+            data.payments.map((row) => row.amount),
+            data.refunds.map((row) => row.amount),
+            data.sales.map((row) => row.gross),
+        ]) {
             amounts.reduce(addCents, 0);
         }
         this.prices = data.flowers;
@@ -858,11 +996,14 @@ class SalesPaymentsUI {
     // Lock write controls while a request is in flight or awaits a safe retry.
     setBusy(busy) {
         this.el('salesActionSubmit').disabled = busy || Boolean(this.pendingOperation);
-        this.el('recordPaymentBtn').disabled = busy || this.loading || !this.loaded || Boolean(this.pendingOperation);
+        this.el('recordPaymentBtn').disabled =
+            busy || this.loading || !this.loaded || Boolean(this.pendingOperation);
         this.el('salesRetryRequest').disabled = busy;
-        this.el('salesActionFields').querySelectorAll('input, select, textarea').forEach((input) => {
-            input.disabled = busy || Boolean(this.pendingOperation);
-        });
+        this.el('salesActionFields')
+            .querySelectorAll('input, select, textarea')
+            .forEach((input) => {
+                input.disabled = busy || Boolean(this.pendingOperation);
+            });
         this.page.setAttribute('aria-busy', String(busy || this.loading));
     }
 
@@ -898,18 +1039,21 @@ class SalesPaymentsUI {
         const today = dateKey(new Date());
         const month = today.slice(0, 7);
 
-        this.el('salesNet').textContent =
-            money(this.sales.reduce((sum, sale) => addCents(sum, net(sale)), 0));
+        this.el('salesNet').textContent = money(
+            this.sales.reduce((sum, sale) => addCents(sum, net(sale)), 0),
+        );
 
         this.el('salesCount').textContent = this.sales.length;
 
         this.el('salesToday').textContent = money(
-            this.sales.filter((sale) => dateKey(sale.date) === today)
+            this.sales
+                .filter((sale) => dateKey(sale.date) === today)
                 .reduce((sum, sale) => addCents(sum, net(sale)), 0),
         );
 
         this.el('salesMonth').textContent = money(
-            this.sales.filter((sale) => dateKey(sale.date).slice(0, 7) === month)
+            this.sales
+                .filter((sale) => dateKey(sale.date).slice(0, 7) === month)
                 .reduce((sum, sale) => addCents(sum, net(sale)), 0),
         );
 
@@ -928,18 +1072,30 @@ class SalesPaymentsUI {
 
         const trend = [...dates].sort((a, b) => a[0].localeCompare(b[0]));
         // Rank quantities within each unit; do not compare stems to bouquets.
-        this.el('salesTopFlowers').innerHTML = ['Stem', 'Bouquet'].map((unit) => {
-            const values = [...quantities].filter(([key]) => key.startsWith(`${unit}|`))
-                .sort((a, b) => b[1] - a[1]).slice(0, 5);
-            const maximum = Math.max(1, ...values.map(([, value]) => value));
-            return `<h3 class="sales-section-title">${unit === 'Stem' ? 'Loose Stems' : 'Finished Bouquets'}</h3>`
-                + (values.length ? values.map(([key, value]) => `
+        this.el('salesTopFlowers').innerHTML = ['Stem', 'Bouquet']
+            .map((unit) => {
+                const values = [...quantities]
+                    .filter(([key]) => key.startsWith(`${unit}|`))
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 5);
+                const maximum = Math.max(1, ...values.map(([, value]) => value));
+                return (
+                    `<h3 class="sales-section-title">${unit === 'Stem' ? 'Loose Stems' : 'Finished Bouquets'}</h3>` +
+                    (values.length
+                        ? values
+                              .map(
+                                  ([key, value]) => `
                     <div class="sales-bar-row">
                         <div class="sales-bar-label"><span>${escapeHtml(key.split('|').slice(1).join('|'))}</span>
                         <strong>${value} ${unit === 'Stem' ? 'stems' : 'bouquets'}</strong></div>
-                        <div class="sales-bar-track" aria-hidden="true"><div class="sales-bar-fill" style="width:${value / maximum * 100}%"></div></div>
-                    </div>`).join('') : '<p class="sales-help">No completed sales for this unit.</p>');
-        }).join('');
+                        <div class="sales-bar-track" aria-hidden="true"><div class="sales-bar-fill" style="width:${(value / maximum) * 100}%"></div></div>
+                    </div>`,
+                              )
+                              .join('')
+                        : '<p class="sales-help">No completed sales for this unit.</p>')
+                );
+            })
+            .join('');
         this.renderBars('salesTrend', trend, money);
     }
 
@@ -947,24 +1103,34 @@ class SalesPaymentsUI {
     renderBars(id, values, formatter) {
         const maximum = Math.max(1, ...values.map(([, value]) => value));
 
-        this.el(id).innerHTML = values.length ? values.map(([label, value]) => `
+        this.el(id).innerHTML = values.length
+            ? values
+                  .map(
+                      ([label, value]) => `
             <div class="sales-bar-row">
                 <div class="sales-bar-label">
                     <span>${escapeHtml(label)}</span>
                     <strong>${escapeHtml(formatter(value))}</strong>
                 </div>
                 <div class="sales-bar-track" aria-hidden="true">
-                    <div class="sales-bar-fill" style="width:${Math.max(0, value / maximum * 100)}%"></div>
+                    <div class="sales-bar-fill" style="width:${Math.max(0, (value / maximum) * 100)}%"></div>
                 </div>
             </div>
-        `).join('') : '<p class="sales-help">No completed sales yet.</p>';
+        `,
+                  )
+                  .join('')
+            : '<p class="sales-help">No completed sales yet.</p>';
     }
 
     // Reload and display preserved order, receipt and refund history.
     async showOrder(orderId) {
         if (this.submitting) return;
-        try { await this.loadData(); }
-        catch (error) { this.pageError(error.message); return; }
+        try {
+            await this.loadData();
+        } catch (error) {
+            this.pageError(error.message);
+            return;
+        }
         const order = this.order(orderId);
         if (!order) return;
 
@@ -1009,14 +1175,18 @@ class SalesPaymentsUI {
                         </tr>
                     </thead>
                     <tbody>
-                        ${order.items.map((item) => `
+                        ${order.items
+                            .map(
+                                (item) => `
                             <tr>
                                 <td>${escapeHtml(item.name)}</td>
                                 <td>${item.quantity} ${escapeHtml(item.baseUnit)}</td>
                                 <td class="sales-money">${money(item.unitPrice)}</td>
                                 <td class="sales-money">${money(itemTotal(item))}</td>
                             </tr>
-                        `).join('')}
+                        `,
+                            )
+                            .join('')}
                         <tr>
                             <td colspan="3">Delivery Fee</td>
                             <td class="sales-money">${money(order.deliveryFee)}</td>
@@ -1038,7 +1208,11 @@ class SalesPaymentsUI {
                         </tr>
                     </thead>
                     <tbody>
-                        ${payments.length ? payments.map((payment) => `
+                        ${
+                            payments.length
+                                ? payments
+                                      .map(
+                                          (payment) => `
                             <tr>
                                 <td>${escapeHtml(payment.id)}</td>
                                 <td>${dateTime(payment.date)}</td>
@@ -1046,7 +1220,11 @@ class SalesPaymentsUI {
                                 <td class="sales-money">${money(payment.amount)}</td>
                                 <td>${badge(payment.status)}</td>
                             </tr>
-                        `).join('') : '<tr><td colspan="5">No payments recorded.</td></tr>'}
+                        `,
+                                      )
+                                      .join('')
+                                : '<tr><td colspan="5">No payments recorded.</td></tr>'
+                        }
                     </tbody>
                 </table>
             </div>
@@ -1063,26 +1241,42 @@ class SalesPaymentsUI {
                         </tr>
                     </thead>
                     <tbody>
-                        ${refunds.length ? refunds.map((refund) => `
+                        ${
+                            refunds.length
+                                ? refunds
+                                      .map(
+                                          (refund) => `
                             <tr>
                                 <td>${cell(refund.id, refund.paymentId)}</td>
                                 <td>${dateTime(refund.date)}</td>
                                 <td>${escapeHtml(refund.reason)}</td>
                                 <td class="sales-money">${money(refund.amount)}</td>
                             </tr>
-                        `).join('') : '<tr><td colspan="4">No refunds recorded.</td></tr>'}
+                        `,
+                                      )
+                                      .join('')
+                                : '<tr><td colspan="4">No refunds recorded.</td></tr>'
+                        }
                     </tbody>
                 </table>
             </div>
 
             <h6 class="sales-section-title">Activity History</h6>
             <ol class="sales-history">
-                ${history.length ? history.map((entry) => `
+                ${
+                    history.length
+                        ? history
+                              .map(
+                                  (entry) => `
                     <li>
                         ${escapeHtml(entry.note)}
                         <small>${dateTime(entry.date)} · ${escapeHtml(entry.actor)}</small>
                     </li>
-                `).join('') : '<li>No recorded activity for this order.</li>'}
+                `,
+                              )
+                              .join('')
+                        : '<li>No recorded activity for this order.</li>'
+                }
             </ol>
         `;
 
@@ -1092,8 +1286,7 @@ class SalesPaymentsUI {
 
 // Initialize once when the Sales & Payments page is present.
 function initializeSalesPayments() {
-    if (!document.getElementById('pricesTable')
-        || DataTable.isDataTable('#pricesTable')) return;
+    if (!document.getElementById('pricesTable') || DataTable.isDataTable('#pricesTable')) return;
 
     new SalesPaymentsUI();
 }

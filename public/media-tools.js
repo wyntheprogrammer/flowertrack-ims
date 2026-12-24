@@ -22,12 +22,14 @@
     const link = node('a', 'ft-link');
     viewer.append(close, full, caption, link);
     close.onclick = () => viewer.close();
-    viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
+    viewer.onclick = (event) => {
+        if (event.target === viewer) viewer.close();
+    };
     let opener;
     viewer.onclose = () => {
         full.removeAttribute('src');
         viewer.remove();
-        opener?.focus({preventScroll: true});
+        opener?.focus({ preventScroll: true });
     };
     function preview(event) {
         const img = event.target;
@@ -51,27 +53,38 @@
         close.focus();
     }
     document.addEventListener('click', preview, true);
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') preview(event);
-        if (viewer.open && event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            viewer.close();
-        }
-    }, true);
+    document.addEventListener(
+        'keydown',
+        (event) => {
+            if (event.key === 'Enter' || event.key === ' ') preview(event);
+            if (viewer.open && event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                viewer.close();
+            }
+        },
+        true,
+    );
     function accessible(img) {
         if (img === full) return;
         img.tabIndex = 0;
         img.setAttribute('role', 'button');
-        img.setAttribute('aria-label', 'Enlarge ' + (img.alt || img.parentElement?.querySelector('strong')?.textContent || 'image'));
+        img.setAttribute(
+            'aria-label',
+            'Enlarge ' + (img.alt || img.parentElement?.querySelector('strong')?.textContent || 'image'),
+        );
     }
     document.querySelectorAll('img').forEach(accessible);
-    document.addEventListener('load', e => {
-        if (e.target instanceof HTMLImageElement) accessible(e.target);
-    }, true);
+    document.addEventListener(
+        'load',
+        (e) => {
+            if (e.target instanceof HTMLImageElement) accessible(e.target);
+        },
+        true,
+    );
 
     const source = document.getElementById('catalogPhotos');
-    const {photos, orders} = JSON.parse(source?.textContent || '{"photos":{},"orders":{}}');
+    const { photos, orders } = JSON.parse(source?.textContent || '{"photos":{},"orders":{}}');
     const names = new Map();
     for (const [code, photo] of Object.entries(photos)) {
         names.set(photo.name, names.has(photo.name) ? null : code);
@@ -123,19 +136,20 @@
     }
     if (source) {
         // DataTables replaces visible rows on search, sort, paging and reload.
-        document.querySelectorAll('table[id] tbody').forEach(body => {
+        document.querySelectorAll('table[id] tbody').forEach((body) => {
             Array.from(body.rows).forEach(decorate);
-            new MutationObserver(changes => {
+            new MutationObserver((changes) => {
                 for (const change of changes) change.addedNodes.forEach(decorate);
-            }).observe(body, {childList: true});
+            }).observe(body, { childList: true });
         });
         const forecast = document.getElementById('forecastFlower');
         if (forecast) {
             const host = document.getElementById('forecastPeriodContent');
-            if (host) new MutationObserver(() => {
-                const code = forecast.selectedOptions[0]?.textContent.split('·').pop().trim();
-                thumbnail(host.querySelector('.forecast-period-heading > div'), code);
-            }).observe(host, {childList: true});
+            if (host)
+                new MutationObserver(() => {
+                    const code = forecast.selectedOptions[0]?.textContent.split('·').pop().trim();
+                    thumbnail(host.querySelector('.forecast-period-heading > div'), code);
+                }).observe(host, { childList: true });
         }
     }
     function modalPhotos(modal) {
@@ -152,15 +166,20 @@
                 break;
             }
             case 'predictionViewModal':
-                thumbnail(title, modal.querySelector('.prediction-detail-heading p')?.textContent.split('·').pop().trim());
+                thumbnail(
+                    title,
+                    modal.querySelector('.prediction-detail-heading p')?.textContent.split('·').pop().trim(),
+                );
                 break;
             case 'salesViewModal': {
                 const items = orders[title.textContent.split('—').pop().trim()] || [];
-                modal.querySelectorAll('.sales-detail-scroll[aria-label="Order items"] tbody tr').forEach(row => {
-                    if (row.cells.length !== 4) return;
-                    const cell = row.cells[0];
-                    thumbnail(cell, items.find(item => item.name === cell.textContent.trim())?.code);
-                });
+                modal
+                    .querySelectorAll('.sales-detail-scroll[aria-label="Order items"] tbody tr')
+                    .forEach((row) => {
+                        if (row.cells.length !== 4) return;
+                        const cell = row.cells[0];
+                        thumbnail(cell, items.find((item) => item.name === cell.textContent.trim())?.code);
+                    });
                 break;
             }
         }
@@ -173,7 +192,7 @@
         const rows = Array.from(table.tBodies[0]?.rows || []);
         const size = 5;
         if (rows.length <= size) {
-            rows.forEach(row => row.hidden = false);
+            rows.forEach((row) => (row.hidden = false));
             return;
         }
         const nav = node('nav', 'ft-pages');
@@ -191,10 +210,10 @@
         function display(index) {
             const start = index * size;
             const end = Math.min(rows.length, start + size);
-            rows.forEach((row, i) => row.hidden = i < start || i >= end);
+            rows.forEach((row, i) => (row.hidden = i < start || i >= end));
             page = index;
-            count.textContent = (start + 1) + '–' + end + ' of ' + rows.length;
-            current.textContent = (page + 1) + ' / ' + pages;
+            count.textContent = start + 1 + '–' + end + ' of ' + rows.length;
+            current.textContent = page + 1 + ' / ' + pages;
             prev.disabled = page === 0;
             next.disabled = page === pages - 1;
             table.parentElement.scrollTop = 0;
@@ -207,15 +226,27 @@
     function audit(body) {
         const details = body.querySelector('dl.row');
         if (!details) return;
-        const fields = Object.fromEntries(Array.from(details.querySelectorAll('dt'), dt =>
-            [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()]));
-        const [before, after] = Array.from(body.querySelectorAll('pre'), el => JSON.parse(el.textContent));
+        const fields = Object.fromEntries(
+            Array.from(details.querySelectorAll('dt'), (dt) => [
+                dt.textContent.trim(),
+                dt.nextElementSibling.textContent.trim(),
+            ]),
+        );
+        const [before, after] = Array.from(body.querySelectorAll('pre'), (el) => JSON.parse(el.textContent));
         const summary = node('section', 'ft-summary');
-        const result = node('span', fields.Result === 'Failed' ? 'ft-result bad' : 'ft-result', fields.Result);
-        summary.append(result, node('small', '', fields.Module + ' · ' + fields['Audit ID']),
-            node('h3', '', fields.Action), node('p', '', fields.Description));
+        const result = node(
+            'span',
+            fields.Result === 'Failed' ? 'ft-result bad' : 'ft-result',
+            fields.Result,
+        );
+        summary.append(
+            result,
+            node('small', '', fields.Module + ' · ' + fields['Audit ID']),
+            node('h3', '', fields.Action),
+            node('p', '', fields.Description),
+        );
         const info = node('dl', 'ft-meta');
-        for (const key of ['User','Role','Date / Time','User ID','IP Address','Record']) {
+        for (const key of ['User', 'Role', 'Date / Time', 'User ID', 'IP Address', 'Record']) {
             const pair = node('div', '');
             pair.append(node('dt', '', key), node('dd', '', fields[key] || '—'));
             info.append(pair);
@@ -223,12 +254,13 @@
         const changes = node('section', 'ft-changes');
         changes.append(node('h4', '', 'Record changes'));
         const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-        const value = v => v == null ? '—' : typeof v === 'object' ? JSON.stringify(v, null, 2) : String(v);
+        const value = (v) =>
+            v == null ? '—' : typeof v === 'object' ? JSON.stringify(v, null, 2) : String(v);
         if (!keys.size) changes.append(node('p', 'ft-empty', 'No before or after values were recorded.'));
         else {
             const line = (...values) => {
                 const row = node('div', 'ft-compare');
-                values.forEach(v => row.append(node('span', '', v)));
+                values.forEach((v) => row.append(node('span', '', v)));
                 return row;
             };
             changes.append(line('Field', 'Previous', 'New'));
@@ -240,7 +272,7 @@
         }
         body.replaceChildren(summary, info, changes);
     }
-    document.addEventListener('show.bs.modal', event => {
+    document.addEventListener('show.bs.modal', (event) => {
         const modal = event.target;
         if (modal.id === 'auditViewModal') audit(document.getElementById('auditViewContent'));
         if (source) modalPhotos(modal);

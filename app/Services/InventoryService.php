@@ -19,6 +19,20 @@ class InventoryService
 {
     private const MAX_QUANTITY = 4294967295;
 
+    /** Inventory and reports use the same thresholds after reservations. */
+    public static function stockStatus(int $available, int $minimum): string
+    {
+        if ($available <= 0) {
+            return 'Out of Stock';
+        }
+
+        if ($available < $minimum) {
+            return 'Low Stock';
+        }
+
+        return 'Normal';
+    }
+
     /**
      * Receive physical stock using a server-calculated, immutable conversion snapshot.
      */
@@ -418,6 +432,7 @@ class InventoryService
             if ($count === null || $count < 1 || $count > 1000000) {
                 $this->invalid('stems_per_bouquet', 'Enter the positive number of Stems contained in each Bouquet (1 to 1,000,000).');
             }
+
             return $count;
         }
         if ($flower->product_type !== Flower::TYPE_STEM) {
@@ -426,6 +441,7 @@ class InventoryService
         if ($count !== null) {
             $this->invalid('stems_per_bouquet', 'Stem products do not use a Bouquet stem count.');
         }
+
         return null;
     }
 
@@ -515,6 +531,7 @@ class InventoryService
      */
     private function movement(InventoryOperation $operation, InventoryBatch $batch, string $type, int $quantity, ?string $remarks, array $metadata): void
     {
+        // BatchObservationObserver updates the daily record inside this transaction.
         InventoryMovement::create([
             'operation_id' => $operation->id,
             'batch_id' => $batch->id,

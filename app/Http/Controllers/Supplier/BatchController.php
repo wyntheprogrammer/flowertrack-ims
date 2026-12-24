@@ -65,6 +65,7 @@ class BatchController extends Controller
         ]);
     }
 
+    /** Read movements only when the user opens a batch. */
     public function history(InventoryBatch $batch): JsonResponse
     {
         $history = $batch->movements()->with('operation:id,actor_name')->orderBy('id')->get()->map(fn (InventoryMovement $movement): array => [

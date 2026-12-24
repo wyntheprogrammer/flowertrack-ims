@@ -179,7 +179,13 @@ class CartController extends Controller
             return view('client.cart', compact('lines', 'subtotal', 'selectedCount', 'eligibleCount', 'overLimit', 'selectionNeedsSave'));
         }
 
-        $inactiveIds = array_keys(array_filter($unavailableLines, fn (array $line): bool => $line['name'] === null));
+        // Inactive flowers are absent from the storefront. Look up their names for checkout warnings.
+        $inactiveIds = [];
+        foreach ($unavailableLines as $id => $line) {
+            if ($line['name'] === null) {
+                $inactiveIds[] = $id;
+            }
+        }
         if ($inactiveIds !== []) {
             $names = Flower::query()->whereKey($inactiveIds)->pluck('name', 'id');
             foreach ($inactiveIds as $id) {

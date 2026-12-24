@@ -336,6 +336,13 @@ class OrderService
     {
         $order->loadMissing(['items.flower:id,image_path', 'histories', 'payment']);
         $payment = $order->payment;
+        $paymentLabel = 'Unpaid';
+        $paidCents = 0;
+        if ($payment?->status === 'Confirmed' || $payment?->status === 'Refunded') {
+            $paymentLabel = $payment->status === 'Confirmed' ? 'Paid' : 'Refunded';
+            // Keep the recorded payment amount. Refunds have their own entries.
+            $paidCents = (int) $payment->amount_cents;
+        }
 
         return [
             'dbId' => (int) $order->id,
@@ -348,12 +355,8 @@ class OrderService
             'address' => $order->address ?? '',
             'notes' => $order->notes ?? '',
             'status' => $order->status,
-            'payment' => $payment?->status === 'Refunded'
-                ? 'Refunded'
-                : ($payment?->status === 'Confirmed' ? 'Paid' : 'Unpaid'),
-            'paidCents' => in_array($payment?->status, ['Confirmed', 'Refunded'], true)
-                ? (int) $payment->amount_cents
-                : 0,
+            'payment' => $paymentLabel,
+            'paidCents' => $paidCents,
             'subtotalCents' => (int) $order->subtotal_cents,
             'deliveryFeeCents' => (int) $order->fee_cents,
             'deliveryFeeSnapshotCents' => $order->delivery_fee_snapshot_cents,

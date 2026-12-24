@@ -16,7 +16,8 @@ import math
 from pathlib import Path
 
 
-def build(source: Path) -> str:
+def daily_totals(source: Path):
+    """Combine matching calendar days for each source variety."""
     totals = collections.defaultdict(lambda: [0, 0])
     with source.open(newline="") as handle:
         for row in csv.DictReader(handle):
@@ -26,6 +27,11 @@ def build(source: Path) -> str:
             key = (int(row["flower_id"]), row["observation_date"][5:])
             totals[key][0] += opening
             totals[key][1] += spoiled
+    return totals
+
+
+def build(source: Path) -> str:
+    totals = daily_totals(source)
     start, end = datetime.date(2023, 11, 28), datetime.date(2026, 11, 27)
     result = io.StringIO(newline="")
     writer = csv.writer(result)

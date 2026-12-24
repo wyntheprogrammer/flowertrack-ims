@@ -20,6 +20,7 @@ class SpoilagePredictionService
 {
     public function __construct(private SpoilagePythonService $python) {}
 
+    /** Reuse a trained order only when the engine and daily inputs still match. */
     private function isCurrent(Flower $flower, string $date, array $history, string $engine): bool
     {
         $model = $flower->spoilage_model;
@@ -30,6 +31,7 @@ class SpoilagePredictionService
             && ($model['training_engine'] ?? $engine) === $engine;
     }
 
+    /** Compare live history with the saved training inputs for each eligible stem. */
     public function pendingStems(int $after): Collection
     {
         $stems = Flower::where('product_type', Flower::TYPE_STEM)->where('id', '>', $after)->orderBy('id')->get();
@@ -275,64 +277,7 @@ class SpoilagePredictionService
                     continue;
                 }
                 try {
-                    $prediction = DB::transaction(function () use ($plan, $result) {
-                        $flower = Flower::query()->lockForUpdate()->findOrFail($plan['batch']->flower_id);
-                        $trainingFlower = $flower->product_type === Flower::TYPE_BOUQUET
-                            ? $flower->componentStem : $flower;
-                        $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($plan['batch']->id);
-                        if (! $trainingFlower || $trainingFlower->product_type !== Flower::TYPE_STEM
-                            || $this->signature($batch, $flower) !== $plan['signature']
-                            || $this->selectedOrder($trainingFlower, $plan['payload']['as_of_date']) !== $plan['payload']['order']
-                            || $this->today()->addDay()->toDateString() !== $plan['payload']['as_of_date']
-                            || ($this->histories([$trainingFlower->id], $plan['payload']['as_of_date'])[$trainingFlower->id] ?? []) !== $plan['payload']['history']) {
-                            return null;
-                        }
-                        $identity = [
-                            'batch_id' => $batch->id,
-                            'as_of_date' => $plan['payload']['as_of_date'],
-                            'model_version' => config('spoilage.model_version'),
-                            'input_hash' => $plan['hash'],
-                        ];
-                        // SQLite retains the time component of Eloquent date casts.
-                        // Compare calendar dates when reusing an existing snapshot.
-                        $existing = BatchSpoilagePrediction::query()
-                            ->where('batch_id', $identity['batch_id'])
-                            ->whereDate('as_of_date', $identity['as_of_date'])
-                            ->where('model_version', $identity['model_version'])
-                            ->where('input_hash', $identity['input_hash'])
-                            ->first();
-                        $rates = $result['daily_rate_forecasts'] ?? null;
-                        if ($result['status'] === 'Predicted' && (! is_array($rates)
-                            || count($rates) !== $plan['payload']['horizon_days'])) {
-                            throw new RuntimeException('A complete daily forecast path is required before saving.');
-                        }
-                        $fraction = $rates === null ? null : round($this->cumulative(array_slice($rates, 0, 7)), 10);
-
-                        return $existing ?? BatchSpoilagePrediction::create([
-                            ...$identity,
-                            'forecast_end_date' => CarbonImmutable::parse($plan['payload']['as_of_date'])
-                                ->addDays(6)->toDateString(),
-                            'opening_quantity' => $batch->remaining_quantity,
-                            'base_unit' => $flower->product_type,
-                            'status' => $result['status'],
-                            'method' => $result['method'] ?? null,
-                            'predicted_fraction' => $fraction,
-                            'predicted_quantity' => $fraction === null ? null : $batch->remaining_quantity * $fraction,
-                            'risk_level' => $fraction === null ? null : self::riskLevel($fraction),
-                            'history_days' => count($plan['payload']['history']),
-                            'message' => $result['message'] ?? null,
-                            'metadata' => [
-                                'signature' => $plan['signature'],
-                                'daily_rate_forecasts' => $rates,
-                                'forecast_horizon_days' => $plan['payload']['horizon_days'],
-                                'period_format' => config('spoilage.forecast_format_version'),
-                                'risk_reference_days' => 7,
-                                'order' => ($result['method'] ?? null) === SpoilagePythonService::ARIMA
-                                    ? $plan['payload']['order'] : null,
-                            ],
-                            'generated_at' => now(),
-                        ]);
-                    });
+                    $prediction = $this->savePrediction($plan, $result);
                     if ($prediction === null) {
                         $summary['skipped']++;
                     } else {
@@ -569,6 +514,7 @@ class SpoilagePredictionService
         return CarbonImmutable::now(config('spoilage.observation_timezone', 'Asia/Manila'))->startOfDay();
     }
 
+    /** Classify the cumulative seven-day spoilage fraction. */
     public static function riskLevel(float $fraction): string
     {
         $thresholds = config('spoilage.risk_thresholds');
@@ -590,5 +536,70 @@ class SpoilagePredictionService
     {
         abort_unless($actor->is_active && ! $actor->must_change_password
             && in_array($actor->role, ['admin', 'supplier'], true), 403);
+    }
+
+    /** Recheck the inputs under lock. Skip a result if inventory changed while Python ran. */
+    private function savePrediction(array $plan, array $result): ?BatchSpoilagePrediction
+    {
+        $prediction = DB::transaction(function () use ($plan, $result) {
+            $flower = Flower::query()->lockForUpdate()->findOrFail($plan['batch']->flower_id);
+            $trainingFlower = $flower->product_type === Flower::TYPE_BOUQUET
+                ? $flower->componentStem : $flower;
+            $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($plan['batch']->id);
+            if (! $trainingFlower || $trainingFlower->product_type !== Flower::TYPE_STEM
+                || $this->signature($batch, $flower) !== $plan['signature']
+                || $this->selectedOrder($trainingFlower, $plan['payload']['as_of_date']) !== $plan['payload']['order']
+                || $this->today()->addDay()->toDateString() !== $plan['payload']['as_of_date']
+                || ($this->histories([$trainingFlower->id], $plan['payload']['as_of_date'])[$trainingFlower->id] ?? []) !== $plan['payload']['history']) {
+                return null;
+            }
+            $identity = [
+                'batch_id' => $batch->id,
+                'as_of_date' => $plan['payload']['as_of_date'],
+                'model_version' => config('spoilage.model_version'),
+                'input_hash' => $plan['hash'],
+            ];
+            // SQLite retains the time component of Eloquent date casts.
+            // Compare calendar dates when reusing an existing snapshot.
+            $existing = BatchSpoilagePrediction::query()
+                ->where('batch_id', $identity['batch_id'])
+                ->whereDate('as_of_date', $identity['as_of_date'])
+                ->where('model_version', $identity['model_version'])
+                ->where('input_hash', $identity['input_hash'])
+                ->first();
+            $rates = $result['daily_rate_forecasts'] ?? null;
+            if ($result['status'] === 'Predicted' && (! is_array($rates)
+                || count($rates) !== $plan['payload']['horizon_days'])) {
+                throw new RuntimeException('A complete daily forecast path is required before saving.');
+            }
+            $fraction = $rates === null ? null : round($this->cumulative(array_slice($rates, 0, 7)), 10);
+
+            return $existing ?? BatchSpoilagePrediction::create([
+                ...$identity,
+                'forecast_end_date' => CarbonImmutable::parse($plan['payload']['as_of_date'])
+                    ->addDays(6)->toDateString(),
+                'opening_quantity' => $batch->remaining_quantity,
+                'base_unit' => $flower->product_type,
+                'status' => $result['status'],
+                'method' => $result['method'] ?? null,
+                'predicted_fraction' => $fraction,
+                'predicted_quantity' => $fraction === null ? null : $batch->remaining_quantity * $fraction,
+                'risk_level' => $fraction === null ? null : self::riskLevel($fraction),
+                'history_days' => count($plan['payload']['history']),
+                'message' => $result['message'] ?? null,
+                'metadata' => [
+                    'signature' => $plan['signature'],
+                    'daily_rate_forecasts' => $rates,
+                    'forecast_horizon_days' => $plan['payload']['horizon_days'],
+                    'period_format' => config('spoilage.forecast_format_version'),
+                    'risk_reference_days' => 7,
+                    'order' => ($result['method'] ?? null) === SpoilagePythonService::ARIMA
+                        ? $plan['payload']['order'] : null,
+                ],
+                'generated_at' => now(),
+            ]);
+        });
+
+        return $prediction;
     }
 }

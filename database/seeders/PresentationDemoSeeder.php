@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use ZipArchive;
 use RuntimeException;
+use ZipArchive;
 
 /** Reproducible synthetic data for a fresh local or testing database. */
 class PresentationDemoSeeder extends Seeder
@@ -121,7 +121,6 @@ class PresentationDemoSeeder extends Seeder
         }
     }
 
-
     /**
      * Read and validate the exact catalog source before any database writes.
      * Local seeding imports images from the supplied ZIP; tests use a tiny mixed-type manifest fixture.
@@ -148,7 +147,7 @@ class PresentationDemoSeeder extends Seeder
 
         $archivePath = (string) (env('FLOWERTRACK_CATALOG_ARCHIVE')
             ?: storage_path('app/private/FlowerTrack-Images.zip'));
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if (! is_file($archivePath) || $zip->open($archivePath) !== true) {
             throw new RuntimeException(
                 'The approved FlowerTrack catalog ZIP was not found or could not be opened. Copy it to '
@@ -162,6 +161,7 @@ class PresentationDemoSeeder extends Seeder
             $entry = (string) $zip->getNameIndex($index);
             if (basename($entry) === 'FlowerTrack-Catalog-Manifest.csv') {
                 $manifestIndex = $index;
+
                 continue;
             }
             $filename = basename($entry);

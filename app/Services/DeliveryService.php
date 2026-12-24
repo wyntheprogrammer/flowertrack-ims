@@ -182,89 +182,7 @@ class DeliveryService
         $this->assertActor($actor, true);
 
         $action = $input['action'];
-        if ($actor->role === User::ROLE_DELIVERY) {
-            abort_unless(in_array($action, ['deliver', 'fail', 'dispatch', 'payment'], true), 403);
-        }
-
-        if (! in_array($action, ['schedule', 'assign', 'dispatch', 'fail', 'deliver', 'cancel', 'payment'], true)) {
-            throw ValidationException::withMessages([
-                'action' => 'This delivery action is not connected yet.',
-            ]);
-        }
-
-        Validator::make($input, [
-            'request_key' => ['required', 'uuid'],
-            'version' => ['required', 'string', 'size:64', 'regex:/\A[a-fA-F0-9]{64}\z/'],
-            'reason' => ['nullable', 'string', 'max:500'],
-            'scheduled_at' => ['required_if:action,schedule', 'nullable', 'date_format:Y-m-d\TH:i:sP'],
-            'assigned_to' => ['required_if:action,assign', 'nullable', 'integer', 'min:1'],
-            'recipient_name' => ['required_if:action,deliver', 'nullable', 'string', 'max:120'],
-            'payment_method' => ['required_if:action,payment', 'in:Cash,Bank Transfer,GCash'],
-            'payment_amount' => ['required_if:action,payment', 'string', 'regex:/\A\d{1,10}(?:\.\d{1,2})?\z/'],
-            'payment_reference' => ['nullable', 'string', 'max:100'],
-            'proof' => ['required_if:action,deliver', 'required_if:payment_method,Bank Transfer,GCash', 'nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-        ])->validate();
-
-        $reason = trim($input['reason'] ?? '');
-
-        if ($reason === '' && $action !== 'dispatch') {
-            throw ValidationException::withMessages([
-                'reason' => 'Enter the required remarks.',
-            ]);
-        }
-
-        $proofHash = null;
-        if ($action === 'deliver') {
-            if (trim($input['recipient_name']) === '') {
-                throw ValidationException::withMessages([
-                    'recipient_name' => 'Enter the actual recipient name.',
-                ]);
-            }
-        }
-        if (isset($input['proof']) && in_array($action, ['deliver', 'payment'], true)) {
-            // Inspect actual bytes as well as the upload's reported MIME type.
-            $proofPath = $input['proof']->getRealPath();
-            $image = $proofPath ? @getimagesize($proofPath) : false;
-            if (
-                $image === false
-                || ! in_array($image['mime'] ?? '', [
-                    'image/jpeg', 'image/png', 'image/webp',
-                ], true)
-                || ($image[0] ?? 0) < 1
-                || ($image[1] ?? 0) < 1
-            ) {
-                throw ValidationException::withMessages([
-                    'proof' => 'Select a valid JPEG, PNG or WebP image.',
-                ]);
-            }
-
-            $proofHash = hash_file('sha256', $proofPath);
-            if ($proofHash === false) {
-                throw ValidationException::withMessages(['proof' => 'Unable to read proof image.']);
-            }
-        }
-
-        $payload = [
-            'delivery_id' => $delivery->id,
-            'actor_id' => $actor->id,
-            'action' => $action,
-            'reason' => $reason,
-            'scheduled_at' => $input['scheduled_at'] ?? null,
-            'recipient_name' => $action === 'deliver' ? trim($input['recipient_name']) : null,
-            'proof_hash' => $proofHash,
-            'assigned_to' => isset($input['assigned_to'])
-                ? (int) $input['assigned_to']
-                : null,
-        ];
-
-        if ($action === 'payment') {
-            $payload['payment'] = [$input['payment_method'], $input['payment_amount'], trim($input['payment_reference'] ?? '')];
-        }
-
-        $hash = hash(
-            'sha256',
-            json_encode($payload, JSON_THROW_ON_ERROR)
-        );
+        [$reason, $hash] = $this->validateAction($delivery, $input, $actor, $action);
 
         // Keep one generated private file across transaction deadlock retries.
         $storedProof = null;
@@ -304,55 +222,7 @@ class DeliveryService
                     return $locked;
                 }
 
-                $current = $this->row($locked, $actor);
-
-                if (! hash_equals($current['version'], $input['version'])) {
-                    throw ValidationException::withMessages([
-                        'version' => 'Delivery changed. Refresh and try again.',
-                    ]);
-                }
-
-                $allowedStates = match ($action) {
-                    'schedule', 'assign' => [
-                        'Pending', 'Scheduled', 'Assigned', 'Rescheduled', 'Failed',
-                    ],
-                    'dispatch' => ['Assigned', 'Scheduled', 'Rescheduled', 'Failed'],
-                    'payment' => ['Delivered'],
-                    'cancel' => ['Pending', 'Scheduled', 'Assigned', 'Rescheduled', 'Failed'],
-                    'fail', 'deliver' => ['Out for Delivery'],
-                };
-
-                $validOrderStatus = $order->status === 'Ready for Delivery';
-
-                if (
-                    $locked->status === 'Failed'
-                    && in_array($action, ['schedule', 'assign', 'cancel', 'dispatch'], true)
-                ) {
-                    $validOrderStatus = in_array(
-                        $order->status,
-                        ['Ready for Delivery', 'Out for Delivery'],
-                        true
-                    );
-                }
-
-                if (in_array($action, ['fail', 'deliver'], true)) {
-                    $validOrderStatus = $order->status === 'Out for Delivery';
-                }
-
-                if ($action === 'payment') {
-                    $validOrderStatus = $actor->role === User::ROLE_DELIVERY && $order->status === 'Delivered' && $order->stocked_out;
-                }
-
-                if (
-                    $order->method !== 'Delivery'
-                    || ! in_array($locked->status, $allowedStates, true)
-                    || ! $validOrderStatus
-                    || ($action !== 'payment' && $order->stocked_out)
-                ) {
-                    throw ValidationException::withMessages([
-                        'action' => 'This action is unavailable for the current delivery.',
-                    ]);
-                }
+                $this->checkTransition($locked, $order, $actor, $action, $input);
 
                 $before = [
                     'scheduled_at' => $locked->scheduled_at?->toIso8601String(),
@@ -360,58 +230,9 @@ class DeliveryService
                 ];
 
                 if ($action === 'schedule') {
-                    $schedule = CarbonImmutable::parse($input['scheduled_at'])
-                        ->utc();
-
-                    if (
-                        ! $schedule->isFuture()
-                        || $locked->scheduled_at?->equalTo($schedule)
-                    ) {
-                        throw ValidationException::withMessages([
-                            'scheduled_at' => 'Choose a different future schedule.',
-                        ]);
-                    }
-
-                    $rescheduled = $locked->scheduled_at !== null
-                        || $locked->status === 'Failed';
-
-                    $locked->scheduled_at = $schedule;
-                    $locked->status = $rescheduled
-                        ? 'Rescheduled'
-                        : ($locked->assigned_to ? 'Assigned' : 'Scheduled');
-
-                    if ($order->status === 'Out for Delivery') {
-                        $order->status = 'Ready for Delivery';
-                        $order->save();
-
-                        $order->histories()->create([
-                            'status' => $order->status,
-                            'note' => 'Failed delivery rescheduled. '.$reason,
-                            'actor_id' => $actor->id,
-                            'actor_name' => $actor->name,
-                        ]);
-                    }
+                    $this->scheduleDelivery($locked, $order, $input, $actor, $reason);
                 } elseif ($action === 'assign') {
-                    $person = User::query()
-                        ->lockForUpdate()
-                        ->find($input['assigned_to']);
-
-                    if (
-                        ! $person
-                        || ! $person->is_active
-                        || $person->role !== User::ROLE_DELIVERY
-                        || (int) $locked->assigned_to === (int) $person->id
-                    ) {
-                        throw ValidationException::withMessages([
-                            'assigned_to' => 'Choose different, active delivery personnel.',
-                        ]);
-                    }
-
-                    $locked->assigned_to = $person->id;
-
-                    if ($locked->status !== 'Failed') {
-                        $locked->status = 'Assigned';
-                    }
+                    $this->assignDriver($locked, $input);
                 }
 
                 if ($action === 'payment') {
@@ -422,42 +243,7 @@ class DeliveryService
                 }
 
                 if ($action === 'dispatch') {
-                    $person = User::query()
-                        ->lockForUpdate()
-                        ->find($locked->assigned_to);
-
-                    if (
-                        ! in_array(
-                            $locked->status,
-                            ['Assigned', 'Scheduled', 'Rescheduled', 'Failed'],
-                            true
-                        )
-                        || ! $person
-                        || ! $person->is_active
-                        || $person->role !== User::ROLE_DELIVERY
-                        || $order->stocked_out
-                    ) {
-                        throw ValidationException::withMessages([
-                            'action' => 'Starting delivery requires active assigned personnel and an outstanding order.',
-                        ]);
-                    }
-
-                    $locked->status = 'Out for Delivery';
-                    $locked->dispatched_at = now();
-
-                    $order->status = 'Out for Delivery';
-                    $order->save();
-
-                    $reason = $reason !== ''
-                        ? $reason
-                        : 'Order handed to assigned delivery personnel.';
-
-                    $order->histories()->create([
-                        'status' => $order->status,
-                        'note' => $reason,
-                        'actor_id' => $actor->id,
-                        'actor_name' => $actor->name,
-                    ]);
+                    $reason = $this->dispatchDelivery($locked, $order, $actor, $reason);
                 }
 
                 if ($action === 'fail') {
@@ -491,23 +277,7 @@ class DeliveryService
                 }
                 $locked->save();
 
-                DeliveryHistory::create([
-                    'delivery_id' => $locked->id,
-                    'request_key' => $input['request_key'],
-                    'request_hash' => $hash,
-                    'action' => $action,
-                    'status' => $locked->status,
-                    'note' => $reason,
-                    'actor_id' => $actor->id,
-                    'actor_name' => $actor->name,
-                    'metadata' => [
-                        'before' => $before,
-                        'after' => [
-                            'scheduled_at' => $locked->scheduled_at?->toIso8601String(),
-                            'assigned_to' => $locked->assigned_to,
-                        ],
-                    ],
-                ]);
+                $this->recordDeliveryHistory($locked, $input, $hash, $action, $reason, $actor, $before);
 
                 return $locked->fresh();
             }, 3);
@@ -657,5 +427,279 @@ class DeliveryService
                 'error' => $exception->getMessage(),
             ]);
         }
+    }
+
+    /** Validate the request and identify retries before locking any records. */
+    private function validateAction(Delivery $delivery, array $input, User $actor, mixed $action): array
+    {
+        if ($actor->role === User::ROLE_DELIVERY) {
+            abort_unless(in_array($action, ['deliver', 'fail', 'dispatch', 'payment'], true), 403);
+        }
+
+        if (! in_array($action, ['schedule', 'assign', 'dispatch', 'fail', 'deliver', 'cancel', 'payment'], true)) {
+            throw ValidationException::withMessages([
+                'action' => 'This delivery action is not connected yet.',
+            ]);
+        }
+
+        Validator::make($input, [
+            'request_key' => ['required', 'uuid'],
+            'version' => ['required', 'string', 'size:64', 'regex:/\A[a-fA-F0-9]{64}\z/'],
+            'reason' => ['nullable', 'string', 'max:500'],
+            'scheduled_at' => ['required_if:action,schedule', 'nullable', 'date_format:Y-m-d\TH:i:sP'],
+            'assigned_to' => ['required_if:action,assign', 'nullable', 'integer', 'min:1'],
+            'recipient_name' => ['required_if:action,deliver', 'nullable', 'string', 'max:120'],
+            'payment_method' => ['required_if:action,payment', 'in:Cash,Bank Transfer,GCash'],
+            'payment_amount' => ['required_if:action,payment', 'string', 'regex:/\A\d{1,10}(?:\.\d{1,2})?\z/'],
+            'payment_reference' => ['nullable', 'string', 'max:100'],
+            'proof' => ['required_if:action,deliver', 'required_if:payment_method,Bank Transfer,GCash', 'nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ])->validate();
+
+        $reason = trim($input['reason'] ?? '');
+
+        if ($reason === '' && $action !== 'dispatch') {
+            throw ValidationException::withMessages([
+                'reason' => 'Enter the required remarks.',
+            ]);
+        }
+
+        $proofHash = null;
+        if ($action === 'deliver') {
+            if (trim($input['recipient_name']) === '') {
+                throw ValidationException::withMessages([
+                    'recipient_name' => 'Enter the actual recipient name.',
+                ]);
+            }
+        }
+        if (isset($input['proof']) && in_array($action, ['deliver', 'payment'], true)) {
+            // Inspect actual bytes as well as the upload's reported MIME type.
+            $proofPath = $input['proof']->getRealPath();
+            $image = $proofPath ? @getimagesize($proofPath) : false;
+            if (
+                $image === false
+                || ! in_array($image['mime'] ?? '', [
+                    'image/jpeg', 'image/png', 'image/webp',
+                ], true)
+                || ($image[0] ?? 0) < 1
+                || ($image[1] ?? 0) < 1
+            ) {
+                throw ValidationException::withMessages([
+                    'proof' => 'Select a valid JPEG, PNG or WebP image.',
+                ]);
+            }
+
+            $proofHash = hash_file('sha256', $proofPath);
+            if ($proofHash === false) {
+                throw ValidationException::withMessages(['proof' => 'Unable to read proof image.']);
+            }
+        }
+
+        $payload = [
+            'delivery_id' => $delivery->id,
+            'actor_id' => $actor->id,
+            'action' => $action,
+            'reason' => $reason,
+            'scheduled_at' => $input['scheduled_at'] ?? null,
+            'recipient_name' => $action === 'deliver' ? trim($input['recipient_name']) : null,
+            'proof_hash' => $proofHash,
+            'assigned_to' => isset($input['assigned_to'])
+                ? (int) $input['assigned_to']
+                : null,
+        ];
+
+        if ($action === 'payment') {
+            $payload['payment'] = [$input['payment_method'], $input['payment_amount'], trim($input['payment_reference'] ?? '')];
+        }
+
+        $hash = hash(
+            'sha256',
+            json_encode($payload, JSON_THROW_ON_ERROR)
+        );
+
+        return [$reason, $hash];
+    }
+
+    /** Check the version and both statuses while the delivery and order are locked. */
+    private function checkTransition(Delivery $locked, Order $order, User $actor, string $action, array $input): void
+    {
+        $current = $this->row($locked, $actor);
+
+        if (! hash_equals($current['version'], $input['version'])) {
+            throw ValidationException::withMessages([
+                'version' => 'Delivery changed. Refresh and try again.',
+            ]);
+        }
+
+        $allowedStates = match ($action) {
+            'schedule', 'assign' => [
+                'Pending', 'Scheduled', 'Assigned', 'Rescheduled', 'Failed',
+            ],
+            'dispatch' => ['Assigned', 'Scheduled', 'Rescheduled', 'Failed'],
+            'payment' => ['Delivered'],
+            'cancel' => ['Pending', 'Scheduled', 'Assigned', 'Rescheduled', 'Failed'],
+            'fail', 'deliver' => ['Out for Delivery'],
+        };
+
+        $validOrderStatus = $order->status === 'Ready for Delivery';
+
+        if (
+            $locked->status === 'Failed'
+            && in_array($action, ['schedule', 'assign', 'cancel', 'dispatch'], true)
+        ) {
+            $validOrderStatus = in_array(
+                $order->status,
+                ['Ready for Delivery', 'Out for Delivery'],
+                true
+            );
+        }
+
+        if (in_array($action, ['fail', 'deliver'], true)) {
+            $validOrderStatus = $order->status === 'Out for Delivery';
+        }
+
+        if ($action === 'payment') {
+            $validOrderStatus = $actor->role === User::ROLE_DELIVERY && $order->status === 'Delivered' && $order->stocked_out;
+        }
+
+        if (
+            $order->method !== 'Delivery'
+            || ! in_array($locked->status, $allowedStates, true)
+            || ! $validOrderStatus
+            || ($action !== 'payment' && $order->stocked_out)
+        ) {
+            throw ValidationException::withMessages([
+                'action' => 'This action is unavailable for the current delivery.',
+            ]);
+        }
+    }
+
+    /** Set a future schedule and reopen the order after a failed attempt. */
+    private function scheduleDelivery(Delivery $locked, Order $order, array $input, User $actor, string $reason): void
+    {
+        $schedule = CarbonImmutable::parse($input['scheduled_at'])
+            ->utc();
+
+        if (
+            ! $schedule->isFuture()
+            || $locked->scheduled_at?->equalTo($schedule)
+        ) {
+            throw ValidationException::withMessages([
+                'scheduled_at' => 'Choose a different future schedule.',
+            ]);
+        }
+
+        $rescheduled = $locked->scheduled_at !== null
+            || $locked->status === 'Failed';
+
+        $locked->scheduled_at = $schedule;
+        if ($rescheduled) {
+            $locked->status = 'Rescheduled';
+        } elseif ($locked->assigned_to) {
+            $locked->status = 'Assigned';
+        } else {
+            $locked->status = 'Scheduled';
+        }
+
+        if ($order->status === 'Out for Delivery') {
+            $order->status = 'Ready for Delivery';
+            $order->save();
+
+            $order->histories()->create([
+                'status' => $order->status,
+                'note' => 'Failed delivery rescheduled. '.$reason,
+                'actor_id' => $actor->id,
+                'actor_name' => $actor->name,
+            ]);
+        }
+    }
+
+    /** Assign an active driver without clearing a previous failure. */
+    private function assignDriver(Delivery $locked, array $input): void
+    {
+        $person = User::query()
+            ->lockForUpdate()
+            ->find($input['assigned_to']);
+
+        if (
+            ! $person
+            || ! $person->is_active
+            || $person->role !== User::ROLE_DELIVERY
+            || (int) $locked->assigned_to === (int) $person->id
+        ) {
+            throw ValidationException::withMessages([
+                'assigned_to' => 'Choose different, active delivery personnel.',
+            ]);
+        }
+
+        $locked->assigned_to = $person->id;
+
+        if ($locked->status !== 'Failed') {
+            $locked->status = 'Assigned';
+        }
+    }
+
+    /** Dispatch the order and return the note used in both histories. */
+    private function dispatchDelivery(Delivery $locked, Order $order, User $actor, string $reason): string
+    {
+        $person = User::query()
+            ->lockForUpdate()
+            ->find($locked->assigned_to);
+
+        if (
+            ! in_array(
+                $locked->status,
+                ['Assigned', 'Scheduled', 'Rescheduled', 'Failed'],
+                true
+            )
+            || ! $person
+            || ! $person->is_active
+            || $person->role !== User::ROLE_DELIVERY
+            || $order->stocked_out
+        ) {
+            throw ValidationException::withMessages([
+                'action' => 'Starting delivery requires active assigned personnel and an outstanding order.',
+            ]);
+        }
+
+        $locked->status = 'Out for Delivery';
+        $locked->dispatched_at = now();
+
+        $order->status = 'Out for Delivery';
+        $order->save();
+
+        $reason = $reason !== ''
+            ? $reason
+            : 'Order handed to assigned delivery personnel.';
+
+        $order->histories()->create([
+            'status' => $order->status,
+            'note' => $reason,
+            'actor_id' => $actor->id,
+            'actor_name' => $actor->name,
+        ]);
+
+        return $reason;
+    }
+
+    /** Save the original and updated delivery details with the request key. */
+    private function recordDeliveryHistory(Delivery $locked, array $input, string $hash, string $action, string $reason, User $actor, array $before): void
+    {
+        DeliveryHistory::create([
+            'delivery_id' => $locked->id,
+            'request_key' => $input['request_key'],
+            'request_hash' => $hash,
+            'action' => $action,
+            'status' => $locked->status,
+            'note' => $reason,
+            'actor_id' => $actor->id,
+            'actor_name' => $actor->name,
+            'metadata' => [
+                'before' => $before,
+                'after' => [
+                    'scheduled_at' => $locked->scheduled_at?->toIso8601String(),
+                    'assigned_to' => $locked->assigned_to,
+                ],
+            ],
+        ]);
     }
 }

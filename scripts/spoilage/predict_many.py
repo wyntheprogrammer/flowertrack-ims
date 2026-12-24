@@ -7,6 +7,7 @@ from predict import predict
 
 
 def predict_many(items):
+    """Keep successful forecasts when another flower fails."""
     results = {}
     for item in items:
         key = str(item["key"])
@@ -21,7 +22,9 @@ def predict_many(items):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(predict_many(json.load(sys.stdin)["items"]), allow_nan=False))
+        request = json.load(sys.stdin)
+        response = predict_many(request["items"])
+        print(json.dumps(response, allow_nan=False))
     except Exception as error:
         print(json.dumps({"status": "Error", "message": str(error)}))
         sys.exit(1)

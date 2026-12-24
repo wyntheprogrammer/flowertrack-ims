@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,82 +29,12 @@ class AuditTrailController extends Controller
     {
         $this->authorizeAdmin($request);
 
-        $filters = $request->validate([
-            'page' => ['nullable', 'integer', 'min:1'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'search' => ['nullable', 'string', 'max:200'],
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'module' => ['nullable', 'string', 'max:80'],
-            'action' => ['nullable', 'string', 'max:100'],
-            'actor' => ['nullable', 'integer', 'min:1'],
-            'result' => ['nullable', Rule::in(['Success', 'Failed'])],
-            'sort' => ['nullable', Rule::in([
-                'created_at',
-                'actor_name',
-                'module',
-                'action',
-                'record_code',
-                'result',
-            ])],
-            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-            'export' => ['nullable', 'boolean'],
-        ]);
+        $filters = $this->validatedFilters($request);
 
         $query = AuditEvent::query();
         $total = AuditEvent::query()->count();
 
-        foreach (['module', 'action', 'result'] as $field) {
-            if (! empty($filters[$field])) {
-                $query->where($field, $filters[$field]);
-            }
-        }
-
-        if (! empty($filters['actor'])) {
-            $query->where('actor_id', $filters['actor']);
-        }
-
-        // Convert Philippine calendar dates to UTC query boundaries.
-        if (! empty($filters['from'])) {
-            $query->where(
-                'created_at',
-                '>=',
-                CarbonImmutable::parse(
-                    $filters['from'],
-                    'Asia/Manila'
-                )->startOfDay()->utc()
-            );
-        }
-
-        if (! empty($filters['to'])) {
-            $query->where(
-                'created_at',
-                '<',
-                CarbonImmutable::parse(
-                    $filters['to'],
-                    'Asia/Manila'
-                )->startOfDay()->addDay()->utc()
-            );
-        }
-
-        if (! empty($filters['search'])) {
-            $keyword = '%'.$filters['search'].'%';
-
-            $query->where(function ($search) use ($keyword) {
-                foreach ([
-                    'actor_name',
-                    'actor_role',
-                    'module',
-                    'action',
-                    'record_code',
-                    'result',
-                    'description',
-                    'ip_address',
-                ] as $column) {
-                    $search->orWhere($column, 'like', $keyword);
-                }
-            });
-        }
+        $this->applyFilters($query, $filters);
 
         $filtered = (clone $query)->count();
 
@@ -243,5 +174,89 @@ class AuditTrailController extends Controller
                 && ! $user->must_change_password,
             403
         );
+    }
+
+    /** Validate filters and restrict sorting to supported columns. */
+    private function validatedFilters(Request $request): array
+    {
+        $filters = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'search' => ['nullable', 'string', 'max:200'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'module' => ['nullable', 'string', 'max:80'],
+            'action' => ['nullable', 'string', 'max:100'],
+            'actor' => ['nullable', 'integer', 'min:1'],
+            'result' => ['nullable', Rule::in(['Success', 'Failed'])],
+            'sort' => ['nullable', Rule::in([
+                'created_at',
+                'actor_name',
+                'module',
+                'action',
+                'record_code',
+                'result',
+            ])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'export' => ['nullable', 'boolean'],
+        ]);
+
+        return $filters;
+    }
+
+    /** Apply actor, date and text filters to the same query used for export. */
+    private function applyFilters(Builder $query, array $filters): void
+    {
+        foreach (['module', 'action', 'result'] as $field) {
+            if (! empty($filters[$field])) {
+                $query->where($field, $filters[$field]);
+            }
+        }
+
+        if (! empty($filters['actor'])) {
+            $query->where('actor_id', $filters['actor']);
+        }
+
+        // Convert Philippine calendar dates to UTC query boundaries.
+        if (! empty($filters['from'])) {
+            $query->where(
+                'created_at',
+                '>=',
+                CarbonImmutable::parse(
+                    $filters['from'],
+                    'Asia/Manila'
+                )->startOfDay()->utc()
+            );
+        }
+
+        if (! empty($filters['to'])) {
+            $query->where(
+                'created_at',
+                '<',
+                CarbonImmutable::parse(
+                    $filters['to'],
+                    'Asia/Manila'
+                )->startOfDay()->addDay()->utc()
+            );
+        }
+
+        if (! empty($filters['search'])) {
+            $keyword = '%'.$filters['search'].'%';
+
+            $query->where(function ($search) use ($keyword) {
+                foreach ([
+                    'actor_name',
+                    'actor_role',
+                    'module',
+                    'action',
+                    'record_code',
+                    'result',
+                    'description',
+                    'ip_address',
+                ] as $column) {
+                    $search->orWhere($column, 'like', $keyword);
+                }
+            });
+        }
     }
 }

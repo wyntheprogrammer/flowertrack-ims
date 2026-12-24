@@ -1,3 +1,4 @@
+import { escapeHtml, newRequestKey } from './table-helpers';
 import { Modal } from 'bootstrap';
 import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
@@ -6,25 +7,19 @@ import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
    SHARED TEXT, NUMBER AND LOCAL-DATE HELPERS
 ================================================== */
 
-const escapeHTML = (value) => String(value ?? '').replace(
-    /[&<>"']/g,
-    (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    })[character]
-);
-
 const number = (value) => Number(value).toLocaleString();
 const movementQuantity = (value) => (value > 0 ? '+' : '') + number(value);
 
 const today = () => {
     const parts = Object.fromEntries(
         new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
-        }).formatToParts(new Date()).map(({ type, value }) => [type, value])
+            timeZone: 'Asia/Manila',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        })
+            .formatToParts(new Date())
+            .map(({ type, value }) => [type, value]),
     );
     return `${parts.year}-${parts.month}-${parts.day}`;
 };
@@ -48,18 +43,27 @@ class InventoryModel {
     ================================================== */
 
     hydrate(data) {
-        if (!data || !Array.isArray(data.flowers) || !Array.isArray(data.batches)) throw new Error('Invalid inventory response.');
+        if (!data || !Array.isArray(data.flowers) || !Array.isArray(data.batches))
+            throw new Error('Invalid inventory response.');
         for (const flower of data.flowers) {
-            if (!Number.isSafeInteger(Number(flower.id)) || Number(flower.id) < 1
-                || !['Stem', 'Bouquet'].includes(flower.baseUnit)
-                || !Number.isSafeInteger(Number(flower.reserved)) || Number(flower.reserved) < 0) {
+            if (
+                !Number.isSafeInteger(Number(flower.id)) ||
+                Number(flower.id) < 1 ||
+                !['Stem', 'Bouquet'].includes(flower.baseUnit) ||
+                !Number.isSafeInteger(Number(flower.reserved)) ||
+                Number(flower.reserved) < 0
+            ) {
                 throw new Error('Invalid flower balance received.');
             }
         }
         for (const batch of data.batches) {
-            if (!Number.isSafeInteger(Number(batch.dbId)) || Number(batch.dbId) < 1
-                || !Number.isSafeInteger(Number(batch.remaining)) || Number(batch.remaining) < 0
-                || Number(batch.remaining) > Number(batch.initial)) {
+            if (
+                !Number.isSafeInteger(Number(batch.dbId)) ||
+                Number(batch.dbId) < 1 ||
+                !Number.isSafeInteger(Number(batch.remaining)) ||
+                Number(batch.remaining) < 0 ||
+                Number(batch.remaining) > Number(batch.initial)
+            ) {
                 throw new Error('Invalid batch balance received.');
             }
         }
@@ -71,44 +75,60 @@ class InventoryModel {
        FLOWER
     ================================================== */
 
-    flower(code) { return this.flowers.find(flower => flower.code === code); }
+    flower(code) {
+        return this.flowers.find((flower) => flower.code === code);
+    }
     /* ==================================================
        BATCHES FOR
     ================================================== */
 
-    batchesFor(code) { return this.batches.filter(batch => batch.flower === code); }
+    batchesFor(code) {
+        return this.batches.filter((batch) => batch.flower === code);
+    }
     /* ==================================================
        ON HAND
     ================================================== */
 
     onHand(code) {
-        return this.batchesFor(code).filter(batch => !batch.spoiled)
-            .reduce((sum, batch) => sum + Number(batch.remaining), 0);
+        let quantity = 0;
+        for (const batch of this.batchesFor(code)) {
+            if (!batch.spoiled) quantity += Number(batch.remaining);
+        }
+        return quantity;
     }
     /* ==================================================
        RESERVED
     ================================================== */
 
-    reserved(code) { return Number(this.flower(code)?.reserved || 0); }
+    reserved(code) {
+        return Number(this.flower(code)?.reserved || 0);
+    }
     /* ==================================================
        AVAILABLE
     ================================================== */
 
-    available(code) { return this.onHand(code) - this.reserved(code); }
+    available(code) {
+        return this.onHand(code) - this.reserved(code);
+    }
     /* ==================================================
        STATUS
     ================================================== */
 
     status(code) {
         const available = this.available(code);
-        return available <= 0 ? 'Out of Stock'
-            : available < this.flower(code).minimum ? 'Low Stock' : 'Normal';
+        return available <= 0
+            ? 'Out of Stock'
+            : available < this.flower(code).minimum
+              ? 'Low Stock'
+              : 'Normal';
     }
     /* ==================================================
        UNIT LABEL
     ================================================== */
 
-    unitLabel(code) { return this.flower(code)?.baseUnit === 'Bouquet' ? 'bouquets' : 'stems'; }
+    unitLabel(code) {
+        return this.flower(code)?.baseUnit === 'Bouquet' ? 'bouquets' : 'stems';
+    }
 
     /* ==================================================
        ALLOCATION
@@ -119,7 +139,10 @@ class InventoryModel {
             throw new Error('Enter a positive whole-number quantity in the item base unit.');
         }
         const batches = this.batchesFor(code)
-            .filter(batch => !batch.spoiled && batch.remaining > 0 && (!selectedBatch || batch.id === selectedBatch))
+            .filter(
+                (batch) =>
+                    !batch.spoiled && batch.remaining > 0 && (!selectedBatch || batch.id === selectedBatch),
+            )
             .sort((a, b) => a.received.localeCompare(b.received) || a.dbId - b.dbId);
         let pending = quantity;
         const result = [];
@@ -129,9 +152,12 @@ class InventoryModel {
             pending -= amount;
             if (!pending) break;
         }
-        if (pending) throw new Error(selectedBatch
-            ? 'Selected batch has insufficient stock. Use FIFO to split across batches.'
-            : 'Insufficient physical stock.');
+        if (pending)
+            throw new Error(
+                selectedBatch
+                    ? 'Selected batch has insufficient stock. Use FIFO to split across batches.'
+                    : 'Insufficient physical stock.',
+            );
         return result;
     }
 }
@@ -164,12 +190,8 @@ const InventoryUI = {
 
         this.formModal = Modal.getOrCreateInstance(this.el('stockInModal'));
         this.outModal = Modal.getOrCreateInstance(this.el('stockOutModal'));
-        this.detailModal = Modal.getOrCreateInstance(
-            this.el('inventoryDetailModal')
-        );
-        this.unitModal = Modal.getOrCreateInstance(
-            this.el('inventoryUnitModal')
-        );
+        this.detailModal = Modal.getOrCreateInstance(this.el('inventoryDetailModal'));
+        this.unitModal = Modal.getOrCreateInstance(this.el('inventoryUnitModal'));
 
         const options = {
             pageLength: 5,
@@ -181,14 +203,14 @@ const InventoryUI = {
                 topStart: null,
                 topEnd: null,
                 bottomStart: 'info',
-                bottomEnd: 'paging'
+                bottomEnd: 'paging',
             },
             language: {
                 emptyTable: 'No inventory records.',
                 zeroRecords: 'No matching records found.',
                 info: 'Showing _START_ to _END_ of _TOTAL_ entries',
-                infoEmpty: 'Showing 0 entries'
-            }
+                infoEmpty: 'Showing 0 entries',
+            },
         };
 
         this.tables.inventory = new DataTable('#inventoryTable', {
@@ -197,15 +219,15 @@ const InventoryUI = {
             columnDefs: [
                 {
                     targets: [1, 2, 3, 4, 5, 6],
-                    className: 'dt-head-center dt-body-center'
+                    className: 'dt-head-center dt-body-center',
                 },
                 {
                     targets: 7,
                     orderable: false,
                     searchable: false,
-                    className: 'dt-head-center dt-body-center'
-                }
-            ]
+                    className: 'dt-head-center dt-body-center',
+                },
+            ],
         });
 
         this.tables.history = new DataTable('#inventoryHistoryTable', {
@@ -220,9 +242,9 @@ const InventoryUI = {
                     targets: 3,
                     className: 'dt-head-right dt-body-right',
                     type: 'num',
-                    render: (value, type) => type === 'display' ? movementQuantity(value) : value
-                }
-            ]
+                    render: (value, type) => (type === 'display' ? movementQuantity(value) : value),
+                },
+            ],
         });
 
         for (const table of Object.values(this.tables)) {
@@ -231,7 +253,10 @@ const InventoryUI = {
             scroller.className = 'inv-table-scroll';
             scroller.tabIndex = 0;
             scroller.setAttribute('role', 'region');
-            scroller.setAttribute('aria-labelledby', tableNode.closest('[role="tabpanel"]').getAttribute('aria-labelledby'));
+            scroller.setAttribute(
+                'aria-labelledby',
+                tableNode.closest('[role="tabpanel"]').getAttribute('aria-labelledby'),
+            );
             tableNode.before(scroller);
             scroller.append(tableNode);
 
@@ -256,22 +281,22 @@ const InventoryUI = {
     bindEvents() {
         this.el('openStockIn').addEventListener('click', () => this.openIn());
         this.el('openStockOut').addEventListener('click', () => this.openOut());
-        ['input', 'search'].forEach(event => {
+        ['input', 'search'].forEach((event) => {
             this.el('inventorySearch').addEventListener(event, () => {
                 clearTimeout(this.searchTimer);
                 if (this.active === 'history') this.searchTimer = setTimeout(() => this.search(), 300);
                 else this.search();
             });
         });
-        this.el('inventoryPageLength').addEventListener('change', event => {
+        this.el('inventoryPageLength').addEventListener('change', (event) => {
             const length = Number(event.target.value);
             if ([5, 10, 25, 50].includes(length)) this.tables[this.active].page.len(length).draw();
         });
-        document.querySelectorAll('[data-inventory-tab]').forEach(button => {
+        document.querySelectorAll('[data-inventory-tab]').forEach((button) => {
             button.addEventListener('click', () => {
                 clearTimeout(this.searchTimer);
                 this.active = button.dataset.inventoryTab;
-                document.querySelectorAll('[data-inventory-tab]').forEach(tab => {
+                document.querySelectorAll('[data-inventory-tab]').forEach((tab) => {
                     const selected = tab === button;
                     tab.classList.toggle('active', selected);
                     tab.setAttribute('aria-selected', String(selected));
@@ -283,44 +308,48 @@ const InventoryUI = {
                 this.tables[this.active].columns.adjust();
             });
         });
-        this.el('inventoryPage').addEventListener('click', event => {
+        this.el('inventoryPage').addEventListener('click', (event) => {
             const button = event.target.closest('[data-inventory-action]');
             if (!button || button.disabled || !this.ready || this.busy) return;
             if (button.dataset.inventoryAction === 'details') this.details(button.dataset.code);
             if (button.dataset.inventoryAction === 'units') this.openUnits(button.dataset.code);
         });
-        this.el('inventoryDetailContent').addEventListener('click', event => {
+        this.el('inventoryDetailContent').addEventListener('click', (event) => {
             const button = event.target.closest('[data-edit-receipt]');
             if (!button || button.disabled || this.busy) return;
-            this.el('inventoryDetailModal').addEventListener('hidden.bs.modal', () => {
-                this.openIn(button.dataset.editReceipt);
-            }, { once: true });
+            this.el('inventoryDetailModal').addEventListener(
+                'hidden.bs.modal',
+                () => {
+                    this.openIn(button.dataset.editReceipt);
+                },
+                { once: true },
+            );
             this.detailModal.hide();
         });
-        this.el('stockInForm').addEventListener('submit', event => {
+        this.el('stockInForm').addEventListener('submit', (event) => {
             event.preventDefault();
             this.saveIn();
         });
-        this.el('stockOutForm').addEventListener('submit', event => {
+        this.el('stockOutForm').addEventListener('submit', (event) => {
             event.preventDefault();
             this.saveOut();
         });
-        this.el('inventoryUnitForm').addEventListener('submit', event => {
+        this.el('inventoryUnitForm').addEventListener('submit', (event) => {
             event.preventDefault();
             this.saveUnits();
         });
         this.el('inFlower').addEventListener('change', () => this.fillUnits());
-        ['inStemsPerBouquet', 'inQuantity', 'inUnit'].forEach(id => {
+        ['inStemsPerBouquet', 'inQuantity', 'inUnit'].forEach((id) => {
             this.el(id).addEventListener('input', () => this.inPreview());
         });
-        ['outFlower', 'outReason', 'outOverride'].forEach(id => {
+        ['outFlower', 'outReason', 'outOverride'].forEach((id) => {
             this.el(id).addEventListener('change', () => this.syncOut());
         });
-        ['outQuantity', 'outBatch'].forEach(id => {
+        ['outQuantity', 'outBatch'].forEach((id) => {
             this.el(id).addEventListener('input', () => this.outPreview());
         });
-        ['stockInModal', 'stockOutModal', 'inventoryUnitModal'].forEach(id => {
-            this.el(id).addEventListener('hide.bs.modal', event => {
+        ['stockInModal', 'stockOutModal', 'inventoryUnitModal'].forEach((id) => {
+            this.el(id).addEventListener('hide.bs.modal', (event) => {
                 if (this.busy && !this.committed) event.preventDefault();
             });
         });
@@ -347,12 +376,12 @@ const InventoryUI = {
             Available: 'normal',
             'Partially Used': 'low',
             Depleted: 'empty',
-            Spoiled: 'empty'
+            Spoiled: 'empty',
         }[status];
 
         return `
             <span class="inv-badge ${style}">
-                ${escapeHTML(status)}
+                ${escapeHtml(status)}
             </span>
         `;
     },
@@ -371,8 +400,8 @@ const InventoryUI = {
                         <i class="bi bi-flower1" aria-hidden="true"></i>
                     </span>
                     <div>
-                        <strong>${escapeHTML(flower.name)}</strong>
-                        <small>${escapeHTML(flower.code)} · ${escapeHTML(flower.category)} · ${escapeHTML(flower.baseUnit)}${flower.status === 'Inactive' ? ' · Inactive' : ''}</small>
+                        <strong>${escapeHtml(flower.name)}</strong>
+                        <small>${escapeHtml(flower.code)} · ${escapeHtml(flower.category)} · ${escapeHtml(flower.baseUnit)}${flower.status === 'Inactive' ? ' · Inactive' : ''}</small>
                     </div>
                 </div>
             `,
@@ -380,9 +409,7 @@ const InventoryUI = {
             model.reserved(flower.code),
             model.available(flower.code),
             flower.minimum,
-            model.batchesFor(flower.code).filter(
-                (batch) => !batch.spoiled && batch.remaining > 0
-            ).length,
+            model.batchesFor(flower.code).filter((batch) => !batch.spoiled && batch.remaining > 0).length,
             this.badge(model.status(flower.code)),
             `
                 <div class="inv-actions">
@@ -391,7 +418,7 @@ const InventoryUI = {
                             data-inventory-action="details"
                             data-code="${flower.code}"
                             title="View batches"
-                            aria-label="View ${escapeHTML(flower.name)} batches">
+                            aria-label="View ${escapeHtml(flower.name)} batches">
                         <i class="bi bi-eye"></i>
                     </button>
 
@@ -401,26 +428,30 @@ const InventoryUI = {
                             data-inventory-action="units"
                             data-code="${flower.code}"
                             title="Configure units"
-                            aria-label="Configure ${escapeHTML(flower.name)} units">
+                            aria-label="Configure ${escapeHtml(flower.name)} units">
                         <i class="bi bi-sliders"></i>
                     </button>
                 </div>
-            `
+            `,
         ]);
 
         this.tables.inventory.clear().rows.add(inventoryRows).draw(false);
 
-        const total = (method) => ['Stem', 'Bouquet'].map((unit) => {
-            const quantity = model.flowers.filter((flower) => flower.baseUnit === unit)
-                .reduce((sum, flower) => sum + model[method](flower.code), 0);
-            return `${number(quantity)} ${unit === 'Bouquet' ? 'bouquets' : 'stems'}`;
-        }).join(' / ');
+        const total = (method) =>
+            ['Stem', 'Bouquet']
+                .map((unit) => {
+                    const quantity = model.flowers
+                        .filter((flower) => flower.baseUnit === unit)
+                        .reduce((sum, flower) => sum + model[method](flower.code), 0);
+                    return `${number(quantity)} ${unit === 'Bouquet' ? 'bouquets' : 'stems'}`;
+                })
+                .join(' / ');
         this.el('totalOnHand').textContent = total('onHand');
         this.el('totalReserved').textContent = total('reserved');
         this.el('totalAvailable').textContent = total('available');
 
         this.el('totalStockAlerts').textContent = model.flowers.filter(
-            (flower) => model.status(flower.code) !== 'Normal'
+            (flower) => model.status(flower.code) !== 'Normal',
         ).length;
 
         this.search();
@@ -431,14 +462,13 @@ const InventoryUI = {
     ================================================== */
 
     search() {
-        this.tables[this.active].search(
-            this.el('inventorySearch').value.trim(),
-            {
+        this.tables[this.active]
+            .search(this.el('inventorySearch').value.trim(), {
                 regex: false,
                 smart: true,
-                caseInsensitive: true
-            }
-        ).draw();
+                caseInsensitive: true,
+            })
+            .draw();
     },
 
     /* ==================================================
@@ -446,8 +476,12 @@ const InventoryUI = {
     ================================================== */
 
     flowerOptions(activeOnly = false) {
-        return this.model.flowers.filter(flower => !activeOnly || flower.status === 'Active')
-            .map(flower => `<option value="${escapeHTML(flower.code)}">${escapeHTML(flower.name)} — ${escapeHTML(flower.code)} (${flower.baseUnit})${flower.status === 'Inactive' ? ' · Inactive' : ''}</option>`)
+        return this.model.flowers
+            .filter((flower) => !activeOnly || flower.status === 'Active')
+            .map(
+                (flower) =>
+                    `<option value="${escapeHtml(flower.code)}">${escapeHtml(flower.name)} — ${escapeHtml(flower.code)} (${flower.baseUnit})${flower.status === 'Inactive' ? ' · Inactive' : ''}</option>`,
+            )
             .join('');
     },
 
@@ -457,7 +491,7 @@ const InventoryUI = {
 
     openIn(id = '') {
         if (!this.ready || this.busy) return;
-        const batch = id ? this.model.batches.find(item => item.id === id) : null;
+        const batch = id ? this.model.batches.find((item) => item.id === id) : null;
         if (id && !batch) return;
         if (batch?.spoiled) {
             this.notice('A spoiled batch cannot be corrected from this screen.');
@@ -471,7 +505,7 @@ const InventoryUI = {
             this.notice('Add or activate a flower in Flower Management before receiving stock.');
             return;
         }
-        this.requestKeys.stockIn = this.newRequestKey();
+        this.requestKeys.stockIn = newRequestKey();
         this.el('stockInTitle').textContent = batch ? 'Edit Stock-In' : 'Stock-In';
         this.el('stockInDescription').textContent = batch
             ? 'Inventory History records the change in stock as a Receipt Correction.'
@@ -486,7 +520,7 @@ const InventoryUI = {
         const storage = this.el('inStorage');
         storage.querySelector('[data-saved-storage]')?.remove();
         const savedStorage = batch?.storage_condition || '';
-        if (savedStorage && !Array.from(storage.options).some(option => option.value === savedStorage)) {
+        if (savedStorage && !Array.from(storage.options).some((option) => option.value === savedStorage)) {
             const option = new Option(savedStorage, savedStorage);
             option.dataset.savedStorage = 'true';
             storage.add(option);
@@ -513,13 +547,15 @@ const InventoryUI = {
             units[batch.unit] = batch.factor;
         }
 
-        this.el('inUnit').innerHTML = Object.entries(units).map(
-            ([unit, factor]) => `
+        this.el('inUnit').innerHTML = Object.entries(units)
+            .map(
+                ([unit, factor]) => `
                 <option value="${unit}" data-factor="${factor}">
                     ${unit} (${factor} ${this.model.unitLabel(flower.code)})
                 </option>
-            `
-        ).join('');
+            `,
+            )
+            .join('');
 
         this.el('inUnit').value = batch?.unit ?? flower.baseUnit;
         const bouquet = flower.baseUnit === 'Bouquet';
@@ -535,14 +571,16 @@ const InventoryUI = {
     ================================================== */
 
     inPreview() {
-        const total = Number(this.el('inQuantity').value) *
+        const total =
+            Number(this.el('inQuantity').value) *
             Number(this.el('inUnit').selectedOptions[0]?.dataset.factor ?? 1);
 
         const flower = this.model.flower(this.el('inFlower').value);
         const bouquetCount = Number(this.el('inStemsPerBouquet').value);
-        this.el('inConversion').textContent = flower.baseUnit === 'Bouquet'
-            ? `${number(total || 0)} bouquets will be recorded. Each contains ${number(bouquetCount || 0)} Stems (${number((total || 0) * (bouquetCount || 0))} Stem-equivalent units).`
-            : `${number(total || 0)} ${this.model.unitLabel(flower.code)} will be recorded.`;
+        this.el('inConversion').textContent =
+            flower.baseUnit === 'Bouquet'
+                ? `${number(total || 0)} bouquets will be recorded. Each contains ${number(bouquetCount || 0)} Stems (${number((total || 0) * (bouquetCount || 0))} Stem-equivalent units).`
+                : `${number(total || 0)} ${this.model.unitLabel(flower.code)} will be recorded.`;
     },
 
     /* ==================================================
@@ -558,7 +596,7 @@ const InventoryUI = {
             this.notice('No catalog records are available. Add a flower first.');
             return;
         }
-        this.requestKeys.stockOut = this.newRequestKey();
+        this.requestKeys.stockOut = newRequestKey();
         this.syncOut();
         this.outModal.show();
     },
@@ -574,21 +612,26 @@ const InventoryUI = {
         this.el('outQuantity').readOnly = false;
         const code = this.el('outFlower').value;
         const previous = this.el('outBatch').value;
-        this.el('outBatch').innerHTML = this.model.batchesFor(code)
-            .filter(batch => !batch.spoiled && batch.remaining > 0)
-            .map(batch => `<option value="${escapeHTML(batch.id)}">${escapeHTML(batch.id)} · ${batch.received} · ${number(batch.remaining)} ${this.model.unitLabel(code)}</option>`)
+        this.el('outBatch').innerHTML = this.model
+            .batchesFor(code)
+            .filter((batch) => !batch.spoiled && batch.remaining > 0)
+            .map(
+                (batch) =>
+                    `<option value="${escapeHtml(batch.id)}">${escapeHtml(batch.id)} · ${batch.received} · ${number(batch.remaining)} ${this.model.unitLabel(code)}</option>`,
+            )
             .join('');
-        if ([...this.el('outBatch').options].some(option => option.value === previous)) {
+        if ([...this.el('outBatch').options].some((option) => option.value === previous)) {
             this.el('outBatch').value = previous;
         }
         const override = this.el('outOverride').checked;
         this.el('outBatchGroup').classList.toggle('d-none', !override);
         this.el('outBatch').required = override;
         this.el('outRemarks').required = override || this.el('outReason').value === 'Spoilage';
-        this.el('outBalance').textContent = `${number(this.model.onHand(code))} on hand · `
-            + `${number(this.model.reserved(code))} reserved · ${number(this.model.available(code))} available.`;
-        this.el('outStemEquivalent').hidden = this.model.flower(code).baseUnit !== 'Bouquet'
-            || this.el('outReason').value !== 'Spoilage';
+        this.el('outBalance').textContent =
+            `${number(this.model.onHand(code))} on hand · ` +
+            `${number(this.model.reserved(code))} reserved · ${number(this.model.available(code))} available.`;
+        this.el('outStemEquivalent').hidden =
+            this.model.flower(code).baseUnit !== 'Bouquet' || this.el('outReason').value !== 'Spoilage';
         this.outPreview();
     },
 
@@ -614,22 +657,24 @@ const InventoryUI = {
         const data = this.outData();
 
         try {
-            const plan = this.model.allocation(
-                data.flower,
-                data.quantity,
-                data.batch
-            );
+            const plan = this.model.allocation(data.flower, data.quantity, data.batch);
 
-            this.el('outAllocation').textContent = plan.map(
-                ({ batch, amount }) =>
-                    `${batch.id}: ${number(amount)} ${this.model.unitLabel(batch.flower)}`
-            ).join(' · ');
+            this.el('outAllocation').textContent = plan
+                .map(
+                    ({ batch, amount }) =>
+                        `${batch.id}: ${number(amount)} ${this.model.unitLabel(batch.flower)}`,
+                )
+                .join(' · ');
             if (!this.el('outStemEquivalent').hidden) {
-                const equivalent = plan.reduce((sum, { batch, amount }) =>
-                    sum + amount * Number(batch.stemsPerBouquet || 0), 0);
-                this.el('outStemEquivalent').textContent = equivalent > 0
-                    ? `Training observation: ${number(equivalent)} Stem equivalents will be marked as spoiled. Physical Stem inventory will not be deducted again.`
-                    : 'Select Bouquet batches with a saved Stems per Bouquet value to preview the training conversion.';
+                // The conversion belongs to each receipt, so different batches can have different sizes.
+                let equivalent = 0;
+                for (const { batch, amount } of plan) {
+                    equivalent += amount * Number(batch.stemsPerBouquet || 0);
+                }
+                this.el('outStemEquivalent').textContent =
+                    equivalent > 0
+                        ? `Training observation: ${number(equivalent)} Stem equivalents will be marked as spoiled. Physical Stem inventory will not be deducted again.`
+                        : 'Select Bouquet batches with a saved Stems per Bouquet value to preview the training conversion.';
             }
         } catch (error) {
             this.el('outAllocation').textContent = error.message;
@@ -643,17 +688,22 @@ const InventoryUI = {
     async loadHistory(params, callback) {
         const order = params.order[0] ?? { column: 0, dir: 'desc' };
         const query = new URLSearchParams({
-            start: params.start, length: params.length, search: params.search.value,
-            column: order.column, direction: order.dir,
+            start: params.start,
+            length: params.length,
+            search: params.search.value,
+            column: order.column,
+            direction: order.dir,
         });
         try {
             const result = await this.request(this.endpoint('url') + '/movements?' + query);
-            const data = result.data.map(movement => [
-                escapeHTML(movement.date),
-                `<strong>${escapeHTML(movement.name)}</strong>
-                <small class="inv-cell-note">${escapeHTML(movement.batch)} · ${escapeHTML(movement.unit)}</small>`,
-                `<span class="inv-badge ${movement.quantity >= 0 ? 'normal' : 'empty'}">${escapeHTML(movement.type)}</span>`,
-                movement.quantity, escapeHTML(movement.remarks || '—'), escapeHTML(movement.user),
+            const data = result.data.map((movement) => [
+                escapeHtml(movement.date),
+                `<strong>${escapeHtml(movement.name)}</strong>
+                <small class="inv-cell-note">${escapeHtml(movement.batch)} · ${escapeHtml(movement.unit)}</small>`,
+                `<span class="inv-badge ${movement.quantity >= 0 ? 'normal' : 'empty'}">${escapeHtml(movement.type)}</span>`,
+                movement.quantity,
+                escapeHtml(movement.remarks || '—'),
+                escapeHtml(movement.user),
             ]);
             callback({ ...result, draw: params.draw, data });
         } catch (error) {
@@ -664,7 +714,7 @@ const InventoryUI = {
 
     async details(code) {
         const flower = this.model.flower(code);
-        const token = this.detailToken = Symbol();
+        const token = (this.detailToken = Symbol());
         let movements;
         try {
             const result = await this.request(this.endpoint('url') + '/movements?flower_id=' + flower.id);
@@ -675,25 +725,26 @@ const InventoryUI = {
             return;
         }
 
-        this.el('inventoryDetailTitle').textContent =
-            `${flower.name} — Batch Details`;
+        this.el('inventoryDetailTitle').textContent = `${flower.name} — Batch Details`;
 
-        const batchRows = this.model.batchesFor(code).map((batch) => {
-            const status = batch.spoiled
-                ? 'Spoiled'
-                : batch.remaining === 0
-                    ? 'Depleted'
-                    : batch.remaining === batch.initial
+        const batchRows = this.model
+            .batchesFor(code)
+            .map((batch) => {
+                const status = batch.spoiled
+                    ? 'Spoiled'
+                    : batch.remaining === 0
+                      ? 'Depleted'
+                      : batch.remaining === batch.initial
                         ? 'Available'
                         : 'Partially Used';
 
-            return `
+                return `
                 <tr>
                     <td>${batch.id}</td>
                     <td>${batch.received}</td>
                     <td>${number(batch.initial)}</td>
                     <td>${batch.stemsPerBouquet ? number(batch.stemsPerBouquet) : '—'}</td>
-                    <td>${escapeHTML(batch.storage_condition || 'Unknown')}</td>
+                    <td>${escapeHtml(batch.storage_condition || 'Unknown')}</td>
                     <td>${number(batch.remaining)}</td>
                     <td>${this.badge(status)}</td>
                     <td>
@@ -707,18 +758,22 @@ const InventoryUI = {
                     </td>
                 </tr>
             `;
-        }).join('');
+            })
+            .join('');
 
         const historyRows = movements
-            .map((movement) => `
+            .map(
+                (movement) => `
                 <tr>
-                    <td>${escapeHTML(movement.date)}</td>
-                    <td>${escapeHTML(movement.batch)}</td>
-                    <td>${escapeHTML(movement.type)}</td>
+                    <td>${escapeHtml(movement.date)}</td>
+                    <td>${escapeHtml(movement.batch)}</td>
+                    <td>${escapeHtml(movement.type)}</td>
                     <td>${movementQuantity(movement.quantity)}</td>
-                    <td>${escapeHTML(movement.remarks || '—')}</td>
+                    <td>${escapeHtml(movement.remarks || '—')}</td>
                 </tr>
-            `).join('');
+            `,
+            )
+            .join('');
 
         this.el('inventoryDetailContent').innerHTML = `
             <p class="inv-muted">
@@ -744,8 +799,7 @@ const InventoryUI = {
                         </tr>
                     </thead>
                     <tbody>
-                        ${batchRows ||
-                            '<tr><td colspan="8">No batches received yet.</td></tr>'}
+                        ${batchRows || '<tr><td colspan="8">No batches received yet.</td></tr>'}
                     </tbody>
                 </table>
             </div>
@@ -764,8 +818,7 @@ const InventoryUI = {
                         </tr>
                     </thead>
                     <tbody>
-                        ${historyRows ||
-                            '<tr><td colspan="5">No movements yet.</td></tr>'}
+                        ${historyRows || '<tr><td colspan="5">No movements yet.</td></tr>'}
                     </tbody>
                 </table>
             </div>
@@ -802,22 +855,9 @@ const InventoryUI = {
        Retries keep the same key to prevent duplicate stock.
     ================================================== */
 
-    
-
-    newRequestKey() {
-        if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
-        const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
-        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-    },
-
     /* ==================================================
        NAMED ROUTE URLS COME FROM THE BLADE PAGE
     ================================================== */
-
-    
 
     endpoint(name, id = null) {
         let url = this.el('inventoryPage').dataset[name];
@@ -834,8 +874,6 @@ const InventoryUI = {
        FETCH JSON WITH CSRF AND SESSION VALIDATION
     ================================================== */
 
-    
-
     async request(url, payload = null) {
         const headers = { Accept: 'application/json' };
         if (payload !== null) {
@@ -845,8 +883,10 @@ const InventoryUI = {
             headers['Content-Type'] = 'application/json';
         }
         const response = await fetch(url, {
-            method: payload === null ? 'GET' : 'POST', headers,
-            credentials: 'same-origin', redirect: 'error',
+            method: payload === null ? 'GET' : 'POST',
+            headers,
+            credentials: 'same-origin',
+            redirect: 'error',
             ...(payload === null ? {} : { body: JSON.stringify(payload) }),
         });
         const isJson = (response.headers.get('content-type') || '').includes('application/json');
@@ -858,9 +898,13 @@ const InventoryUI = {
                 404: 'The record or endpoint was not found. Refresh the page.',
                 419: 'Your session token has expired. Refresh the page.',
             };
-            const error = new Error(messages[response.status]
-                || (response.status >= 500 ? 'The server could not complete the request.' : result.message)
-                || 'Unable to complete the request.');
+            const error = new Error(
+                messages[response.status] ||
+                    (response.status >= 500
+                        ? 'The server could not complete the request.'
+                        : result.message) ||
+                    'Unable to complete the request.',
+            );
             error.errors = result.errors || {};
             error.status = response.status;
             throw error;
@@ -872,8 +916,6 @@ const InventoryUI = {
     /* ==================================================
        RELOAD CANONICAL DATABASE BALANCES AFTER EACH WRITE
     ================================================== */
-
-    
 
     async reload(successMessage = '') {
         if (this.loading) return false;
@@ -890,9 +932,11 @@ const InventoryUI = {
             return true;
         } catch (error) {
             console.error('Inventory loading failed:', error);
-            this.notice(successMessage
-                ? `${successMessage} Balances could not reload. Refresh this page before another transaction.`
-                : error.message);
+            this.notice(
+                successMessage
+                    ? `${successMessage} Balances could not reload. Refresh this page before another transaction.`
+                    : error.message,
+            );
             return false;
         } finally {
             this.loading = false;
@@ -904,20 +948,23 @@ const InventoryUI = {
        ENABLE WRITES ONLY AFTER LOADING AND OUTSIDE A SAVE
     ================================================== */
 
-    
-
     updateAvailability() {
         const disabled = !this.ready || this.busy || this.loading;
-        ['openStockIn', 'openStockOut'].forEach(id => { this.el(id).disabled = disabled; });
-        document.querySelectorAll('[data-inventory-action], [data-edit-receipt]').forEach(button => {
+        ['openStockIn', 'openStockOut'].forEach((id) => {
+            this.el(id).disabled = disabled;
+        });
+        document.querySelectorAll('[data-inventory-action], [data-edit-receipt]').forEach((button) => {
             const batch = button.dataset.editReceipt
-                ? this.model.batches.find(item => item.id === button.dataset.editReceipt) : null;
+                ? this.model.batches.find((item) => item.id === button.dataset.editReceipt)
+                : null;
             button.disabled = disabled || Boolean(batch?.spoiled);
         });
-        ['stockInForm', 'stockOutForm', 'inventoryUnitForm'].forEach(id => {
-            this.el(id).querySelectorAll('input, select, textarea, button').forEach(control => {
-                if (control.type !== 'hidden') control.disabled = this.busy;
-            });
+        ['stockInForm', 'stockOutForm', 'inventoryUnitForm'].forEach((id) => {
+            this.el(id)
+                .querySelectorAll('input, select, textarea, button')
+                .forEach((control) => {
+                    if (control.type !== 'hidden') control.disabled = this.busy;
+                });
         });
         this.el('inFlower').disabled = this.busy || Boolean(this.editing);
     },
@@ -925,8 +972,6 @@ const InventoryUI = {
     /* ==================================================
        POST A TRANSACTION THEN REFRESH THE DATABASE SNAPSHOT
     ================================================== */
-
-    
 
     async submit(url, payload, errorId, modal) {
         if (this.busy || !this.ready) return;
@@ -944,7 +989,8 @@ const InventoryUI = {
             const messages = Object.values(error.errors || {}).flat();
             let message = messages.length ? messages.join('\n') : error.message;
             if (!messages.length && ![401, 403, 404, 419, 422].includes(error.status)) {
-                message += ' Retry this same form to reuse its request key, or refresh to check the saved history.';
+                message +=
+                    ' Retry this same form to reuse its request key, or refresh to check the saved history.';
             }
             this.el(errorId).textContent = message;
             this.el(errorId).hidden = false;
@@ -960,12 +1006,10 @@ const InventoryUI = {
        Conversion factors are calculated by the backend.
     ================================================== */
 
-    
-
     async saveIn() {
         if (this.busy || !this.ready || !this.el('stockInForm').reportValidity()) return;
         const flower = this.model.flower(this.el('inFlower').value);
-        const batch = this.model.batches.find(item => item.id === this.editing);
+        const batch = this.model.batches.find((item) => item.id === this.editing);
         const payload = {
             request_key: this.requestKeys.stockIn,
             quantity: Number(this.el('inQuantity').value),
@@ -980,54 +1024,60 @@ const InventoryUI = {
             payload.flower_id = flower.id;
             payload.storage_condition = this.el('inStorage').value.trim();
         }
-        await this.submit(batch ? this.endpoint('correctionUrl', batch.dbId) : this.endpoint('stockInUrl'),
-            payload, 'stockInError', this.formModal);
+        await this.submit(
+            batch ? this.endpoint('correctionUrl', batch.dbId) : this.endpoint('stockInUrl'),
+            payload,
+            'stockInError',
+            this.formModal,
+        );
     },
 
     /* ==================================================
        ISSUE STOCK WITH SERVER-ENFORCED FIFO / RESERVATIONS
     ================================================== */
 
-    
-
     async saveOut() {
         if (this.busy || !this.ready || !this.el('stockOutForm').reportValidity()) return;
         const data = this.outData();
         const flower = this.model.flower(data.flower);
-        const batch = this.model.batches.find(item => item.id === data.batch);
-        await this.submit(this.endpoint('stockOutUrl'), {
-            request_key: this.requestKeys.stockOut,
-            flower_id: flower.id, quantity: data.quantity, reason: data.reason,
-            batch_id: batch?.dbId || null, remarks: data.remarks,
-        }, 'stockOutError', this.outModal);
+        const batch = this.model.batches.find((item) => item.id === data.batch);
+        await this.submit(
+            this.endpoint('stockOutUrl'),
+            {
+                request_key: this.requestKeys.stockOut,
+                flower_id: flower.id,
+                quantity: data.quantity,
+                reason: data.reason,
+                batch_id: batch?.dbId || null,
+                remarks: data.remarks,
+            },
+            'stockOutError',
+            this.outModal,
+        );
     },
 
     /* ==================================================
        SAVE UNIT SETTINGS FOR FUTURE RECEIPTS ONLY
     ================================================== */
 
-    
-
     async saveUnits() {
         if (this.busy || !this.ready || !this.el('inventoryUnitForm').reportValidity()) return;
         const flower = this.model.flower(this.el('unitFlowerCode').value);
-        await this.submit(this.endpoint('unitsUrl', flower.id), {
-            bunch_factor: Number(this.el('unitBunch').value),
-            bundle_factor: Number(this.el('unitBundle').value),
-            box_factor: Number(this.el('unitBox').value),
-        }, 'inventoryUnitError', this.unitModal);
-    }
-
+        await this.submit(
+            this.endpoint('unitsUrl', flower.id),
+            {
+                bunch_factor: Number(this.el('unitBunch').value),
+                bundle_factor: Number(this.el('unitBundle').value),
+                box_factor: Number(this.el('unitBox').value),
+            },
+            'inventoryUnitError',
+            this.unitModal,
+        );
+    },
 };
 
 if (document.readyState === 'loading') {
-    document.addEventListener(
-        'DOMContentLoaded',
-        () => InventoryUI.init(),
-        { once: true }
-    );
+    document.addEventListener('DOMContentLoaded', () => InventoryUI.init(), { once: true });
 } else {
     InventoryUI.init();
 }
-
-

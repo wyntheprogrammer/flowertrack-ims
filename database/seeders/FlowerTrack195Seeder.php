@@ -55,6 +55,7 @@ class FlowerTrack195Seeder extends Seeder
     /** @var array<int, Flower> */
     private array $flowers = [];
 
+    /** Build the presentation database once. A repeat run restores missing photos only. */
     public function run(): void
     {
         $this->guardEnvironment();
@@ -119,6 +120,7 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
+    /** Create the staff accounts and six sample customers. */
     private function accounts(): void
     {
         foreach (['admin' => User::ROLE_ADMIN, 'supplier' => User::ROLE_SUPPLIER, 'driver' => User::ROLE_DELIVERY] as $login => $role) {
@@ -142,6 +144,7 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
+    /** Copy missing photos only after verifying their contents. */
     private function restoreImages(): void
     {
         $disk = Storage::disk('public');
@@ -159,6 +162,7 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
+    /** Link each bouquet to the primary stem used by the forecast. */
     private function catalog(): void
     {
         $rows = json_decode(file_get_contents(database_path('data/ft195.json')), true, flags: JSON_THROW_ON_ERROR);
@@ -201,6 +205,7 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
+    /** Reconcile today’s observations after orders and inventory deductions. */
     private function drafts(): void
     {
         $service = app(BatchObservationService::class);
@@ -222,6 +227,7 @@ class FlowerTrack195Seeder extends Seeder
         }
     }
 
+    /** Generate one receipt per product per month, using Manila dates. */
     private function history(): void
     {
         $today = CarbonImmutable::now('Asia/Manila');
@@ -242,6 +248,7 @@ class FlowerTrack195Seeder extends Seeder
         CarbonImmutable::setTestNow($today->utc());
     }
 
+    /** Simulate daily releases and losses without adding a new receipt each day. */
     private function monthlyBatch(Flower $flower, int $key, CarbonImmutable $month, CarbonImmutable $today): void
     {
         $stem = $flower->product_type === Flower::TYPE_STEM;
@@ -333,6 +340,7 @@ class FlowerTrack195Seeder extends Seeder
         DB::table('inventory_batches')->where('id', $batchId)->update(['remaining_quantity' => $balance, 'updated_at' => $at]);
     }
 
+    /** Create demo balances and walk orders through the normal services. */
     private function operations(): void
     {
         Auth::setUser($this->supplier);
@@ -351,8 +359,17 @@ class FlowerTrack195Seeder extends Seeder
                 $flower->forceFill(['status' => 'Inactive'])->save();
             }
         }
-        for ($index = 0; $index < 20; $index++) {
-            $method = $index >= 12 ? 'Delivery' : 'Customer Pickup';
+        // Keep the same order numbers and item combinations on every presentation reset.
+        $pickups = [
+            'Partial refund', 'Full refund', 'Completed', 'Completed', 'Completed', 'Completed', 'Completed',
+            'Payment pending', 'Pending', 'Confirmed', 'Processing', 'Cancelled',
+        ];
+        $deliveries = [
+            'Pending', 'Assigned', 'Out for Delivery', 'Scheduled', 'Rescheduled', 'Cancelled', 'Failed', 'Delivered',
+        ];
+        foreach (array_merge($pickups, $deliveries) as $index => $scenario) {
+            $isDelivery = $index >= count($pickups);
+            $method = $isDelivery ? 'Delivery' : 'Customer Pickup';
             Auth::setUser($this->supplier);
             $order = app(OrderService::class)->store([
                 'request_key' => (string) Str::uuid(), 'client_id' => $this->clients[$index % 5]->id,
@@ -362,46 +379,47 @@ class FlowerTrack195Seeder extends Seeder
                     ['flower_id' => $this->flowers[26 + $index]->id, 'quantity' => 1 + $index % 4]],
             ], $this->supplier);
             Auth::setUser($this->admin);
-            if ($index === 8) {
+            if ($scenario === 'Pending' && ! $isDelivery) {
                 continue;
             }
             $this->transition($order, 'Confirmed');
-            if ($index === 9) {
+            if ($scenario === 'Confirmed') {
                 continue;
             }
-            if ($index === 11) {
+            if ($scenario === 'Cancelled' && ! $isDelivery) {
                 $this->transition($order, 'Cancelled', ['reason' => 'Synthetic customer cancellation before fulfillment.']);
 
                 continue;
             }
             $this->transition($order, 'Processing');
-            if ($index === 10) {
+            if ($scenario === 'Processing') {
                 continue;
             }
             $this->transition($order, $method === 'Delivery' ? 'Ready for Delivery' : 'Ready for Pickup');
-            if ($index < 7) {
+            if (in_array($scenario, ['Completed', 'Partial refund', 'Full refund'], true)) {
                 $this->payment($order, true);
-                if ($index < 2) {
+                if ($scenario !== 'Completed') {
                     $finance = app(SalesPaymentService::class);
                     $payment = OrderPayment::where('order_id', $order->id)->firstOrFail();
                     $dto = collect($finance->data($this->admin)['payments'])->firstWhere('dbId', $payment->id);
                     $finance->refund($payment, [
                         'request_key' => (string) Str::uuid(), 'version' => $dto['version'],
-                        'amount' => $index === 0 ? '50.00' : Money::format((int) $order->total_cents), 'reason' => 'Demo customer refund.',
+                        'amount' => $scenario === 'Partial refund' ? '50.00' : Money::format((int) $order->total_cents), 'reason' => 'Demo customer refund.',
                     ], $this->admin);
                 }
-            } elseif ($index === 7) {
+            } elseif ($scenario === 'Payment pending') {
                 $this->payment($order, false);
-            } elseif ($index >= 13) {
+            } elseif ($isDelivery && $scenario !== 'Pending') {
                 $delivery = Delivery::where('order_id', $order->id)->firstOrFail();
-                $this->deliveryScenario($delivery, $index, $order);
+                $this->deliveryScenario($delivery, $index, $order, $scenario);
             }
         }
     }
 
-    private function deliveryScenario(Delivery $delivery, int $index, Order $order): void
+    /** Stop at the requested delivery status so it remains visible in the demo. */
+    private function deliveryScenario(Delivery $delivery, int $index, Order $order, string $scenario): void
     {
-        if ($index === 17) {
+        if ($scenario === 'Cancelled') {
             $this->deliveryAction($delivery, 'cancel', ['reason' => 'Customer requested a different delivery arrangement.']);
 
             return;
@@ -410,10 +428,10 @@ class FlowerTrack195Seeder extends Seeder
             'scheduled_at' => CarbonImmutable::now('Asia/Manila')->addHours($index - 12)->toIso8601String(),
             'reason' => 'Demo route scheduled.',
         ]);
-        if ($index === 15) {
+        if ($scenario === 'Scheduled') {
             return;
         }
-        if ($index === 16) {
+        if ($scenario === 'Rescheduled') {
             $this->deliveryAction($delivery, 'schedule', [
                 'scheduled_at' => CarbonImmutable::now('Asia/Manila')->addDay()->toIso8601String(),
                 'reason' => 'Recipient requested tomorrow instead.',
@@ -422,14 +440,14 @@ class FlowerTrack195Seeder extends Seeder
             return;
         }
         $this->deliveryAction($delivery, 'assign', ['assigned_to' => $this->driver->id, 'reason' => 'Demo driver assigned.']);
-        if ($index === 13) {
+        if ($scenario === 'Assigned') {
             return;
         }
         $this->deliveryAction($delivery, 'dispatch');
-        if ($index === 18) {
+        if ($scenario === 'Failed') {
             $this->deliveryAction($delivery, 'fail', ['reason' => 'Recipient unavailable at the delivery address.']);
         }
-        if ($index === 19) {
+        if ($scenario === 'Delivered') {
             $image = database_path('data/ft195/'.basename($this->flowers[26 + $index]->image_path));
             $this->deliveryAction($delivery, 'deliver', [
                 'recipient_name' => $order->client_name, 'reason' => 'Demo delivery with sample catalog photo.',
@@ -447,6 +465,7 @@ class FlowerTrack195Seeder extends Seeder
         ], $this->admin);
     }
 
+    /** Record the full amount and optionally confirm the payment. */
     private function payment(Order $order, bool $confirm): void
     {
         $finance = app(SalesPaymentService::class);

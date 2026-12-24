@@ -39,8 +39,16 @@ class InventoryController extends Controller
             $byId = $flowers->keyBy('id');
             $settings = InventoryUnitSetting::query()->get()->keyBy('flower_id');
             $batches = InventoryBatch::query()->orderBy('received_date')->orderBy('id')->get();
-            $onHand = $batches->where('spoiled', false)->groupBy('flower_id')
-                ->map(fn ($rows) => (int) $rows->sum('remaining_quantity'));
+            // Sum physical stock first. Reservations reduce availability, not the batch balance.
+            $onHand = [];
+            foreach ($batches as $batch) {
+                if ($batch->spoiled) {
+                    continue;
+                }
+
+                $flowerId = $batch->flower_id;
+                $onHand[$flowerId] = ($onHand[$flowerId] ?? 0) + (int) $batch->remaining_quantity;
+            }
             $reservations = InventoryReservation::query()->where('status', 'Active')
                 ->select('flower_id')->selectRaw('SUM(quantity) AS total')
                 ->groupBy('flower_id')->get()->keyBy('flower_id');
@@ -48,7 +56,7 @@ class InventoryController extends Controller
             return [
                 'flowers' => $flowers->map(function (Flower $flower) use ($settings, $onHand, $reservations): array {
                     $units = $settings->get($flower->id);
-                    $physical = (int) $onHand->get($flower->id, 0);
+                    $physical = $onHand[$flower->id] ?? 0;
                     $reserved = (int) ($reservations->get($flower->id)?->total ?? 0);
                     $available = $physical - $reserved;
 
@@ -71,8 +79,7 @@ class InventoryController extends Controller
                         'onHand' => $physical,
                         'reserved' => $reserved,
                         'available' => $available,
-                        'stockStatus' => $available <= 0 ? 'Out of Stock'
-                            : ($available < $flower->minimum_stock ? 'Low Stock' : 'Normal'),
+                        'stockStatus' => InventoryService::stockStatus($available, (int) $flower->minimum_stock),
                     ];
                 })->values()->all(),
                 'batches' => $batches->map(function (InventoryBatch $batch) use ($byId): array {
@@ -99,6 +106,7 @@ class InventoryController extends Controller
         return response()->json(['data' => $data]);
     }
 
+    /** Load the requested inventory history page or one flower’s movement details. */
     public function movements(Request $request): JsonResponse
     {
         $request->validate([

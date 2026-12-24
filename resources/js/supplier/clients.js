@@ -1,3 +1,4 @@
+import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
@@ -5,19 +6,22 @@ import { Modal } from 'bootstrap';
    SHARED DISPLAY HELPERS
 ================================================== */
 
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
-})[character]);
-
 function formatDate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return '—';
     const [year, month, day] = value.split('-').map(Number);
-    return new Intl.DateTimeFormat('en-PH', {month: 'short', day: '2-digit', year: 'numeric'})
-        .format(new Date(year, month - 1, day));
+    return new Intl.DateTimeFormat('en-PH', { month: 'short', day: '2-digit', year: 'numeric' }).format(
+        new Date(year, month - 1, day),
+    );
 }
 
 function initials(name) {
-    return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase();
+    return name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => Array.from(part)[0])
+        .join('')
+        .toUpperCase();
 }
 
 function statusBadge(status) {
@@ -63,7 +67,9 @@ class ClientManagementUI {
        EL
     ================================================== */
 
-    el(id) { return document.getElementById(id); }
+    el(id) {
+        return document.getElementById(id);
+    }
 
     /* ==================================================
        INITIALIZE TABLE
@@ -133,14 +139,12 @@ class ClientManagementUI {
                 {
                     data: 'registered',
                     searchable: false,
-                    render: (value, type) =>
-                        type === 'display' ? formatDate(value) : value,
+                    render: (value, type) => (type === 'display' ? formatDate(value) : value),
                 },
                 {
                     data: 'status',
                     searchable: false,
-                    render: (value, type) =>
-                        type === 'display' ? statusBadge(value) : value,
+                    render: (value, type) => (type === 'display' ? statusBadge(value) : value),
                 },
                 {
                     data: null,
@@ -151,13 +155,9 @@ class ClientManagementUI {
                             return '';
                         }
 
-                        const action = row.status === 'Active'
-                            ? 'Deactivate'
-                            : 'Activate';
+                        const action = row.status === 'Active' ? 'Deactivate' : 'Activate';
 
-                        const icon = row.status === 'Active'
-                            ? 'person-dash'
-                            : 'person-check';
+                        const icon = row.status === 'Active' ? 'person-dash' : 'person-check';
 
                         return `
                             <div class="client-actions">
@@ -193,13 +193,17 @@ class ClientManagementUI {
                                 >
                                     <i class="bi bi-${icon}" aria-hidden="true"></i>
                                 </button>
-                                ${this.passwordResetModal ? `
+                                ${
+                                    this.passwordResetModal
+                                        ? `
                                     <button type="button" class="client-action-btn edit"
                                         data-client-action="reset-password" data-client-id="${escapeHtml(row.id)}"
                                         aria-label="Reset Password for ${escapeHtml(row.name)}" title="Reset Password">
                                         <i class="bi bi-key" aria-hidden="true"></i>
                                     </button>
-                                ` : ''}
+                                `
+                                        : ''
+                                }
                             </div>
                         `;
                     },
@@ -218,10 +222,7 @@ class ClientManagementUI {
         wrapper.className = 'client-table-scroll';
         wrapper.tabIndex = 0;
         wrapper.setAttribute('role', 'region');
-        wrapper.setAttribute(
-            'aria-label',
-            'Clients table. Scroll horizontally to see all columns.',
-        );
+        wrapper.setAttribute('aria-label', 'Clients table. Scroll horizontally to see all columns.');
 
         this.element.before(wrapper);
         wrapper.append(this.element);
@@ -233,33 +234,33 @@ class ClientManagementUI {
 
     bindEvents() {
         this.el('addClientBtn').addEventListener('click', () => this.openForm());
-        ['input', 'search'].forEach(event => {
+        ['input', 'search'].forEach((event) => {
             this.el('clientSearch').addEventListener(event, () => this.applySearch());
         });
-        this.el('clientPageLength').addEventListener('change', event => {
+        this.el('clientPageLength').addEventListener('change', (event) => {
             const length = Number(event.target.value);
             if ([5, 10, 25, 50].includes(length)) this.table.page.len(length).draw();
         });
         this.table.on('length', (_event, _settings, length) => {
             this.el('clientPageLength').value = String(length);
         });
-        this.element.addEventListener('click', event => {
+        this.element.addEventListener('click', (event) => {
             const button = event.target.closest('[data-client-action]');
             if (!button || button.disabled || !this.ready || this.saving || this.profileLoading) return;
-            const client = this.clients.find(item => item.id === button.dataset.clientId);
+            const client = this.clients.find((item) => item.id === button.dataset.clientId);
             if (!client) return;
             if (button.dataset.clientAction === 'view') this.showProfile(client);
             if (button.dataset.clientAction === 'edit') this.openForm(client);
             if (button.dataset.clientAction === 'status') this.openStatusConfirmation(client);
             if (button.dataset.clientAction === 'reset-password') this.openPasswordReset(client);
         });
-        this.form.addEventListener('submit', event => {
+        this.form.addEventListener('submit', (event) => {
             event.preventDefault();
             this.saveClient();
         });
         this.el('confirmClientStatus').addEventListener('click', () => this.confirmStatus());
-        ['clientFormModal', 'clientStatusModal'].forEach(id => {
-            this.el(id).addEventListener('hide.bs.modal', event => {
+        ['clientFormModal', 'clientStatusModal'].forEach((id) => {
+            this.el(id).addEventListener('hide.bs.modal', (event) => {
                 if (this.saving && !this.committed) event.preventDefault();
             });
         });
@@ -276,9 +277,11 @@ class ClientManagementUI {
             this.pendingDesiredStatus = null;
         });
         if (this.passwordResetModal) {
-            this.el('confirmClientPasswordReset').addEventListener('click', () => this.confirmPasswordReset());
+            this.el('confirmClientPasswordReset').addEventListener('click', () =>
+                this.confirmPasswordReset(),
+            );
             this.el('copyClientPassword').addEventListener('click', () => this.copyTemporaryPassword());
-            this.el('clientPasswordResetModal').addEventListener('hide.bs.modal', event => {
+            this.el('clientPasswordResetModal').addEventListener('hide.bs.modal', (event) => {
                 if (this.saving) {
                     event.preventDefault();
                     return;
@@ -296,28 +299,35 @@ class ClientManagementUI {
        ACCEPT ONLY PUBLIC CLIENT FIELDS — NEVER PASSWORDS
     ================================================== */
 
-    
-
     mapClient(row) {
-        if (!row || !Number.isSafeInteger(row.dbId) || row.dbId < 1
-            || typeof row.id !== 'string' || !row.id.startsWith('CLI-')
-            || !['Active', 'Inactive'].includes(row.status)
-            || !/^[a-f0-9]{64}$/.test(row.version)
-            || !/^\d{4}-\d{2}-\d{2}$/.test(row.registered)) {
+        if (
+            !row ||
+            !Number.isSafeInteger(row.dbId) ||
+            row.dbId < 1 ||
+            typeof row.id !== 'string' ||
+            !row.id.startsWith('CLI-') ||
+            !['Active', 'Inactive'].includes(row.status) ||
+            !/^[a-f0-9]{64}$/.test(row.version) ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(row.registered)
+        ) {
             throw new Error('Invalid client response. Refresh the list before retrying.');
         }
         return {
-            dbId: row.dbId, id: row.id, name: row.name, email: row.email,
-            phone: row.phone, address: row.address, registered: row.registered,
-            status: row.status, version: row.version,
+            dbId: row.dbId,
+            id: row.id,
+            name: row.name,
+            email: row.email,
+            phone: row.phone,
+            address: row.address,
+            registered: row.registered,
+            status: row.status,
+            version: row.version,
         };
     }
 
     /* ==================================================
        BUILD ENDPOINTS FROM LARAVEL NAMED ROUTES
     ================================================== */
-
-    
 
     endpoint(name, id = null) {
         let url = this.element.dataset[name];
@@ -333,10 +343,8 @@ class ClientManagementUI {
        FETCH JSON WITH SESSION AND CSRF PROTECTION
     ================================================== */
 
-    
-
     async request(url, payload = null) {
-        const headers = {Accept: 'application/json'};
+        const headers = { Accept: 'application/json' };
         if (payload !== null) {
             const token = this.form.querySelector('[name="_token"]')?.value;
             if (!token) throw new Error('Missing CSRF token. Add @csrf inside the client form.');
@@ -344,9 +352,11 @@ class ClientManagementUI {
             headers['Content-Type'] = 'application/json';
         }
         const response = await fetch(url, {
-            method: payload === null ? 'GET' : 'POST', headers,
-            credentials: 'same-origin', redirect: 'error',
-            ...(payload === null ? {} : {body: JSON.stringify(payload)}),
+            method: payload === null ? 'GET' : 'POST',
+            headers,
+            credentials: 'same-origin',
+            redirect: 'error',
+            ...(payload === null ? {} : { body: JSON.stringify(payload) }),
         });
         const isJson = (response.headers.get('content-type') || '').includes('application/json');
         const result = isJson ? await response.json() : {};
@@ -357,9 +367,13 @@ class ClientManagementUI {
                 404: 'The client or endpoint was not found. Refresh the page.',
                 419: 'Your session token has expired. Refresh the page.',
             };
-            const error = new Error(messages[response.status]
-                || (response.status >= 500 ? 'The server could not complete the request.' : result.message)
-                || 'Unable to complete the request.');
+            const error = new Error(
+                messages[response.status] ||
+                    (response.status >= 500
+                        ? 'The server could not complete the request.'
+                        : result.message) ||
+                    'Unable to complete the request.',
+            );
             error.status = response.status;
             error.errors = result.errors || {};
             throw error;
@@ -372,8 +386,6 @@ class ClientManagementUI {
        LOAD ACTUAL CLIENT ACCOUNTS
     ================================================== */
 
-    
-
     async loadClients() {
         if (this.loading || this.saving) return;
         this.loading = true;
@@ -383,7 +395,7 @@ class ClientManagementUI {
         try {
             const result = await this.request(this.endpoint('url'));
             if (!Array.isArray(result.data)) throw new Error('Invalid client list response.');
-            const records = result.data.map(row => this.mapClient(row));
+            const records = result.data.map((row) => this.mapClient(row));
             this.clients = records;
             this.refreshTable(false);
             this.ready = true;
@@ -400,8 +412,6 @@ class ClientManagementUI {
        PRESERVE APPROVED SEARCH, SORTING AND PAGINATION
     ================================================== */
 
-    
-
     refreshTable(resetPaging = false) {
         this.table.clear();
         this.table.rows.add(this.clients);
@@ -413,20 +423,22 @@ class ClientManagementUI {
     ================================================== */
 
     applySearch() {
-        this.table.search(this.el('clientSearch').value.trim(), {
-            regex: false, smart: true, caseInsensitive: true,
-        }).draw();
+        this.table
+            .search(this.el('clientSearch').value.trim(), {
+                regex: false,
+                smart: true,
+                caseInsensitive: true,
+            })
+            .draw();
     }
 
     /* ==================================================
        UPDATE ONE RECORD ONLY AFTER BACKEND SUCCESS
     ================================================== */
 
-    
-
     upsertClient(data) {
         const client = this.mapClient(data);
-        const index = this.clients.findIndex(item => item.dbId === client.dbId);
+        const index = this.clients.findIndex((item) => item.dbId === client.dbId);
         if (index === -1) this.clients.unshift(client);
         else this.clients.splice(index, 1, client);
         this.refreshTable(false);
@@ -438,12 +450,12 @@ class ClientManagementUI {
        LOCK WRITE ACTIONS AND FORMS DURING REQUESTS
     ================================================== */
 
-    
-
     updateControls() {
         const unavailable = !this.ready || this.loading || this.saving || this.profileLoading;
         this.el('addClientBtn').disabled = unavailable;
-        this.element.querySelectorAll('[data-client-action]').forEach(button => {button.disabled = unavailable;});
+        this.element.querySelectorAll('[data-client-action]').forEach((button) => {
+            button.disabled = unavailable;
+        });
         for (const id of ['clientName', 'clientEmail', 'clientPhone', 'clientAddress', 'clientStatus']) {
             this.el(id).disabled = this.saving;
         }
@@ -460,8 +472,6 @@ class ClientManagementUI {
        OPEN CREATE / EDIT FORM
        Temporary password exists only in the creation form.
     ================================================== */
-
-    
 
     openForm(client = null) {
         if (!this.ready || this.saving || this.profileLoading) return;
@@ -489,8 +499,6 @@ class ClientManagementUI {
     /* ==================================================
        SAVE CLIENT PROFILE AND FIXED-ROLE ACCOUNT
     ================================================== */
-
-    
 
     async saveClient() {
         if (!this.ready || this.saving || !this.form.reportValidity()) return;
@@ -528,8 +536,6 @@ class ClientManagementUI {
     /* ==================================================
        CONFIRM EXPLICIT ACCOUNT STATUS — NEVER BLIND TOGGLE
     ================================================== */
-
-    
 
     openStatusConfirmation(client) {
         if (!this.ready || this.saving || this.profileLoading) return;
@@ -578,7 +584,8 @@ class ClientManagementUI {
     openPasswordReset(client) {
         this.pendingPasswordResetId = client.dbId;
         this.el('clientPasswordResetTitle').textContent = 'Reset Password';
-        this.el('clientPasswordResetMessage').textContent = `Reset the password for ${client.name}? This signs the customer out and requires a password change at their next sign-in.`;
+        this.el('clientPasswordResetMessage').textContent =
+            `Reset the password for ${client.name}? This signs the customer out and requires a password change at their next sign-in.`;
         this.el('clientPasswordResetError').hidden = true;
         this.el('clientPasswordResetResult').hidden = true;
         this.el('clientPasswordCopyStatus').textContent = '';
@@ -593,10 +600,14 @@ class ClientManagementUI {
         this.saving = true;
         this.updateControls();
         try {
-            const result = await this.request(this.endpoint('resetPasswordUrl', this.pendingPasswordResetId), {});
+            const result = await this.request(
+                this.endpoint('resetPasswordUrl', this.pendingPasswordResetId),
+                {},
+            );
             this.pendingPasswordResetId = null;
             this.el('clientPasswordResetTitle').textContent = 'Password Reset';
-            this.el('clientPasswordResetMessage').textContent = 'Copy and share this temporary password privately. It is only shown here until you close this dialog.';
+            this.el('clientPasswordResetMessage').textContent =
+                'Copy and share this temporary password privately. It is only shown here until you close this dialog.';
             this.el('clientTemporaryPassword').value = result.temporary_password;
             this.el('clientPasswordResetResult').hidden = false;
             this.el('confirmClientPasswordReset').hidden = true;
@@ -629,8 +640,6 @@ class ClientManagementUI {
     /* ==================================================
        CLEAR AND DISPLAY SERVER VALIDATION ERRORS
     ================================================== */
-
-    
 
     hideFormError() {
         this.el('clientFormError').hidden = true;
@@ -676,8 +685,6 @@ class ClientManagementUI {
        Order history and gross completed-order totals come from the server.
     ================================================== */
 
-    
-
     async showProfile(client) {
         if (!this.ready || this.saving || this.profileLoading) return;
         this.profileLoading = true;
@@ -701,19 +708,29 @@ class ClientManagementUI {
        RENDER REAL PROFILE AND SERVER-DERIVED ORDER SUMMARY
     ================================================== */
 
-    
-
     renderProfile(client, profile = null) {
-        const available = Boolean(profile?.order_history_available && profile.summary && Array.isArray(profile.orders));
+        const available = Boolean(
+            profile?.order_history_available && profile.summary && Array.isArray(profile.orders),
+        );
         const summary = available ? profile.summary : null;
-        const currency = cents => new Intl.NumberFormat('en-PH', {style: 'currency', currency: 'PHP'}).format(Number(cents) / 100);
-        const metric = key => summary ? Number(summary[key]).toLocaleString('en-PH') : '—';
-        const rows = available && profile.orders.length ? profile.orders.map(order => `
+        const currency = (cents) =>
+            new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(
+                Number(cents) / 100,
+            );
+        const metric = (key) => (summary ? Number(summary[key]).toLocaleString('en-PH') : '—');
+        const rows =
+            available && profile.orders.length
+                ? profile.orders
+                      .map(
+                          (order) => `
             <tr>
                 <td>${escapeHtml(order.id)}</td><td>${formatDate(order.date)}</td>
                 <td><span class="client-badge order">${escapeHtml(order.status)}</span></td>
                 <td>${currency(order.totalCents)}</td>
-            </tr>`).join('') : `<tr><td colspan="4" class="client-history-empty">${available ? 'No orders recorded for this client.' : 'Order history is not yet available.'}</td></tr>`;
+            </tr>`,
+                      )
+                      .join('')
+                : `<tr><td colspan="4" class="client-history-empty">${available ? 'No orders recorded for this client.' : 'Order history is not yet available.'}</td></tr>`;
         this.el('clientViewTitle').textContent = `Client Details — ${client.id}`;
         this.el('clientViewContent').innerHTML = `
             <div class="client-profile-heading">
@@ -756,7 +773,7 @@ function initializeClientManagement() {
 }
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializeClientManagement, {once: true});
+    document.addEventListener('DOMContentLoaded', initializeClientManagement, { once: true });
 } else {
     initializeClientManagement();
 }

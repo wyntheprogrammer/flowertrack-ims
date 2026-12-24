@@ -1,3 +1,4 @@
+import { escapeHtml } from './table-helpers';
 import * as bootstrap from 'bootstrap';
 import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
@@ -44,17 +45,29 @@ const FlowerManagement = {
 
     cacheElements() {
         const ids = {
-            table: 'flowerTable', search: 'flowerSearch', pageLength: 'flowerPageLength',
-            form: 'flowerForm', formModal: 'flowerFormModal', viewModal: 'flowerViewModal',
-            viewContent: 'flowerViewContent', editingCode: 'flowerEditingCode', code: 'flowerCode',
-            name: 'flowerName', category: 'flowerCategory', itemType: 'flowerItemType',
+            table: 'flowerTable',
+            search: 'flowerSearch',
+            pageLength: 'flowerPageLength',
+            form: 'flowerForm',
+            formModal: 'flowerFormModal',
+            viewModal: 'flowerViewModal',
+            viewContent: 'flowerViewContent',
+            editingCode: 'flowerEditingCode',
+            code: 'flowerCode',
+            name: 'flowerName',
+            category: 'flowerCategory',
+            itemType: 'flowerItemType',
             minimumHelp: 'flowerMinimumStockHelp',
-            minimumStock: 'flowerMinimumStock', status: 'flowerStatus', description: 'flowerDescription',
-            image: 'flowerImage', imagePreview: 'flowerImagePreview',
-            imagePreviewWrapper: 'flowerImagePreviewWrapper', removeImageButton: 'removeFlowerImage',
+            minimumStock: 'flowerMinimumStock',
+            status: 'flowerStatus',
+            description: 'flowerDescription',
+            image: 'flowerImage',
+            imagePreview: 'flowerImagePreview',
+            imagePreviewWrapper: 'flowerImagePreviewWrapper',
+            removeImageButton: 'removeFlowerImage',
         };
         this.elements = Object.fromEntries(
-            Object.entries(ids).map(([key, id]) => [key, document.getElementById(id)])
+            Object.entries(ids).map(([key, id]) => [key, document.getElementById(id)]),
         );
         this.elements.addButtons = document.querySelectorAll('#addFlowerBtn, [data-add-flower]');
         this.elements.submitButton = this.elements.form?.querySelector('[type="submit"]');
@@ -93,9 +106,15 @@ const FlowerManagement = {
 
     initializeDataTable() {
         this.dataTable = new DataTable(this.elements.table, {
-            data: [], pageLength: 5, lengthChange: false, paging: true,
-            pagingType: 'simple_numbers', searching: true, ordering: true,
-            order: [[0, 'asc']], autoWidth: false,
+            data: [],
+            pageLength: 5,
+            lengthChange: false,
+            paging: true,
+            pagingType: 'simple_numbers',
+            searching: true,
+            ordering: true,
+            order: [[0, 'asc']],
+            autoWidth: false,
             language: {
                 emptyTable: 'No flower records available.',
                 zeroRecords: 'No matching flowers found.',
@@ -111,7 +130,12 @@ const FlowerManagement = {
             columnDefs: [
                 { targets: [0, 2], className: 'dt-head-left dt-body-left' },
                 { targets: [1, 3, 4], className: 'dt-head-center dt-body-center' },
-                { targets: 5, className: 'dt-head-center dt-body-center', orderable: false, searchable: false },
+                {
+                    targets: 5,
+                    className: 'dt-head-center dt-body-center',
+                    orderable: false,
+                    searchable: false,
+                },
             ],
         });
         if (this.elements.pageLength) this.elements.pageLength.value = String(this.dataTable.page.len());
@@ -133,10 +157,10 @@ const FlowerManagement = {
     ================================================== */
 
     bindEvents() {
-        this.elements.addButtons.forEach(button => {
+        this.elements.addButtons.forEach((button) => {
             button.addEventListener('click', () => this.openAddModal());
         });
-        this.elements.form.addEventListener('submit', event => {
+        this.elements.form.addEventListener('submit', (event) => {
             event.preventDefault();
             this.saveFlower();
         });
@@ -156,7 +180,7 @@ const FlowerManagement = {
             this.clearImage();
             this.imageRemoved = true;
         });
-        this.elements.table.addEventListener('click', event => {
+        this.elements.table.addEventListener('click', (event) => {
             const button = event.target.closest('button[data-action]');
             if (!button || button.disabled) return;
             const id = Number(button.dataset.id);
@@ -164,7 +188,7 @@ const FlowerManagement = {
             if (button.dataset.action === 'edit') this.editFlower(id);
             if (button.dataset.action === 'deactivate') this.deactivateFlower(id);
         });
-        this.elements.formModal.addEventListener('hide.bs.modal', event => {
+        this.elements.formModal.addEventListener('hide.bs.modal', (event) => {
             if (this.saving) event.preventDefault();
         });
         this.elements.formModal.addEventListener('hidden.bs.modal', () => this.clearForm());
@@ -186,9 +210,10 @@ const FlowerManagement = {
                 419: 'Your session token has expired. Refresh the page.',
                 413: 'The uploaded file exceeds the server upload limit.',
             };
-            const message = messages[response.status]
-                || (response.status >= 500 ? 'The server could not complete the request.' : result.message)
-                || 'Unable to complete the request.';
+            const message =
+                messages[response.status] ||
+                (response.status >= 500 ? 'The server could not complete the request.' : result.message) ||
+                'Unable to complete the request.';
             const error = new Error(message);
             error.errors = result.errors || {};
             error.status = response.status;
@@ -203,17 +228,28 @@ const FlowerManagement = {
     ================================================== */
 
     mapFlower(flower) {
-        if (!flower || !Number.isSafeInteger(Number(flower.id)) || Number(flower.id) < 1
-            || !flower.code || !['Stem', 'Bouquet'].includes(flower.product_type)
-            || !['Active', 'Inactive'].includes(flower.status)
-            || !Number.isInteger(Number(flower.minimum_stock)) || Number(flower.minimum_stock) < 1) {
+        if (
+            !flower ||
+            !Number.isSafeInteger(Number(flower.id)) ||
+            Number(flower.id) < 1 ||
+            !flower.code ||
+            !['Stem', 'Bouquet'].includes(flower.product_type) ||
+            !['Active', 'Inactive'].includes(flower.status) ||
+            !Number.isInteger(Number(flower.minimum_stock)) ||
+            Number(flower.minimum_stock) < 1
+        ) {
             throw new Error('Invalid flower record received. Refresh the list before trying again.');
         }
         return {
-            id: Number(flower.id), code: flower.code, name: flower.name,
-            itemType: flower.product_type, category: flower.category,
-            minimumStock: Number(flower.minimum_stock), description: flower.description,
-            status: flower.status, imageUrl: flower.image_url || null,
+            id: Number(flower.id),
+            code: flower.code,
+            name: flower.name,
+            itemType: flower.product_type,
+            category: flower.category,
+            minimumStock: Number(flower.minimum_stock),
+            description: flower.description,
+            status: flower.status,
+            imageUrl: flower.image_url || null,
         };
     },
 
@@ -232,13 +268,17 @@ const FlowerManagement = {
             const url = this.elements.table.dataset.url;
             if (!url) throw new Error('Missing flower data URL. Check the Blade table.');
             const response = await fetch(url, {
-                headers: { Accept: 'application/json' }, credentials: 'same-origin', redirect: 'error',
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                redirect: 'error',
             });
             const result = await this.readResponse(response);
             if (!Array.isArray(result.data)) throw new Error('Invalid flower list response.');
-            this.flowers = result.data.map(flower => this.mapFlower(flower));
+            this.flowers = result.data.map((flower) => this.mapFlower(flower));
             this.renderTable();
-            this.setNotice(this.flowers.length ? '' : 'No flower records yet. Click Add New Flower to begin.');
+            this.setNotice(
+                this.flowers.length ? '' : 'No flower records yet. Click Add New Flower to begin.',
+            );
             loaded = true;
         } catch (error) {
             console.error('Flower loading failed:', error);
@@ -258,7 +298,7 @@ const FlowerManagement = {
     ================================================== */
 
     setAddDisabled(disabled) {
-        this.elements.addButtons.forEach(button => {
+        this.elements.addButtons.forEach((button) => {
             button.disabled = disabled;
             button.removeAttribute('title');
         });
@@ -270,11 +310,16 @@ const FlowerManagement = {
 
     renderTable() {
         this.dataTable.clear();
-        this.dataTable.rows.add(this.flowers.map(flower => [
-            this.renderFlowerDetails(flower), this.escapeHTML(flower.itemType),
-            this.escapeHTML(flower.category), this.formatQuantity(flower),
-            this.renderStatus(flower.status), this.renderActions(flower),
-        ]));
+        this.dataTable.rows.add(
+            this.flowers.map((flower) => [
+                this.renderFlowerDetails(flower),
+                this.escapeHTML(flower.itemType),
+                this.escapeHTML(flower.category),
+                this.formatQuantity(flower),
+                this.renderStatus(flower.status),
+                this.renderActions(flower),
+            ]),
+        );
         this.dataTable.draw(false);
         const { page, pages } = this.dataTable.page.info();
         const lastPage = Math.max(0, pages - 1);
@@ -339,9 +384,13 @@ const FlowerManagement = {
     ================================================== */
 
     applySearch() {
-        this.dataTable.search(this.elements.search?.value.trim() || '', {
-            regex: false, smart: true, caseInsensitive: true,
-        }).draw();
+        this.dataTable
+            .search(this.elements.search?.value.trim() || '', {
+                regex: false,
+                smart: true,
+                caseInsensitive: true,
+            })
+            .draw();
     },
 
     /* ==================================================
@@ -362,7 +411,7 @@ const FlowerManagement = {
 
     editFlower(id) {
         if (this.loading || this.saving) return;
-        const flower = this.flowers.find(record => record.id === id);
+        const flower = this.flowers.find((record) => record.id === id);
         if (!flower) return;
         this.clearForm();
         this.editingId = flower.id;
@@ -406,7 +455,8 @@ const FlowerManagement = {
     updateMinimumStockHelp() {
         const bouquet = this.elements.itemType.value === 'Bouquet';
         this.elements.minimumHelp.textContent = bouquet
-            ? 'Minimum quantity in finished bouquets.' : 'Minimum quantity in stems.';
+            ? 'Minimum quantity in finished bouquets.'
+            : 'Minimum quantity in stems.';
     },
 
     /* ==================================================
@@ -435,7 +485,16 @@ const FlowerManagement = {
         this.saving = saving;
         this.setAddDisabled(saving);
         this.elements.form.setAttribute('aria-busy', String(saving));
-        for (const key of ['name', 'category', 'minimumStock', 'status', 'description', 'image', 'removeImageButton', 'submitButton']) {
+        for (const key of [
+            'name',
+            'category',
+            'minimumStock',
+            'status',
+            'description',
+            'image',
+            'removeImageButton',
+            'submitButton',
+        ]) {
             this.elements[key].disabled = saving;
         }
         this.elements.itemType.disabled = saving || this.editingId !== null;
@@ -443,10 +502,13 @@ const FlowerManagement = {
     },
 
     syncRowActions() {
-        this.elements.table.querySelectorAll('[data-action="edit"], [data-action="deactivate"]').forEach(button => {
-            const flower = this.flowers.find(record => record.id === Number(button.dataset.id));
-            button.disabled = this.saving || (button.dataset.action === 'deactivate' && flower?.status === 'Inactive');
-        });
+        this.elements.table
+            .querySelectorAll('[data-action="edit"], [data-action="deactivate"]')
+            .forEach((button) => {
+                const flower = this.flowers.find((record) => record.id === Number(button.dataset.id));
+                button.disabled =
+                    this.saving || (button.dataset.action === 'deactivate' && flower?.status === 'Inactive');
+            });
     },
 
     /* ==================================================
@@ -459,7 +521,9 @@ const FlowerManagement = {
         let saved = false;
         try {
             const editing = this.editingId !== null;
-            const url = editing ? this.recordUrl('update', this.editingId) : this.elements.form.getAttribute('action');
+            const url = editing
+                ? this.recordUrl('update', this.editingId)
+                : this.elements.form.getAttribute('action');
             if (!url) throw new Error('Missing flower form action.');
             const data = new FormData();
             data.append('_token', this.csrfToken());
@@ -475,8 +539,11 @@ const FlowerManagement = {
             if (image) data.append('image', image);
             this.setSaving(true);
             const response = await fetch(url, {
-                method: 'POST', headers: { Accept: 'application/json' },
-                credentials: 'same-origin', redirect: 'error', body: data,
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                redirect: 'error',
+                body: data,
             });
             const result = await this.readResponse(response);
             this.upsertFlower(result.data);
@@ -497,17 +564,21 @@ const FlowerManagement = {
 
     async deactivateFlower(id) {
         if (this.saving || this.loading) return;
-        const flower = this.flowers.find(record => record.id === id);
+        const flower = this.flowers.find((record) => record.id === id);
         if (!flower || flower.status === 'Inactive') return;
-        if (!window.confirm(`Deactivate ${flower.name}? The record and its history will be retained.`)) return;
+        if (!window.confirm(`Deactivate ${flower.name}? The record and its history will be retained.`))
+            return;
         try {
             const data = new FormData();
             data.append('_token', this.csrfToken());
             const url = this.recordUrl('deactivate', id);
             this.setSaving(true);
             const response = await fetch(url, {
-                method: 'POST', headers: { Accept: 'application/json' },
-                credentials: 'same-origin', redirect: 'error', body: data,
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                redirect: 'error',
+                body: data,
             });
             const result = await this.readResponse(response);
             this.upsertFlower(result.data);
@@ -526,7 +597,7 @@ const FlowerManagement = {
 
     upsertFlower(data) {
         const flower = this.mapFlower(data);
-        const index = this.flowers.findIndex(record => record.id === flower.id);
+        const index = this.flowers.findIndex((record) => record.id === flower.id);
         if (index === -1) this.flowers.unshift(flower);
         else this.flowers.splice(index, 1, flower);
         this.renderTable();
@@ -553,7 +624,7 @@ const FlowerManagement = {
         this.formErrors.replaceChildren();
         const list = document.createElement('ul');
         list.className = 'mb-0';
-        messages.forEach(message => {
+        messages.forEach((message) => {
             const item = document.createElement('li');
             item.textContent = String(message);
             list.appendChild(item);
@@ -580,8 +651,7 @@ const FlowerManagement = {
             if (!this.imageRemoved) this.restoreExistingImage();
             return;
         }
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
-            || file.size > 2 * 1024 * 1024) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
             this.elements.image.value = '';
             if (!this.imageRemoved) this.restoreExistingImage();
             this.showErrors(['Select a JPG, PNG or WebP image no larger than 2 MB.']);
@@ -594,7 +664,7 @@ const FlowerManagement = {
     },
 
     restoreExistingImage() {
-        const flower = this.flowers.find(record => record.id === this.editingId);
+        const flower = this.flowers.find((record) => record.id === this.editingId);
         const url = safeFlowerImageUrl(flower?.imageUrl);
         if (url) this.showImagePreview(url);
     },
@@ -627,7 +697,7 @@ const FlowerManagement = {
     ================================================== */
 
     viewFlower(id) {
-        const flower = this.flowers.find(record => record.id === id);
+        const flower = this.flowers.find((record) => record.id === id);
         if (!flower) return;
         this.elements.viewContent.innerHTML = `
             <div class="flower-view-header">
@@ -650,11 +720,7 @@ const FlowerManagement = {
        ESCAPE TEXT BEFORE INSERTING INTO HTML
     ================================================== */
 
-    escapeHTML(value) {
-        return String(value ?? '').replace(/[&<>"']/g, character => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
-        })[character]);
-    },
+    escapeHTML: escapeHtml,
 };
 
 /* ==================================================

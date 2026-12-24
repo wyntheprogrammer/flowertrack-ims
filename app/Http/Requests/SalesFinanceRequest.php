@@ -11,7 +11,8 @@ abstract class SalesFinanceRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
-        return $user !== null && $user->is_active && !$user->must_change_password
+
+        return $user !== null && $user->is_active && ! $user->must_change_password
             && in_array($user->role, [User::ROLE_ADMIN, User::ROLE_SUPPLIER], true);
     }
 

@@ -1,22 +1,19 @@
+import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
-// Saved data loads first; daily records and forecasts update only on manual refresh.
+// Load saved results first. The training script requests a refresh after checking for changes.
 const DATA_URL = '/supplier/spoilage-prediction/data';
 const REFRESH_URL = '/supplier/spoilage-prediction/refresh';
 const riskPriority = { Low: 1, Medium: 2, High: 3, Critical: 4 };
-
-function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
-    })[character]);
-}
 
 function formatDate(value) {
     if (!value) return 'Not available';
     const [year, month, day] = value.split('-').map(Number);
     return new Intl.DateTimeFormat('en-PH', {
-        month: 'short', day: '2-digit', year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
     }).format(new Date(year, month - 1, day));
 }
 
@@ -25,9 +22,11 @@ function formatDateWindow(start, end) {
 }
 
 function number(value, digits = 0) {
-    return value == null ? 'Not available' : Number(value).toLocaleString('en-PH', {
-        maximumFractionDigits: digits,
-    });
+    return value == null
+        ? 'Not available'
+        : Number(value).toLocaleString('en-PH', {
+              maximumFractionDigits: digits,
+          });
 }
 
 function calculationPercent(stock, fraction, quantity) {
@@ -48,7 +47,9 @@ function calculationPercent(stock, fraction, quantity) {
         } else if ((rate === 0n && percent > 0) || (twiceStock * rate + scale) / (2n * scale) !== cents) {
             continue;
         }
-        const decimals = String(rate % scale).padStart(digits, '0').replace(/0+$/, '');
+        const decimals = String(rate % scale)
+            .padStart(digits, '0')
+            .replace(/0+$/, '');
         return `${rate / scale}${decimals ? `.${decimals}` : ''}%`;
     }
 }
@@ -59,8 +60,9 @@ function validFraction(value) {
 }
 
 function usablePrediction(item) {
-    return item.predictionStatus === 'Predicted' && !item.needsRefresh
-        && Object.hasOwn(riskPriority, item.risk);
+    return (
+        item.predictionStatus === 'Predicted' && !item.needsRefresh && Object.hasOwn(riskPriority, item.risk)
+    );
 }
 
 function riskText(item) {
@@ -109,7 +111,13 @@ async function readResponse(response) {
         throw new Error('The server returned invalid JSON.');
     });
     if (!response.ok) {
-        throw new Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'Request failed.');
+        throw new Error(
+            Object.values(result.errors ?? {})
+                .flat()
+                .join(' ') ||
+                result.message ||
+                'Request failed.',
+        );
     }
     return result;
 }
@@ -136,7 +144,8 @@ class SpoilagePredictionUI {
         document.querySelector('.prediction-page .prediction-demo-label')?.remove();
         const notice = document.querySelector('.prediction-notice p');
         if (notice) {
-            notice.textContent = 'Use Refresh Daily Records to fill missing completed days, recheck records affected by inventory changes, and update spoilage predictions. This does not change inventory stock.';
+            notice.textContent =
+                'Use Refresh Daily Records to fill missing completed days, recheck records affected by inventory changes, and update spoilage predictions. This does not change inventory stock.';
         }
         this.status = document.createElement('p');
         this.status.className = 'prediction-detail-note';
@@ -146,43 +155,65 @@ class SpoilagePredictionUI {
 
     initializeTable() {
         this.table = new DataTable(this.tableElement, {
-            data: [], autoWidth: false, pageLength: 5, lengthMenu: [5, 10, 25, 50],
-            order: [[3, 'desc'], [0, 'asc']],
+            data: [],
+            autoWidth: false,
+            pageLength: 5,
+            lengthMenu: [5, 10, 25, 50],
+            order: [
+                [3, 'desc'],
+                [0, 'asc'],
+            ],
             layout: { topStart: null, topEnd: null, bottomStart: 'info', bottomEnd: 'paging' },
             language: {
-                emptyTable: 'No batch records loaded.', zeroRecords: 'No matching batches found.',
+                emptyTable: 'No batch records loaded.',
+                zeroRecords: 'No matching batches found.',
                 info: 'Showing _START_ to _END_ of _TOTAL_ entries',
                 infoEmpty: 'Showing 0 to 0 of 0 entries',
                 infoFiltered: '(filtered from _MAX_ total entries)',
             },
             columns: [
                 {
-                    data: 'batch', render: (value, type) => type === 'display'
-                        ? `<span class="prediction-batch-code">${escapeHtml(value)}</span>` : value,
+                    data: 'batch',
+                    render: (value, type) =>
+                        type === 'display'
+                            ? `<span class="prediction-batch-code">${escapeHtml(value)}</span>`
+                            : value,
                 },
                 {
-                    data: 'flowerName', render: (value, type, row) => type !== 'display'
-                        ? `${value ?? ''} ${row.flowerCode ?? ''} ${row.category ?? ''}`
-                        : `<div class="prediction-flower"><span class="prediction-flower-icon"><i class="bi bi-flower1" aria-hidden="true"></i></span><div><strong>${escapeHtml(value)}</strong><small>${escapeHtml(row.flowerCode)} &middot; ${escapeHtml(row.category)}</small></div></div>`,
+                    data: 'flowerName',
+                    render: (value, type, row) =>
+                        type !== 'display'
+                            ? `${value ?? ''} ${row.flowerCode ?? ''} ${row.category ?? ''}`
+                            : `<div class="prediction-flower"><span class="prediction-flower-icon"><i class="bi bi-flower1" aria-hidden="true"></i></span><div><strong>${escapeHtml(value)}</strong><small>${escapeHtml(row.flowerCode)} &middot; ${escapeHtml(row.category)}</small></div></div>`,
                 },
                 {
-                    data: 'remaining', render: (value, type, row) => type === 'display'
-                        ? `${number(value)} ${escapeHtml(row.baseUnit)}` : value,
+                    data: 'remaining',
+                    render: (value, type, row) =>
+                        type === 'display' ? `${number(value)} ${escapeHtml(row.baseUnit)}` : value,
                 },
                 {
-                    data: null, render: (_value, type, row) => {
-                        if (type === 'sort' || type === 'type') return usablePrediction(row) ? riskPriority[row.risk] : 0;
+                    data: null,
+                    render: (_value, type, row) => {
+                        if (type === 'sort' || type === 'type')
+                            return usablePrediction(row) ? riskPriority[row.risk] : 0;
                         return type === 'display' ? riskBadge(row) : riskText(row);
                     },
                 },
                 {
-                    data: null, render: (_value, type, row) => type === 'display'
-                        ? `<p class="prediction-recommendation">${escapeHtml(recommendation(row))}</p>` : recommendation(row),
+                    data: null,
+                    render: (_value, type, row) =>
+                        type === 'display'
+                            ? `<p class="prediction-recommendation">${escapeHtml(recommendation(row))}</p>`
+                            : recommendation(row),
                 },
                 {
-                    data: null, orderable: false, searchable: false,
-                    render: (_value, type, row) => type === 'display'
-                        ? `<button type="button" class="prediction-view-btn" data-view-prediction="${Number(row.id)}" title="View assessment" aria-label="View ${escapeHtml(row.batch)}"><i class="bi bi-eye" aria-hidden="true"></i></button>` : '',
+                    data: null,
+                    orderable: false,
+                    searchable: false,
+                    render: (_value, type, row) =>
+                        type === 'display'
+                            ? `<button type="button" class="prediction-view-btn" data-view-prediction="${Number(row.id)}" title="View assessment" aria-label="View ${escapeHtml(row.batch)}"><i class="bi bi-eye" aria-hidden="true"></i></button>`
+                            : '',
                 },
             ],
         });
@@ -205,7 +236,9 @@ class SpoilagePredictionUI {
         document.getElementById('predictionPageLength').addEventListener('change', (event) => {
             this.table.page.len(Number(event.target.value)).draw();
         });
-        document.getElementById('refreshDailyRecords').addEventListener('click', () => this.refreshDailyRecords());
+        document
+            .getElementById('refreshDailyRecords')
+            .addEventListener('click', () => this.refreshDailyRecords());
         this.tableElement.addEventListener('click', (event) => {
             const button = event.target.closest('[data-view-prediction]');
             if (button) this.showAssessment(Number(button.dataset.viewPrediction));
@@ -233,7 +266,14 @@ class SpoilagePredictionUI {
         if (!this.forecasts.some((flower) => String(flower.flowerId) === this.forecastFlowerId)) {
             this.forecastFlowerId = this.forecasts.length ? String(this.forecasts[0].flowerId) : '';
         }
-        select.innerHTML = this.forecasts.length ? this.forecasts.map((flower) => `<option value="${escapeHtml(flower.flowerId)}">${escapeHtml(flower.flowerName)} · ${escapeHtml(flower.flowerCode)}</option>`).join('') : '<option value="">No flowers available</option>';
+        select.innerHTML = this.forecasts.length
+            ? this.forecasts
+                  .map(
+                      (flower) =>
+                          `<option value="${escapeHtml(flower.flowerId)}">${escapeHtml(flower.flowerName)} · ${escapeHtml(flower.flowerCode)}</option>`,
+                  )
+                  .join('')
+            : '<option value="">No flowers available</option>';
         select.value = this.forecastFlowerId;
         select.disabled = this.forecasts.length === 0;
         this.renderForecastPeriod();
@@ -248,48 +288,87 @@ class SpoilagePredictionUI {
         const flower = this.forecasts.find((item) => String(item.flowerId) === this.forecastFlowerId);
         const host = document.getElementById('forecastPeriodContent');
         if (!flower) {
-            host.innerHTML = '<p class="forecast-unavailable">No flower forecasts are available. Eligible observations are required before a forecast can be generated.</p>';
+            host.innerHTML =
+                '<p class="forecast-unavailable">No flower forecasts are available. Eligible observations are required before a forecast can be generated.</p>';
             return;
         }
         const period = flower.periods?.[key];
-        const title = {daily:'Daily',weekly:'Weekly',monthly:'Monthly',yearly:'Yearly'}[key];
-        const dates = period?.startDate && period?.endDate
-            ? `${key === 'daily' ? 'Forecast for ' : ''}${formatDateWindow(period.startDate, period.endDate)}`
-            : 'Forecast dates unavailable';
+        const title = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' }[key];
+        const dates =
+            period?.startDate && period?.endDate
+                ? `${key === 'daily' ? 'Forecast for ' : ''}${formatDateWindow(period.startDate, period.endDate)}`
+                : 'Forecast dates unavailable';
         const heading = `<div class="forecast-period-heading"><div><h3>${escapeHtml(flower.flowerName)} · ${title} forecast</h3><p class="forecast-window">${escapeHtml(dates)} · Asia/Manila</p></div></div>`;
-        if (flower.needsRefresh || period?.status !== 'Predicted' || !validFraction(period.meanDailyFraction) || !validFraction(period.cumulativeFraction)) {
+        if (
+            flower.needsRefresh ||
+            period?.status !== 'Predicted' ||
+            !validFraction(period.meanDailyFraction) ||
+            !validFraction(period.cumulativeFraction)
+        ) {
             host.innerHTML = `${heading}<div class="forecast-unavailable"><strong>${flower.needsRefresh ? 'Forecast update required' : period?.status === 'InsufficientData' ? 'Insufficient history' : 'Forecast unavailable'}</strong><p class="forecast-method-note">${escapeHtml(flower.needsRefresh ? 'Inputs changed. The current forecast is being prepared; outdated rates are withheld.' : period?.message || 'A current forecast is required. Saved batch advisories remain available below.')}</p></div>`;
             return;
         }
-        const percent = (value) => validFraction(value) ? `${number(value * 100, 2)}%` : 'Not available';
+        const percent = (value) => (validFraction(value) ? `${number(value * 100, 2)}%` : 'Not available');
         const quantity = number(period.predictedQuantity, 2);
         const unit = flower.baseUnit === 'Stem' ? 'stems' : 'bouquets';
         const stock = number(flower.remaining);
         const calculationBasis = key === 'daily' ? 'daily rate' : 'cumulative exposure';
         const metrics = [
-            ['Average daily spoilage rate', percent(period.meanDailyFraction), 'Average of the future daily forecast rates.'],
-            ['Period cumulative exposure', percent(period.cumulativeFraction), 'Compounded exposure across this forecast window; not a risk classification.'],
+            [
+                'Average daily spoilage rate',
+                percent(period.meanDailyFraction),
+                'Average of the future daily forecast rates.',
+            ],
+            [
+                'Period cumulative exposure',
+                percent(period.cumulativeFraction),
+                'Compounded exposure across this forecast window; not a risk classification.',
+            ],
             key === 'yearly'
-                ? ['Planning horizon', '12 months', 'Long-range rate outlook; affected stock quantities are not projected.']
-                : ['Expected spoiled quantity', `${quantity} ${unit}`, `Stock basis: ${stock} ${unit}`,
-                    `Calculation (higher-precision ${calculationBasis}): ${stock} × ${calculationPercent(flower.remaining, period.cumulativeFraction, quantity)} = ${quantity} ${unit}`],
+                ? [
+                      'Planning horizon',
+                      '12 months',
+                      'Long-range rate outlook; affected stock quantities are not projected.',
+                  ]
+                : [
+                      'Expected spoiled quantity',
+                      `${quantity} ${unit}`,
+                      `Stock basis: ${stock} ${unit}`,
+                      `Calculation (higher-precision ${calculationBasis}): ${stock} × ${calculationPercent(flower.remaining, period.cumulativeFraction, quantity)} = ${quantity} ${unit}`,
+                  ],
         ];
-        const risk = Object.hasOwn(riskPriority, period.risk) ? `<span class="prediction-risk prediction-risk-${period.risk.toLowerCase()}">${escapeHtml(period.risk)} · 7-day reference risk</span>` : '<span class="text-muted">Reference risk unavailable</span>';
+        const risk = Object.hasOwn(riskPriority, period.risk)
+            ? `<span class="prediction-risk prediction-risk-${period.risk.toLowerCase()}">${escapeHtml(period.risk)} · 7-day reference risk</span>`
+            : '<span class="text-muted">Reference risk unavailable</span>';
         const buckets = Array.isArray(period.buckets) ? period.buckets : [];
-        const maximum = Math.max(0, ...buckets.map((bucket) => validFraction(bucket.meanDailyFraction) ? bucket.meanDailyFraction : 0));
-        const breakdown = buckets.length ? `<div class="forecast-breakdown" tabindex="0" role="region" aria-label="${title} forecast breakdown; scroll for all columns"><table><caption>${key === 'yearly' ? 'Month-by-month outlook' : key === 'monthly' ? 'Weekly progression' : 'Daily progression'} · future predictions</caption><thead><tr><th scope="col">Period</th><th scope="col" class="forecast-value">Avg. daily rate</th><th scope="col">Relative trend</th><th scope="col" class="forecast-value">Cumulative exposure</th></tr></thead><tbody>${buckets.map((bucket) => {
-            const value = validFraction(bucket.meanDailyFraction) ? bucket.meanDailyFraction : 0;
-            const date = escapeHtml(formatDateWindow(bucket.startDate, bucket.endDate));
-            const label = bucket.startDate === bucket.endDate ? date : `${escapeHtml(bucket.label)}<small class="forecast-window d-block">${date}</small>`;
-            return `<tr><th scope="row">${label}</th><td class="forecast-value">${percent(bucket.meanDailyFraction)}</td><td><span class="forecast-trend" aria-hidden="true"><span style="width:${maximum > 0 ? Math.max(0, Math.min(100, value / maximum * 100)) : 0}%"></span></span></td><td class="forecast-value">${percent(bucket.cumulativeFraction)}</td></tr>`;
-        }).join('')}</tbody></table></div>` : '';
+        const maximum = Math.max(
+            0,
+            ...buckets.map((bucket) =>
+                validFraction(bucket.meanDailyFraction) ? bucket.meanDailyFraction : 0,
+            ),
+        );
+        const breakdown = buckets.length
+            ? `<div class="forecast-breakdown" tabindex="0" role="region" aria-label="${title} forecast breakdown; scroll for all columns"><table><caption>${key === 'yearly' ? 'Month-by-month outlook' : key === 'monthly' ? 'Weekly progression' : 'Daily progression'} · future predictions</caption><thead><tr><th scope="col">Period</th><th scope="col" class="forecast-value">Avg. daily rate</th><th scope="col">Relative trend</th><th scope="col" class="forecast-value">Cumulative exposure</th></tr></thead><tbody>${buckets
+                  .map((bucket) => {
+                      const value = validFraction(bucket.meanDailyFraction) ? bucket.meanDailyFraction : 0;
+                      const date = escapeHtml(formatDateWindow(bucket.startDate, bucket.endDate));
+                      const label =
+                          bucket.startDate === bucket.endDate
+                              ? date
+                              : `${escapeHtml(bucket.label)}<small class="forecast-window d-block">${date}</small>`;
+                      return `<tr><th scope="row">${label}</th><td class="forecast-value">${percent(bucket.meanDailyFraction)}</td><td><span class="forecast-trend" aria-hidden="true"><span style="width:${maximum > 0 ? Math.max(0, Math.min(100, (value / maximum) * 100)) : 0}%"></span></span></td><td class="forecast-value">${percent(bucket.cumulativeFraction)}</td></tr>`;
+                  })
+                  .join('')}</tbody></table></div>`
+            : '';
         host.innerHTML = `${heading}${risk}<div class="forecast-metrics mt-3">${metrics.map(([label, value, ...notes]) => `<div class="forecast-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${notes.map((note) => `<small>${escapeHtml(note)}</small>`).join('')}</div>`).join('')}</div>${breakdown}<p class="forecast-method-note">Method: ${escapeHtml(period.method || 'Unavailable')} · ${number(period.historyDays)} observation days through ${escapeHtml(formatDate(flower.historyEndDate))}. Risk always uses the same 7-day reference window. Bars compare average daily rates within this view; each row’s exposure applies only to that row’s dates. ${escapeHtml(period.message || '')}</p>`;
     }
 
     // GET is read-only. The button explicitly runs daily closing, then forecasts.
     async loadData() {
         const response = await fetch(DATA_URL, {
-            headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store',
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+            cache: 'no-store',
         });
         const result = await readResponse(response);
         if (!Array.isArray(result.data)) throw new Error('Invalid batch dataset.');
@@ -322,7 +401,9 @@ class SpoilagePredictionUI {
         this.status.textContent = 'Checking missing daily records and inventory changes...';
         try {
             const response = await fetch(REFRESH_URL, {
-                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
                 headers: { Accept: 'application/json', ...csrfHeaders() },
             });
             const result = await readResponse(response);
@@ -337,7 +418,8 @@ class SpoilagePredictionUI {
             const forecast = result.predictions ?? {};
             await this.loadData();
             if (forecast.busy) {
-                this.status.textContent = 'Daily records are up to date, but another prediction update is running. Press Refresh again shortly.';
+                this.status.textContent =
+                    'Daily records are up to date, but another prediction update is running. Press Refresh again shortly.';
                 return;
             }
             if (Array.isArray(forecast.failed) && forecast.failed.length) {
@@ -357,7 +439,9 @@ class SpoilagePredictionUI {
 
     showReady() {
         const predicted = this.assessments.filter(usablePrediction).length;
-        const insufficient = this.assessments.filter((item) => !item.needsRefresh && item.predictionStatus === 'InsufficientData').length;
+        const insufficient = this.assessments.filter(
+            (item) => !item.needsRefresh && item.predictionStatus === 'InsufficientData',
+        ).length;
         this.status.textContent = `Up to date: ${this.assessments.length} batches, ${predicted} predicted, ${insufficient} insufficient data. Unchanged results are reused.`;
     }
 
@@ -378,11 +462,19 @@ class SpoilagePredictionUI {
             ['Storage condition', item.storageCondition ?? 'Not recorded'],
             ['Received date', formatDate(item.receivedDate)],
             ['Prediction status', item.predictionStatus],
-            ['Saved risk', item.risk ?? 'Not available'], ['Forecast start', formatDate(item.asOfDate)],
-            ['Forecast end', formatDate(item.forecastEndDate)], ['Opening stock used', number(item.openingQuantity)],
+            ['Saved risk', item.risk ?? 'Not available'],
+            ['Forecast start', formatDate(item.asOfDate)],
+            ['Forecast end', formatDate(item.forecastEndDate)],
+            ['Opening stock used', number(item.openingQuantity)],
             ['Predicted spoiled quantity', `${number(item.predictedQuantity, 2)} ${item.baseUnit ?? ''}`],
-            ['Predicted spoiled percentage', item.predictedFraction == null ? 'Not available' : `${number(item.predictedFraction * 100, 2)}%`],
-            ['Forecast method', item.method ?? 'Not available'], ['Flower history days', number(item.historyDays)],
+            [
+                'Predicted spoiled percentage',
+                item.predictedFraction == null
+                    ? 'Not available'
+                    : `${number(item.predictedFraction * 100, 2)}%`,
+            ],
+            ['Forecast method', item.method ?? 'Not available'],
+            ['Flower history days', number(item.historyDays)],
         ];
         document.getElementById('predictionViewModalLabel').textContent = `Risk Assessment - ${item.batch}`;
         document.getElementById('predictionViewContent').innerHTML = `

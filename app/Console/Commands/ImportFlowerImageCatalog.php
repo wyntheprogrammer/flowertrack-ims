@@ -39,7 +39,7 @@ class ImportFlowerImageCatalog extends Command
             return self::FAILURE;
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($archivePath) !== true) {
             $this->error('Unable to open the ZIP archive.');
 
@@ -113,6 +113,7 @@ class ImportFlowerImageCatalog extends Command
                 if ($imageIndex === null) {
                     $this->warn("Missing image: {$filename}");
                     $missingImages++;
+
                     continue;
                 }
 
@@ -124,6 +125,7 @@ class ImportFlowerImageCatalog extends Command
                 if ($matches->count() > 1) {
                     $this->warn("Ambiguous database match; left for review: {$name} ({$category})");
                     $ambiguous++;
+
                     continue;
                 }
 
@@ -138,6 +140,7 @@ class ImportFlowerImageCatalog extends Command
                         $created++;
                         $this->line("CREATE {$name} [{$category}]");
                     }
+
                     continue;
                 }
 
@@ -145,6 +148,7 @@ class ImportFlowerImageCatalog extends Command
                 if ($bytes === false) {
                     $this->warn("Unable to read image: {$filename}");
                     $failed++;
+
                     continue;
                 }
 
@@ -155,36 +159,7 @@ class ImportFlowerImageCatalog extends Command
                         throw new RuntimeException("Unable to store {$filename} on the public disk.");
                     }
 
-                    DB::transaction(function () use ($match, $name, $category, $row, $imagePath, $replaceExisting): void {
-                        if ($match) {
-                            $flower = Flower::query()->lockForUpdate()->findOrFail($match->id);
-                            $flower->category = $category;
-                            $flower->image_path = $imagePath;
-                            $flower->save();
-                        } else {
-                            $flower = Flower::query()->create([
-                                'code' => 'TMP-'.Str::ulid(),
-                                'name' => $name,
-                                'product_type' => Flower::TYPE_BOUQUET,
-                                'category' => $category,
-                                'minimum_stock' => 3,
-                                'description' => $this->descriptionFor($name, $category, $row['flower_color']),
-                                'image_path' => $imagePath,
-                                'status' => $replaceExisting ? Flower::STATUS_INACTIVE : Flower::STATUS_ACTIVE,
-                            ]);
-                            $flower->code = 'FLW-'.str_pad((string) $flower->id, 3, '0', STR_PAD_LEFT);
-                            $flower->save();
-                        }
-
-                        if ($replaceExisting) {
-                            FlowerPrice::query()->firstOrCreate(
-                                ['flower_id' => $flower->id],
-                                ['price_cents' => $this->samplePriceCents($category)]
-                            );
-
-                            $this->createSampleOpeningStock($flower);
-                        }
-                    });
+                    $this->saveCatalogFlower($match, $name, $category, $row, $imagePath, $replaceExisting);
 
                     if ($oldImagePath && $oldImagePath !== $imagePath) {
                         try {
@@ -255,6 +230,7 @@ class ImportFlowerImageCatalog extends Command
                                 $oldFlower->status = Flower::STATUS_INACTIVE;
                                 $oldFlower->save();
                                 $retained++;
+
                                 continue;
                             }
 
@@ -491,5 +467,40 @@ class ImportFlowerImageCatalog extends Command
         $colorText = $color !== '' ? $color.'-toned ' : '';
 
         return "A {$colorText}{$category} bouquet named {$name}, listed in the FlowerTrack catalog.";
+    }
+
+    /** Save the new image path and optional opening stock in one transaction. */
+    private function saveCatalogFlower(?Flower $match, string $name, string $category, array $row, string $imagePath, bool $replaceExisting): void
+    {
+        DB::transaction(function () use ($match, $name, $category, $row, $imagePath, $replaceExisting): void {
+            if ($match) {
+                $flower = Flower::query()->lockForUpdate()->findOrFail($match->id);
+                $flower->category = $category;
+                $flower->image_path = $imagePath;
+                $flower->save();
+            } else {
+                $flower = Flower::query()->create([
+                    'code' => 'TMP-'.Str::ulid(),
+                    'name' => $name,
+                    'product_type' => Flower::TYPE_BOUQUET,
+                    'category' => $category,
+                    'minimum_stock' => 3,
+                    'description' => $this->descriptionFor($name, $category, $row['flower_color']),
+                    'image_path' => $imagePath,
+                    'status' => $replaceExisting ? Flower::STATUS_INACTIVE : Flower::STATUS_ACTIVE,
+                ]);
+                $flower->code = 'FLW-'.str_pad((string) $flower->id, 3, '0', STR_PAD_LEFT);
+                $flower->save();
+            }
+
+            if ($replaceExisting) {
+                FlowerPrice::query()->firstOrCreate(
+                    ['flower_id' => $flower->id],
+                    ['price_cents' => $this->samplePriceCents($category)]
+                );
+
+                $this->createSampleOpeningStock($flower);
+            }
+        });
     }
 }

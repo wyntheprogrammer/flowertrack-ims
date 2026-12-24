@@ -10,7 +10,9 @@ function initializeSupplierShell() {
     const notificationPanel = document.getElementById('supplierNotificationPanel');
 
     function syncMenu() {
-        const expanded = mobile.matches ? layout.classList.contains('sidebar-expanded') : !layout.classList.contains('sidebar-collapsed');
+        const expanded = mobile.matches
+            ? layout.classList.contains('sidebar-expanded')
+            : !layout.classList.contains('sidebar-collapsed');
         menu?.setAttribute('aria-expanded', String(expanded));
     }
     menu?.addEventListener('click', () => {
@@ -35,17 +37,23 @@ function initializeSupplierShell() {
     document.addEventListener('click', (event) => {
         if (!event.target.closest('.supplier-notifications')) closeNotifications();
         if (mobile.matches && !sidebar?.contains(event.target) && !menu?.contains(event.target)) {
-            layout.classList.remove('sidebar-expanded'); syncMenu();
+            layout.classList.remove('sidebar-expanded');
+            syncMenu();
         }
     });
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
-        if (notificationPanel && !notificationPanel.hidden) { closeNotifications(); notificationButton?.focus(); }
+        if (notificationPanel && !notificationPanel.hidden) {
+            closeNotifications();
+            notificationButton?.focus();
+        }
         if (mobile.matches && layout.classList.contains('sidebar-expanded')) {
-            layout.classList.remove('sidebar-expanded'); syncMenu(); menu?.focus();
+            layout.classList.remove('sidebar-expanded');
+            syncMenu();
+            menu?.focus();
         }
     });
-
-
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeSupplierShell, { once: true }); else initializeSupplierShell();
+if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', initializeSupplierShell, { once: true });
+else initializeSupplierShell();

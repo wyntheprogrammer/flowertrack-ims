@@ -60,93 +60,7 @@ class BatchObservationService
             ->select(['id', 'flower_id'])->chunkById(100, function ($batches) use ($from, $to, $verifier, $automatic, $origin, &$results) {
                 foreach ($batches as $candidate) {
                     $rows = DB::transaction(function () use ($candidate, $from, $to, $verifier, $automatic, $origin) {
-                        $flower = Flower::query()->lockForUpdate()->findOrFail($candidate->flower_id);
-                        $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($candidate->id);
-                        $movements = $batch->movements()->with('operation')->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
-                        $ledger = $this->ledger($batch, $flower, $movements);
-                        // Lock and load the date range once instead of issuing one SELECT per day.
-                        $existingRecords = BatchDailyObservation::query()
-                            ->where('batch_id', $batch->id)
-                            ->whereDate('observation_date', '>=', $from)
-                            ->whereDate('observation_date', '<=', $to)
-                            ->lockForUpdate()->get()
-                            ->keyBy(fn (BatchDailyObservation $record) => $record->observation_date->toDateString());
-                        $rows = [];
-                        for ($date = CarbonImmutable::parse($from); $date->toDateString() <= $to; $date = $date->addDay()) {
-                            $day = $date->toDateString();
-                            $values = $this->day($day, $ledger, $flower);
-                            $existing = $existingRecords->get($day);
-                            $status = ($values['is_complete'] ?? false) ? 'Ready' : 'Excluded';
-                            if ($existing && $existing->source !== self::SOURCE) {
-                                $status = 'Preserved';
-                                $values = ['exclusion_reason' => 'Existing observation belongs to another source.'];
-                            } elseif ($verifier !== null || $automatic) {
-                                if (isset($values['opening_quantity'])) {
-                                    $attributes = [
-                                        'batch_id' => $batch->id,
-                                        'flower_id' => $flower->id,
-                                        'observation_date' => $day,
-                                        'source' => self::SOURCE,
-                                        ...$values,
-                                    ];
-
-                                    // The unique (batch_id, observation_date) index is the final
-                                    // concurrency guard. Insert atomically rather than relying on
-                                    // a prior SELECT/row lock, which is not a portable gap lock.
-                                    $inserted = false;
-                                    if ($existing === null) {
-                                        $now = now();
-                                        $inserted = DB::table('batch_daily_observations')
-                                            ->insertOrIgnore([
-                                                ...$attributes,
-                                                'collected_by' => $verifier?->id,
-                                                'verified_at' => $values['is_complete'] ? $now : null,
-                                                'created_at' => $now,
-                                                'updated_at' => $now,
-                                            ]) === 1;
-                                    }
-
-                                    // Re-read after the atomic insert attempt. Another worker may
-                                    // have inserted this batch-day after our initial range query.
-                                    $record = BatchDailyObservation::query()
-                                        ->where('batch_id', $batch->id)
-                                        ->whereDate('observation_date', $day)
-                                        ->lockForUpdate()
-                                        ->firstOrFail();
-
-                                    if ($inserted) {
-                                        $changed = true;
-                                    } else {
-                                        // Compare only observation data. Do not refresh verified_at
-                                        // or updated_at when a repeated collection changes nothing.
-                                        $record->fill($attributes);
-                                        $changed = $record->isDirty();
-                                        if ($changed) {
-                                            $record->collected_by = $verifier?->id;
-                                            $record->verified_at = $values['is_complete'] ? now() : null;
-                                            $record->save();
-                                        }
-                                    }
-
-                                    if ($changed) {
-                                        $audit = app(AuditService::class);
-                                        if ($audit->enabled($record)) {
-                                            $audit->record('Spoilage Prediction', 'Daily Observation Collected', $record,
-                                                after: ['quantity' => $record->closing_quantity, 'status' => $status],
-                                                description: $batch->code.' observation for '.$day.': '.($values['exclusion_reason'] ?? 'completed and reconciled'),
-                                                actor: $verifier, source: $origin);
-                                        }
-                                    }
-                                    $status = $values['is_complete'] ? 'Saved' : 'Excluded';
-                                } elseif ($existing) {
-                                    $existing->fill(['is_complete' => false, 'verified_at' => null,
-                                        'exclusion_reason' => $values['exclusion_reason']])->save();
-                                }
-                            }
-                            $rows[] = ['batch' => $batch->code, 'date' => $day, 'status' => $status, ...$values];
-                        }
-
-                        return $rows;
+                        return $this->collectBatch($candidate, $from, $to, $verifier, $automatic, $origin);
                     }, 3);
                     array_push($results, ...$rows);
                 }
@@ -393,5 +307,103 @@ class BatchObservationService
             'released_quantity' => $released, 'closing_quantity' => $closing,
             'is_complete' => ! $draft && $reason === null, 'exclusion_reason' => $reason,
         ];
+    }
+
+    /** Rebuild one locked batch from its movements and compare each day with the saved record. */
+    private function collectBatch(InventoryBatch $candidate, string $from, string $to, ?User $verifier, bool $automatic, string $origin): array
+    {
+        $flower = Flower::query()->lockForUpdate()->findOrFail($candidate->flower_id);
+        $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($candidate->id);
+        $movements = $batch->movements()->with('operation')->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
+        $ledger = $this->ledger($batch, $flower, $movements);
+        // Lock and load the date range once instead of issuing one SELECT per day.
+        $existingRecords = BatchDailyObservation::query()
+            ->where('batch_id', $batch->id)
+            ->whereDate('observation_date', '>=', $from)
+            ->whereDate('observation_date', '<=', $to)
+            ->lockForUpdate()->get()
+            ->keyBy(fn (BatchDailyObservation $record) => $record->observation_date->toDateString());
+        $rows = [];
+        for ($date = CarbonImmutable::parse($from); $date->toDateString() <= $to; $date = $date->addDay()) {
+            $day = $date->toDateString();
+            $values = $this->day($day, $ledger, $flower);
+            $existing = $existingRecords->get($day);
+            $status = ($values['is_complete'] ?? false) ? 'Ready' : 'Excluded';
+            if ($existing && $existing->source !== self::SOURCE) {
+                $status = 'Preserved';
+                $values = ['exclusion_reason' => 'Existing observation belongs to another source.'];
+            } elseif ($verifier !== null || $automatic) {
+                if (isset($values['opening_quantity'])) {
+                    $this->saveObservation($batch, $flower, $day, $values, $existing, $verifier, $origin, $status);
+                    $status = $values['is_complete'] ? 'Saved' : 'Excluded';
+                } elseif ($existing) {
+                    $existing->fill(['is_complete' => false, 'verified_at' => null,
+                        'exclusion_reason' => $values['exclusion_reason']])->save();
+                }
+            }
+            $rows[] = ['batch' => $batch->code, 'date' => $day, 'status' => $status, ...$values];
+        }
+
+        return $rows;
+    }
+
+    /** Save one batch day once and audit only changes to its quantities or status. */
+    private function saveObservation(InventoryBatch $batch, Flower $flower, string $day, array $values, ?BatchDailyObservation $existing, ?User $verifier, string $origin, string $status): void
+    {
+        $attributes = [
+            'batch_id' => $batch->id,
+            'flower_id' => $flower->id,
+            'observation_date' => $day,
+            'source' => self::SOURCE,
+            ...$values,
+        ];
+
+        // The unique (batch_id, observation_date) index is the final
+        // concurrency guard. Insert atomically rather than relying on
+        // a prior SELECT/row lock, which is not a portable gap lock.
+        $inserted = false;
+        if ($existing === null) {
+            $now = now();
+            $inserted = DB::table('batch_daily_observations')
+                ->insertOrIgnore([
+                    ...$attributes,
+                    'collected_by' => $verifier?->id,
+                    'verified_at' => $values['is_complete'] ? $now : null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]) === 1;
+        }
+
+        // Re-read after the atomic insert attempt. Another worker may
+        // have inserted this batch-day after our initial range query.
+        $record = BatchDailyObservation::query()
+            ->where('batch_id', $batch->id)
+            ->whereDate('observation_date', $day)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($inserted) {
+            $changed = true;
+        } else {
+            // Compare only observation data. Do not refresh verified_at
+            // or updated_at when a repeated collection changes nothing.
+            $record->fill($attributes);
+            $changed = $record->isDirty();
+            if ($changed) {
+                $record->collected_by = $verifier?->id;
+                $record->verified_at = $values['is_complete'] ? now() : null;
+                $record->save();
+            }
+        }
+
+        if ($changed) {
+            $audit = app(AuditService::class);
+            if ($audit->enabled($record)) {
+                $audit->record('Spoilage Prediction', 'Daily Observation Collected', $record,
+                    after: ['quantity' => $record->closing_quantity, 'status' => $status],
+                    description: $batch->code.' observation for '.$day.': '.($values['exclusion_reason'] ?? 'completed and reconciled'),
+                    actor: $verifier, source: $origin);
+            }
+        }
     }
 }

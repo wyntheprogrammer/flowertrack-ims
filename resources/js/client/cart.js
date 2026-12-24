@@ -10,10 +10,13 @@ if (form) {
     const saveButton = document.querySelector('#cart-save-selection');
     const error = document.querySelector('#cart-selection-error');
     const numberFormat = new Intl.NumberFormat('en-US');
-    const confirmedSelection = new Set(checkboxes.filter(checkbox => checkbox.checked));
-    const selectionIssues = new Map(checkboxes.map(checkbox => [
-        checkbox, document.getElementById(checkbox.getAttribute('aria-describedby')),
-    ]));
+    const confirmedSelection = new Set(checkboxes.filter((checkbox) => checkbox.checked));
+    const selectionIssues = new Map(
+        checkboxes.map((checkbox) => [
+            checkbox,
+            document.getElementById(checkbox.getAttribute('aria-describedby')),
+        ]),
+    );
     let saveQueue = Promise.resolve();
     let selectionFailed = false;
     let selectionNeedsSave = form.dataset.selectionNeedsSave === 'true';
@@ -26,21 +29,31 @@ if (form) {
     }
 
     function eligibleCheckboxes() {
-        return checkboxes.filter(checkbox => !checkbox.disabled);
+        return checkboxes.filter((checkbox) => !checkbox.disabled);
     }
 
     function displaySelection() {
         const eligible = eligibleCheckboxes();
-        const selected = eligible.filter(checkbox => checkbox.checked);
+        const selected = eligible.filter((checkbox) => checkbox.checked);
         const count = selected.length;
-        const cents = selected.reduce((sum, checkbox) => sum + BigInt(checkbox.dataset.lineAmount), 0n);
+        // Keep the total in whole centavos until it is displayed.
+        let cents = 0n;
+        for (const checkbox of selected) {
+            cents += BigInt(checkbox.dataset.lineAmount);
+        }
         const overLimit = cents > limit;
 
         selectAll.checked = count > 0 && count === eligible.length;
         selectAll.indeterminate = count > 0 && count < eligible.length;
         selectAll.disabled = eligible.length === 0;
         limitMessage.hidden = !overLimit;
-        total.value = overLimit ? '—' : (count === 0 ? '₱0' : formatMoney(cents));
+        if (overLimit) {
+            total.value = '—';
+        } else if (count === 0) {
+            total.value = '₱0';
+        } else {
+            total.value = formatMoney(cents);
+        }
         review.textContent = 'Review checkout (' + count + (count === 1 ? ' item)' : ' items)');
         review.disabled = count === 0 || overLimit;
     }
@@ -54,7 +67,7 @@ if (form) {
         displaySelection();
         pendingSelectionSaves++;
         enqueueSave(async () => {
-            const selected = new Set(eligibleCheckboxes().filter(checkbox => checkbox.checked));
+            const selected = new Set(eligibleCheckboxes().filter((checkbox) => checkbox.checked));
             try {
                 const response = await fetch(form.action, {
                     method: 'POST',
@@ -66,16 +79,18 @@ if (form) {
                     throw new Error('Selection was not saved.');
                 }
                 confirmedSelection.clear();
-                selected.forEach(checkbox => confirmedSelection.add(checkbox));
+                selected.forEach((checkbox) => confirmedSelection.add(checkbox));
                 selectionFailed = false;
                 selectionNeedsSave = false;
-                selectionIssues.forEach(issue => {
+                selectionIssues.forEach((issue) => {
                     issue.hidden = true;
                     issue.textContent = '';
                 });
             } catch {
                 selectionFailed = true;
-                const unsaved = checkboxes.filter(checkbox => selected.has(checkbox) !== confirmedSelection.has(checkbox));
+                const unsaved = checkboxes.filter(
+                    (checkbox) => selected.has(checkbox) !== confirmedSelection.has(checkbox),
+                );
                 const affected = unsaved.length ? unsaved : changedCheckboxes;
                 selectionIssues.forEach((issue, checkbox) => {
                     issue.hidden = !affected.includes(checkbox);
@@ -246,13 +261,13 @@ if (form) {
             }
         });
         input.addEventListener('blur', () => flush());
-        input.addEventListener('keydown', event => {
+        input.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
                 event.preventDefault();
                 flush();
             }
         });
-        quantityForm.addEventListener('submit', event => {
+        quantityForm.addEventListener('submit', (event) => {
             event.preventDefault();
             flush();
         });
@@ -260,7 +275,10 @@ if (form) {
         for (const button of [minus, plus]) {
             button.hidden = false;
             button.addEventListener('click', () => {
-                input.value = Math.max(1, (input.valueAsNumber || confirmed) + Number(button.dataset.cartStep));
+                input.value = Math.max(
+                    1,
+                    (input.valueAsNumber || confirmed) + Number(button.dataset.cartStep),
+                );
                 edit();
                 save();
             });
@@ -271,7 +289,9 @@ if (form) {
             checkbox,
             flush,
             hasFailed: () => failed || needsConfirmation,
-            clearFailure: () => { failed = false; },
+            clearFailure: () => {
+                failed = false;
+            },
             focus: () => input.focus(),
         };
     }
@@ -279,15 +299,15 @@ if (form) {
     const quantities = [...document.querySelectorAll('.cart-quantity-form')].map(setupQuantity);
 
     selectAll.addEventListener('change', () => {
-        const changed = eligibleCheckboxes().filter(checkbox => checkbox.checked !== selectAll.checked);
-        changed.forEach(checkbox => {
+        const changed = eligibleCheckboxes().filter((checkbox) => checkbox.checked !== selectAll.checked);
+        changed.forEach((checkbox) => {
             checkbox.checked = selectAll.checked;
         });
         saveSelection(changed);
     });
-    checkboxes.forEach(checkbox => checkbox.addEventListener('change', () => saveSelection([checkbox])));
+    checkboxes.forEach((checkbox) => checkbox.addEventListener('change', () => saveSelection([checkbox])));
 
-    document.querySelector('.shopping-cart').addEventListener('submit', async event => {
+    document.querySelector('.shopping-cart').addEventListener('submit', async (event) => {
         const { target, submitter } = event;
         if (event.defaultPrevented) {
             return;
@@ -301,28 +321,28 @@ if (form) {
         waitingForSubmit = true;
         const reviewing = submitter === review;
         if (submitter === saveButton) {
-            saveSelection(checkboxes.filter(checkbox => !selectionIssues.get(checkbox).hidden));
+            saveSelection(checkboxes.filter((checkbox) => !selectionIssues.get(checkbox).hidden));
         } else if (reviewing && selectionNeedsSave && !selectionFailed && pendingSelectionSaves === 0) {
-            saveSelection(checkboxes.filter(checkbox => checkbox.disabled));
+            saveSelection(checkboxes.filter((checkbox) => checkbox.disabled));
         }
-        quantities.forEach(item => item.flush({ confirm: reviewing && item.checkbox.checked }));
+        quantities.forEach((item) => item.flush({ confirm: reviewing && item.checkbox.checked }));
         let pending;
         do {
             pending = saveQueue;
             await pending;
-            quantities.forEach(item => item.flush());
+            quantities.forEach((item) => item.flush());
         } while (pending !== saveQueue);
 
         if (reviewing) {
-            const failed = quantities.filter(item => item.checkbox.checked && item.hasFailed());
+            const failed = quantities.filter((item) => item.checkbox.checked && item.hasFailed());
             waitingForSubmit = false;
             if (failed.length > 0) {
-                failed.forEach(item => item.clearFailure());
+                failed.forEach((item) => item.clearFailure());
                 failed[0].focus();
                 return;
             }
             if (selectionFailed) {
-                const affected = checkboxes.find(checkbox => !selectionIssues.get(checkbox).hidden);
+                const affected = checkboxes.find((checkbox) => !selectionIssues.get(checkbox).hidden);
                 (affected ?? saveButton).focus();
                 return;
             }

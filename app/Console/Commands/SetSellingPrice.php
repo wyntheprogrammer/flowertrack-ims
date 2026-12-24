@@ -12,6 +12,7 @@ use InvalidArgumentException;
 class SetSellingPrice extends Command
 {
     protected $signature = 'sales:set-price {flowerCode} {amount}';
+
     protected $description = 'Set the current Sales-owned selling price for one catalog item';
 
     /** Trusted CLI setup only; no public order screen may assign selling prices. */

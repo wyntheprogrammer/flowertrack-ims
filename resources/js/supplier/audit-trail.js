@@ -1,3 +1,4 @@
+import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 import { jsPDF } from 'jspdf';
@@ -8,17 +9,6 @@ import ExcelJS from 'exceljs';
    DISPLAY HELPERS
 ======================================== */
 
-const escapeHTML = (value) => String(value ?? '').replace(
-    /[&<>"']/g,
-    (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;',
-    }[character])
-);
-
 const formatDate = (value) => {
     if (!value) return '—';
 
@@ -27,8 +17,8 @@ const formatDate = (value) => {
     return Number.isNaN(date.getTime())
         ? '—'
         : date.toLocaleString('en-PH', {
-            timeZone: 'Asia/Manila',
-        });
+              timeZone: 'Asia/Manila',
+          });
 };
 
 const exportColumns = [
@@ -70,9 +60,7 @@ class AuditUI {
         this.sequence = 0;
         this.exporting = false;
 
-        this.modal = Modal.getOrCreateInstance(
-            document.getElementById('auditViewModal')
-        );
+        this.modal = Modal.getOrCreateInstance(document.getElementById('auditViewModal'));
 
         this.createFilters();
 
@@ -125,42 +113,43 @@ class AuditUI {
             columns: [
                 {
                     data: 'date',
-                    render: (value, type) => type === 'display'
-                        ? escapeHTML(formatDate(value))
-                        : value,
+                    render: (value, type) => (type === 'display' ? escapeHtml(formatDate(value)) : value),
                 },
                 {
                     data: 'user',
-                    render: (value, type, row) => type === 'display'
-                        ? `${escapeHTML(value)}
+                    render: (value, type, row) =>
+                        type === 'display'
+                            ? `${escapeHtml(value)}
                            <small class="d-block text-muted">
-                               ${escapeHTML(row.userId)}
+                               ${escapeHtml(row.userId)}
                            </small>`
-                        : value,
+                            : value,
                 },
                 this.textColumn('module'),
                 this.textColumn('action'),
                 this.textColumn('record'),
                 {
                     data: 'result',
-                    render: (value, type) => type === 'display'
-                        ? `<span class="audit-result ${
-                            value === 'Failed' ? 'failed' : ''
-                        }">${escapeHTML(value)}</span>`
-                        : value,
+                    render: (value, type) =>
+                        type === 'display'
+                            ? `<span class="audit-result ${
+                                  value === 'Failed' ? 'failed' : ''
+                              }">${escapeHtml(value)}</span>`
+                            : value,
                 },
                 {
                     data: 'id',
                     orderable: false,
                     searchable: false,
-                    render: (value, type) => type === 'display'
-                        ? `<button type="button"
+                    render: (value, type) =>
+                        type === 'display'
+                            ? `<button type="button"
                                    class="audit-view-btn"
-                                   data-audit-id="${escapeHTML(value)}"
-                                   aria-label="View ${escapeHTML(value)}">
+                                   data-audit-id="${escapeHtml(value)}"
+                                   aria-label="View ${escapeHtml(value)}">
                                <i class="bi bi-eye" aria-hidden="true"></i>
                            </button>`
-                        : value,
+                            : value,
                 },
             ],
         });
@@ -176,9 +165,7 @@ class AuditUI {
     textColumn(key) {
         return {
             data: key,
-            render: (value, type) => type === 'display'
-                ? escapeHTML(value)
-                : value,
+            render: (value, type) => (type === 'display' ? escapeHtml(value) : value),
         };
     }
 
@@ -253,13 +240,9 @@ class AuditUI {
             select.replaceChildren(new Option(label, ''));
 
             entries.forEach((entry) => {
-                const value = typeof entry === 'object'
-                    ? entry.id
-                    : entry;
+                const value = typeof entry === 'object' ? entry.id : entry;
 
-                const text = typeof entry === 'object'
-                    ? entry.name
-                    : entry;
+                const text = typeof entry === 'object' ? entry.name : entry;
 
                 select.add(new Option(text, String(value)));
             });
@@ -294,24 +277,14 @@ class AuditUI {
             if (value) params.set(key, value);
         });
 
-        const sortColumns = [
-            'created_at',
-            'actor_name',
-            'module',
-            'action',
-            'record_code',
-            'result',
-        ];
+        const sortColumns = ['created_at', 'actor_name', 'module', 'action', 'record_code', 'result'];
 
         const order = request.order?.[0] ?? {
             column: 0,
             dir: 'desc',
         };
 
-        params.set(
-            'sort',
-            sortColumns[Number(order.column)] ?? 'created_at'
-        );
+        params.set('sort', sortColumns[Number(order.column)] ?? 'created_at');
 
         params.set('direction', order.dir === 'asc' ? 'asc' : 'desc');
 
@@ -319,10 +292,7 @@ class AuditUI {
 
         if (search) params.set('search', search);
 
-        params.set(
-            'page',
-            String(Math.floor(request.start / request.length) + 1)
-        );
+        params.set('page', String(Math.floor(request.start / request.length) + 1));
 
         params.set('per_page', String(request.length));
 
@@ -353,9 +323,7 @@ class AuditUI {
             const messages = Object.values(payload?.errors ?? {}).flat();
 
             throw new Error(
-                messages[0]
-                ?? payload?.message
-                ?? `Unable to load audit records (${response.status}).`
+                messages[0] ?? payload?.message ?? `Unable to load audit records (${response.status}).`,
             );
         }
 
@@ -376,16 +344,11 @@ class AuditUI {
         this.status.textContent = 'Loading audit records...';
 
         try {
-            const payload = await this.request(
-                this.parameters(request),
-                this.abortController.signal
-            );
+            const payload = await this.request(this.parameters(request), this.abortController.signal);
 
             if (sequence !== this.sequence) return;
 
-            this.events = new Map(
-                payload.data.map((event) => [event.id, event])
-            );
+            this.events = new Map(payload.data.map((event) => [event.id, event]));
 
             this.updateOptions(payload.options);
 
@@ -396,9 +359,10 @@ class AuditUI {
                 data: payload.data,
             });
 
-            this.status.textContent = payload.total === 0
-                ? 'Database connected. No audit records yet.'
-                : `Updated ${formatDate(payload.generatedAt)}.`;
+            this.status.textContent =
+                payload.total === 0
+                    ? 'Database connected. No audit records yet.'
+                    : `Updated ${formatDate(payload.generatedAt)}.`;
         } catch (error) {
             if (error.name === 'AbortError' || sequence !== this.sequence) {
                 return;
@@ -436,58 +400,49 @@ class AuditUI {
     bindEvents() {
         let searchTimer;
 
-        document.getElementById('auditSearch')
-            .addEventListener('input', (event) => {
-                clearTimeout(searchTimer);
+        document.getElementById('auditSearch').addEventListener('input', (event) => {
+            clearTimeout(searchTimer);
 
-                const value = event.target.value;
+            const value = event.target.value;
 
-                searchTimer = setTimeout(() => {
-                    this.table.search(value).draw();
-                }, 350);
+            searchTimer = setTimeout(() => {
+                this.table.search(value).draw();
+            }, 350);
+        });
+
+        document.getElementById('auditLength').addEventListener('change', (event) => {
+            this.table.page.len(Number(event.target.value)).draw();
+        });
+
+        document.getElementById('auditFilters').addEventListener('change', () => {
+            this.table.ajax.reload();
+        });
+
+        document.getElementById('auditReset').addEventListener('click', () => {
+            document.querySelectorAll('#auditFilters input, #auditFilters select').forEach((field) => {
+                field.value = '';
             });
 
-        document.getElementById('auditLength')
-            .addEventListener('change', (event) => {
-                this.table.page.len(Number(event.target.value)).draw();
+            document.getElementById('auditSearch').value = '';
+
+            this.table.search('').draw();
+        });
+
+        document.getElementById('auditRefresh').addEventListener('click', () => {
+            this.table.ajax.reload(null, false);
+        });
+
+        document.getElementById('auditTableHost').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-audit-id]');
+
+            if (button) this.show(button.dataset.auditId);
+        });
+
+        this.page.querySelectorAll('[data-export]').forEach((button) => {
+            button.addEventListener('click', () => {
+                this.export(button.dataset.export);
             });
-
-        document.getElementById('auditFilters')
-            .addEventListener('change', () => {
-                this.table.ajax.reload();
-            });
-
-        document.getElementById('auditReset')
-            .addEventListener('click', () => {
-                document.querySelectorAll(
-                    '#auditFilters input, #auditFilters select'
-                ).forEach((field) => {
-                    field.value = '';
-                });
-
-                document.getElementById('auditSearch').value = '';
-
-                this.table.search('').draw();
-            });
-
-        document.getElementById('auditRefresh')
-            .addEventListener('click', () => {
-                this.table.ajax.reload(null, false);
-            });
-
-        document.getElementById('auditTableHost')
-            .addEventListener('click', (event) => {
-                const button = event.target.closest('[data-audit-id]');
-
-                if (button) this.show(button.dataset.auditId);
-            });
-
-        this.page.querySelectorAll('[data-export]')
-            .forEach((button) => {
-                button.addEventListener('click', () => {
-                    this.export(button.dataset.export);
-                });
-            });
+        });
     }
 
     /* ========================================
@@ -515,24 +470,28 @@ class AuditUI {
 
         document.getElementById('auditViewContent').innerHTML = `
             <dl class="row">
-                ${details.map(([label, value]) => `
-                    <dt class="col-sm-3">${escapeHTML(label)}</dt>
-                    <dd class="col-sm-9">${escapeHTML(value)}</dd>
-                `).join('')}
+                ${details
+                    .map(
+                        ([label, value]) => `
+                    <dt class="col-sm-3">${escapeHtml(label)}</dt>
+                    <dd class="col-sm-9">${escapeHtml(value)}</dd>
+                `,
+                    )
+                    .join('')}
             </dl>
 
             <div class="row g-3">
                 <div class="col-md-6">
                     <h6>Previous Values</h6>
-                    <pre class="border rounded p-3 text-wrap">${escapeHTML(
-                        JSON.stringify(event.before ?? {}, null, 2)
+                    <pre class="border rounded p-3 text-wrap">${escapeHtml(
+                        JSON.stringify(event.before ?? {}, null, 2),
                     )}</pre>
                 </div>
 
                 <div class="col-md-6">
                     <h6>New Values</h6>
-                    <pre class="border rounded p-3 text-wrap">${escapeHTML(
-                        JSON.stringify(event.after ?? {}, null, 2)
+                    <pre class="border rounded p-3 text-wrap">${escapeHtml(
+                        JSON.stringify(event.after ?? {}, null, 2),
                     )}</pre>
                 </div>
             </div>
@@ -550,9 +509,7 @@ class AuditUI {
 
         this.exporting = true;
 
-        const controls = [
-            ...this.page.querySelectorAll('button, input, select'),
-        ];
+        const controls = [...this.page.querySelectorAll('button, input, select')];
 
         const states = controls.map((control) => control.disabled);
 
@@ -561,9 +518,7 @@ class AuditUI {
         });
 
         // Open immediately so browsers do not block the print window.
-        const printWindow = kind === 'print'
-            ? window.open('', '_blank')
-            : null;
+        const printWindow = kind === 'print' ? window.open('', '_blank') : null;
 
         try {
             if (kind === 'print' && !printWindow) {
@@ -588,15 +543,11 @@ class AuditUI {
 
             const headers = exportColumns.map(([, title]) => title);
 
-            const rows = payload.data.map((row) => (
-                exportColumns.map(([key]) => exportValue(row, key))
-            ));
+            const rows = payload.data.map((row) => exportColumns.map(([key]) => exportValue(row, key)));
 
             const timestamp = formatDate(payload.generatedAt);
 
-            const filename = `FlowerTrack-Audit-${new Date()
-                .toISOString()
-                .replace(/[:.]/g, '-')}`;
+            const filename = `FlowerTrack-Audit-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
             if (kind === 'pdf') {
                 const document = new jsPDF({
@@ -669,7 +620,7 @@ class AuditUI {
                     new Blob([buffer], {
                         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     }),
-                    `${filename}.xlsx`
+                    `${filename}.xlsx`,
                 );
             } else if (kind === 'print') {
                 printWindow.document.open();
@@ -716,25 +667,25 @@ class AuditUI {
                     </head>
                     <body>
                         <h1>FlowerTrack IMS — Audit Trail</h1>
-                        <p>Generated: ${escapeHTML(timestamp)}</p>
+                        <p>Generated: ${escapeHtml(timestamp)}</p>
 
                         <table>
                             <thead>
                                 <tr>
-                                    ${headers.map((header) => (
-                                        `<th>${escapeHTML(header)}</th>`
-                                    )).join('')}
+                                    ${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}
                                 </tr>
                             </thead>
 
                             <tbody>
-                                ${rows.map((row) => `
+                                ${rows
+                                    .map(
+                                        (row) => `
                                     <tr>
-                                        ${row.map((value) => (
-                                            `<td>${escapeHTML(value)}</td>`
-                                        )).join('')}
+                                        ${row.map((value) => `<td>${escapeHtml(value)}</td>`).join('')}
                                     </tr>
-                                `).join('')}
+                                `,
+                                    )
+                                    .join('')}
                             </tbody>
                         </table>
                     </body>
@@ -747,8 +698,7 @@ class AuditUI {
                 setTimeout(() => printWindow.print(), 250);
             }
 
-            this.status.textContent =
-                `Prepared ${rows.length} matching audit records.`;
+            this.status.textContent = `Prepared ${rows.length} matching audit records.`;
         } catch (error) {
             if (printWindow && !printWindow.closed) {
                 printWindow.close();

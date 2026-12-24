@@ -13,17 +13,17 @@ setMenuOpen(false);
 mobile.addEventListener('change', () => setMenuOpen(false));
 toggle.addEventListener('click', () => setMenuOpen(links.hidden));
 
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
     if (mobile.matches && !links.hidden && (!header.contains(event.target) || event.target.closest('a'))) {
         setMenuOpen(false);
     }
 });
-header.addEventListener('focusout', event => {
+header.addEventListener('focusout', (event) => {
     if (!header.contains(event.relatedTarget)) {
         setMenuOpen(false);
     }
 });
-header.addEventListener('keydown', event => {
+header.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && mobile.matches && !links.hidden) {
         setMenuOpen(false);
         toggle.focus();
@@ -47,14 +47,17 @@ if (topButton && topThreshold && 'IntersectionObserver' in window) {
 }
 
 if ('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    const reveal = new IntersectionObserver((entries, observer) => {
-        for (const entry of entries) {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('shop-revealed');
-                observer.unobserve(entry.target);
+    const reveal = new IntersectionObserver(
+        (entries, observer) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('shop-revealed');
+                    observer.unobserve(entry.target);
+                }
             }
-        }
-    }, { rootMargin: '0px 0px -24px' });
+        },
+        { rootMargin: '0px 0px -24px' },
+    );
 
-    document.querySelectorAll('[data-shop-reveal]').forEach(section => reveal.observe(section));
+    document.querySelectorAll('[data-shop-reveal]').forEach((section) => reveal.observe(section));
 }

@@ -43,6 +43,7 @@ PYTHON;
         return $this->execute(['-c', $code]);
     }
 
+    /** Use one worker if the host cannot report its available resources. */
     public function trainingCapacity(): int
     {
         try {
@@ -54,6 +55,7 @@ PYTHON;
         }
     }
 
+    /** Limit concurrent training by both CPU and available memory. */
     public static function workerBudget(int $logicalProcessors, int $availableBytes): int
     {
         // Estimate 1 GiB per Python worker. These budgets select concurrency, not OS quotas.
@@ -63,6 +65,7 @@ PYTHON;
         return max(1, min($cpuSlots, $memorySlots));
     }
 
+    /** Send one stem’s daily totals to a separate Python process. */
     public function startTraining(array $history): Process
     {
         $process = $this->process(
@@ -85,6 +88,7 @@ PYTHON;
         return $this->trainingResult($process, $history);
     }
 
+    /** Check the selected model, date split and error scores before saving. */
     public function trainingResult(Process $process, array $history): array
     {
         $result = $this->response($process);
@@ -133,6 +137,7 @@ PYTHON;
         return $result;
     }
 
+    /** Check each forecast against its requested dates and quantity limits. */
     public function predictMany(array $items): array
     {
         $response = $this->execute(

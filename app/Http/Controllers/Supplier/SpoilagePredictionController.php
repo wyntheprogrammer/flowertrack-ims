@@ -58,6 +58,7 @@ class SpoilagePredictionController extends Controller
         return response()->json(['data' => $rows, 'forecasts' => $service->forecasts($plans)])->header('Cache-Control', 'no-store');
     }
 
+    /** Close earlier days and train one group of changed stems per browser request. */
     public function trainChanged(Request $request, BatchDayClosingService $closing, SpoilagePredictionService $service): JsonResponse
     {
         $this->checkAccess($request);

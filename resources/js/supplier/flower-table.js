@@ -22,9 +22,16 @@ export function renderFlowerTableDetails(flower, escapeHtml) {
 }
 
 export function renderOrderItemFlowers(items, escapeHtml) {
-    return `<div class="flower-table-items">${items.map((item) => renderFlowerTableDetails({
-        name: item.flowerName,
-        code: item.flowerId,
-        imageUrl: item.imageUrl,
-    }, escapeHtml)).join('')}</div>`;
+    return `<div class="flower-table-items">${items
+        .map((item) =>
+            renderFlowerTableDetails(
+                {
+                    name: item.flowerName,
+                    code: item.flowerId,
+                    imageUrl: item.imageUrl,
+                },
+                escapeHtml,
+            ),
+        )
+        .join('')}</div>`;
 }

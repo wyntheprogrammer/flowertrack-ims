@@ -1,19 +1,9 @@
+import { escapeHtml, newRequestKey } from './table-helpers';
 import { Modal } from 'bootstrap';
 import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
 
 /* HELPERS */
-
-const escapeHTML = (value) => String(value ?? '').replace(
-    /[&<>"']/g,
-    (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    })[character]
-);
 
 const number = (value) => Number(value).toLocaleString();
 
@@ -23,11 +13,7 @@ const dayNumber = (value) => {
     const [year, month, day] = value.split('-').map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
 
-    if (
-        date.getUTCFullYear() !== year ||
-        date.getUTCMonth() !== month - 1 ||
-        date.getUTCDate() !== day
-    ) {
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
         return NaN;
     }
 
@@ -60,14 +46,19 @@ class BatchModel {
             if (!['Stem', 'Bouquet'].includes(flower.baseUnit)) throw new Error('Invalid batch item unit.');
         }
         for (const batch of data.batches) {
-            if (!Number.isSafeInteger(batch.dbId) || batch.dbId < 1
-                || !Number.isSafeInteger(batch.initial) || batch.initial < 1
-                || !Number.isSafeInteger(batch.remaining) || batch.remaining < 0
-                || batch.remaining > batch.initial
-                || typeof batch.spoiled !== 'boolean'
-                || !/^[a-f0-9]{64}$/.test(batch.version)
-                || !data.flowers.some(flower => flower.code === batch.flower)
-                || !Number.isFinite(dayNumber(batch.received))) {
+            if (
+                !Number.isSafeInteger(batch.dbId) ||
+                batch.dbId < 1 ||
+                !Number.isSafeInteger(batch.initial) ||
+                batch.initial < 1 ||
+                !Number.isSafeInteger(batch.remaining) ||
+                batch.remaining < 0 ||
+                batch.remaining > batch.initial ||
+                typeof batch.spoiled !== 'boolean' ||
+                !/^[a-f0-9]{64}$/.test(batch.version) ||
+                !data.flowers.some((flower) => flower.code === batch.flower) ||
+                !Number.isFinite(dayNumber(batch.received))
+            ) {
                 throw new Error('Invalid batch record. Refresh the page.');
             }
         }
@@ -107,11 +98,8 @@ class BatchModel {
         if (batch.spoiled) return 'Spoiled';
         if (batch.remaining === 0) return 'Depleted';
 
-        return batch.remaining === batch.initial
-            ? 'Available'
-            : 'Partially Used';
+        return batch.remaining === batch.initial ? 'Available' : 'Partially Used';
     }
-
 }
 
 const BatchUI = {
@@ -138,20 +126,13 @@ const BatchUI = {
     ================================================== */
 
     init() {
-        if (
-            !this.el('batchPage') ||
-            DataTable.isDataTable('#batchTable')
-        ) {
+        if (!this.el('batchPage') || DataTable.isDataTable('#batchTable')) {
             return;
         }
 
-        this.viewModal = Modal.getOrCreateInstance(
-            this.el('batchViewModal')
-        );
+        this.viewModal = Modal.getOrCreateInstance(this.el('batchViewModal'));
 
-        this.editModal = Modal.getOrCreateInstance(
-            this.el('batchEditModal')
-        );
+        this.editModal = Modal.getOrCreateInstance(this.el('batchEditModal'));
 
         this.table = new DataTable('#batchTable', {
             data: this.model.batches,
@@ -166,22 +147,21 @@ const BatchUI = {
                 topStart: null,
                 topEnd: null,
                 bottomStart: 'info',
-                bottomEnd: 'paging'
+                bottomEnd: 'paging',
             },
 
             language: {
                 emptyTable: 'No batches available.',
                 zeroRecords: 'No matching batches found.',
                 info: 'Showing _START_ to _END_ of _TOTAL_ entries',
-                infoEmpty: 'Showing 0 entries'
+                infoEmpty: 'Showing 0 entries',
             },
 
             columns: [
                 {
                     data: 'id',
-                    render: (value, type) => type === 'display'
-                        ? `<strong>${escapeHTML(value)}</strong>`
-                        : value
+                    render: (value, type) =>
+                        type === 'display' ? `<strong>${escapeHtml(value)}</strong>` : value,
                 },
                 {
                     data: 'flower',
@@ -200,54 +180,49 @@ const BatchUI = {
                                 </span>
 
                                 <div>
-                                    <strong>${escapeHTML(flower.name)}</strong>
+                                    <strong>${escapeHtml(flower.name)}</strong>
                                     <small>
-                                        ${escapeHTML(flower.code)} · ${escapeHTML(flower.category)} · ${escapeHTML(flower.baseUnit)}
+                                        ${escapeHtml(flower.code)} · ${escapeHtml(flower.category)} · ${escapeHtml(flower.baseUnit)}
                                     </small>
                                 </div>
                             </div>
                         `;
-                    }
+                    },
                 },
                 {
-                    data: 'received'
+                    data: 'received',
                 },
                 {
                     data: 'initial',
-                    render: (value, type) =>
-                        type === 'display' ? number(value) : value
+                    render: (value, type) => (type === 'display' ? number(value) : value),
                 },
                 {
                     data: 'remaining',
-                    render: (value, type) =>
-                        type === 'display' ? number(value) : value
+                    render: (value, type) => (type === 'display' ? number(value) : value),
                 },
                 {
                     data: null,
-                    render: (_value, type, batch) => type === 'display'
-                        ? this.badge(batch)
-                        : this.model.status(batch)
+                    render: (_value, type, batch) =>
+                        type === 'display' ? this.badge(batch) : this.model.status(batch),
                 },
                 {
                     data: null,
                     orderable: false,
                     searchable: false,
-                    render: (_value, type, batch) => type === 'display'
-                        ? this.actions(batch)
-                        : ''
-                }
+                    render: (_value, type, batch) => (type === 'display' ? this.actions(batch) : ''),
+                },
             ],
 
             columnDefs: [
                 {
                     targets: [0, 1],
-                    className: 'dt-head-left dt-body-left'
+                    className: 'dt-head-left dt-body-left',
                 },
                 {
                     targets: [2, 3, 4, 5, 6],
-                    className: 'dt-head-center dt-body-center'
-                }
-            ]
+                    className: 'dt-head-center dt-body-center',
+                },
+            ],
         });
 
         this.mountTableScroller();
@@ -272,10 +247,7 @@ const BatchUI = {
         scroller.tabIndex = 0;
 
         scroller.setAttribute('role', 'region');
-        scroller.setAttribute(
-            'aria-label',
-            'Batch table. Scroll horizontally to see all columns.'
-        );
+        scroller.setAttribute('aria-label', 'Batch table. Scroll horizontally to see all columns.');
 
         table.before(scroller);
         scroller.append(table);
@@ -292,7 +264,7 @@ const BatchUI = {
             Available: 'available',
             'Partially Used': 'partial',
             Depleted: 'depleted',
-            Spoiled: 'spoiled'
+            Spoiled: 'spoiled',
         }[status];
 
         return `
@@ -330,23 +302,22 @@ const BatchUI = {
     `;
     },
 
-
     /* ==================================================
        BIND EVENTS
     ================================================== */
 
     bindEvents() {
-        ['input', 'search'].forEach(event => {
+        ['input', 'search'].forEach((event) => {
             this.el('batchSearch').addEventListener(event, () => this.applySearch());
         });
-        this.el('batchPageLength').addEventListener('change', event => {
+        this.el('batchPageLength').addEventListener('change', (event) => {
             const length = Number(event.target.value);
             if ([5, 10, 25, 50].includes(length)) this.table.page.len(length).draw();
         });
         this.table.on('length', (_event, _settings, length) => {
             this.el('batchPageLength').value = String(length);
         });
-        this.el('batchTableBody').addEventListener('click', event => {
+        this.el('batchTableBody').addEventListener('click', (event) => {
             const button = event.target.closest('[data-batch-action]');
             if (!button || button.disabled || !this.ready || this.saving) return;
             const batch = this.model.find(button.dataset.id);
@@ -354,11 +325,11 @@ const BatchUI = {
             if (button.dataset.batchAction === 'view') this.view(batch);
             if (button.dataset.batchAction === 'edit') this.edit(batch);
         });
-        this.el('batchEditForm').addEventListener('submit', event => {
+        this.el('batchEditForm').addEventListener('submit', (event) => {
             event.preventDefault();
             this.save();
         });
-        this.el('batchEditModal').addEventListener('hide.bs.modal', event => {
+        this.el('batchEditModal').addEventListener('hide.bs.modal', (event) => {
             if (this.saving && !this.committed) event.preventDefault();
         });
         this.el('batchEditModal').addEventListener('hidden.bs.modal', () => {
@@ -367,8 +338,9 @@ const BatchUI = {
             this.requestKey = null;
         });
         window.addEventListener('focus', () => {
-            const modalOpen = this.el('batchEditModal').classList.contains('show')
-                || this.el('batchViewModal').classList.contains('show');
+            const modalOpen =
+                this.el('batchEditModal').classList.contains('show') ||
+                this.el('batchViewModal').classList.contains('show');
             if (this.ready && !this.saving && !this.loading && !modalOpen) this.reload();
         });
     },
@@ -387,14 +359,13 @@ const BatchUI = {
     ================================================== */
 
     applySearch() {
-        this.table.search(
-            this.el('batchSearch').value.trim(),
-            {
+        this.table
+            .search(this.el('batchSearch').value.trim(), {
                 regex: false,
                 smart: true,
-                caseInsensitive: true
-            }
-        ).draw();
+                caseInsensitive: true,
+            })
+            .draw();
     },
 
     /* ==================================================
@@ -410,12 +381,12 @@ const BatchUI = {
             Available: 'availableBatchCount',
             'Partially Used': 'partialBatchCount',
             Depleted: 'depletedBatchCount',
-            Spoiled: 'spoiledBatchCount'
+            Spoiled: 'spoiledBatchCount',
         };
 
         for (const [status, id] of Object.entries(statuses)) {
             this.el(id).textContent = this.model.batches.filter(
-                (batch) => this.model.status(batch) === status
+                (batch) => this.model.status(batch) === status,
             ).length;
         }
     },
@@ -425,11 +396,14 @@ const BatchUI = {
     ================================================== */
 
     async view(batch) {
-        const token = this.viewToken = Symbol();
+        const token = (this.viewToken = Symbol());
         try {
             const result = await this.request(this.endpoint() + '/' + batch.dbId + '/history');
             if (this.viewToken !== token || !this.model.batches.includes(batch)) return;
-            if (!Array.isArray(result.data.history) || result.data.history.some(row => !Number.isSafeInteger(row.quantity))) {
+            if (
+                !Array.isArray(result.data.history) ||
+                result.data.history.some((row) => !Number.isSafeInteger(row.quantity))
+            ) {
                 throw new Error('Invalid movement history.');
             }
             batch = { ...batch, ...result.data };
@@ -446,20 +420,23 @@ const BatchUI = {
             ['Date Received', batch.received],
             ['Storage Condition', batch.storage_condition || 'Unknown'],
             ['Initial Quantity', `${number(batch.initial)} ${this.model.unitLabel(batch)}`],
-            ['Remaining Quantity', `${number(batch.remaining)} ${this.model.unitLabel(batch)}`]
+            ['Remaining Quantity', `${number(batch.remaining)} ${this.model.unitLabel(batch)}`],
         ];
 
-        this.el('batchViewTitle').textContent =
-            `${batch.id} — Batch Details`;
+        this.el('batchViewTitle').textContent = `${batch.id} — Batch Details`;
 
         this.el('batchViewContent').innerHTML = `
             <div class="batch-detail-grid">
-                ${fields.map(([label, value]) => `
+                ${fields
+                    .map(
+                        ([label, value]) => `
                     <div class="batch-detail-item">
                         <label>${label}</label>
-                        <p>${escapeHTML(value)}</p>
+                        <p>${escapeHtml(value)}</p>
                     </div>
-                `).join('')}
+                `,
+                    )
+                    .join('')}
 
                 <div class="batch-detail-item">
                     <label>Status</label>
@@ -468,34 +445,41 @@ const BatchUI = {
 
                 <div class="batch-detail-item batch-detail-full">
                     <label>Remarks</label>
-                    <p>${escapeHTML(batch.remarks || '—')}</p>
+                    <p>${escapeHtml(batch.remarks || '—')}</p>
                 </div>
 
-                ${batch.spoiled ? `
+                ${
+                    batch.spoiled
+                        ? `
                     <div class="batch-detail-item batch-detail-full">
                         <label>Spoilage Reason</label>
-                        <p>${escapeHTML(batch.spoilageReason)}</p>
+                        <p>${escapeHtml(batch.spoilageReason)}</p>
                     </div>
-                ` : ''}
+                `
+                        : ''
+                }
             </div>
         `;
 
-        this.el('batchMovementBody').innerHTML = batch.history
-            .slice()
-            .sort((a, b) => b.id - a.id)
-            .map((movement) => `
+        this.el('batchMovementBody').innerHTML =
+            batch.history
+                .slice()
+                .sort((a, b) => b.id - a.id)
+                .map(
+                    (movement) => `
                 <tr>
-                    <td>${escapeHTML(movement.date)}</td>
-                    <td>${escapeHTML(movement.type)}</td>
+                    <td>${escapeHtml(movement.date)}</td>
+                    <td>${escapeHtml(movement.type)}</td>
                     <td>
                         ${movement.quantity > 0 ? '+' : ''}${number(movement.quantity)}
                         ${this.model.unitLabel(batch)}
                     </td>
-                    <td>${escapeHTML(movement.remarks || '—')}${this.changeDetails(movement)}</td>
-                    <td>${escapeHTML(movement.user)}</td>
+                    <td>${escapeHtml(movement.remarks || '—')}${this.changeDetails(movement)}</td>
+                    <td>${escapeHtml(movement.user)}</td>
                 </tr>
-            `).join('') ||
-            '<tr><td colspan="5">No movement history.</td></tr>';
+            `,
+                )
+                .join('') || '<tr><td colspan="5">No movement history.</td></tr>';
 
         this.viewModal.show();
     },
@@ -508,14 +492,14 @@ const BatchUI = {
         if (!this.ready || this.saving) return;
         this.editingId = batch.dbId;
         this.editingVersion = batch.version;
-        this.requestKey = this.newRequestKey();
+        this.requestKey = newRequestKey();
         this.el('batchEditForm').reset();
         this.el('batchEditError').hidden = true;
 
         const storage = this.el('batchEditStorage');
         storage.querySelector('[data-saved-storage]')?.remove();
         const savedStorage = batch.storage_condition || '';
-        if (savedStorage && !Array.from(storage.options).some(option => option.value === savedStorage)) {
+        if (savedStorage && !Array.from(storage.options).some((option) => option.value === savedStorage)) {
             const option = new Option(savedStorage, savedStorage);
             option.dataset.savedStorage = 'true';
             storage.add(option);
@@ -529,7 +513,7 @@ const BatchUI = {
             batchEditInitial: batch.initial,
             batchEditRemaining: batch.remaining,
             batchEditRemarks: batch.remarks,
-            batchEditStorage: batch.storage_condition || ''
+            batchEditStorage: batch.storage_condition || '',
         };
 
         for (const [id, value] of Object.entries(values)) {
@@ -543,45 +527,33 @@ const BatchUI = {
        SHOW BEFORE / AFTER VALUES IN MOVEMENT HISTORY
     ================================================== */
 
-    
-
     changeDetails(movement) {
         const before = movement.metadata?.before;
         const after = movement.metadata?.after;
         if (!before || !after) return '';
         const labels = {
             received: 'Received',
-            quantity: 'Receiving quantity', unit: 'Receiving unit', factor: 'Conversion factor',
-            initial: 'Initial', remaining: 'Remaining', remarks: 'Remarks',
+            quantity: 'Receiving quantity',
+            unit: 'Receiving unit',
+            factor: 'Conversion factor',
+            initial: 'Initial',
+            remaining: 'Remaining',
+            remarks: 'Remarks',
             storage_condition: 'Storage condition',
         };
         const changes = Object.entries(labels).filter(([key]) => before[key] !== after[key]);
         if (!changes.length) return '';
-        return `<details class="mt-1"><summary>View changes</summary><ul class="mb-0">${changes.map(([key, label]) =>
-            `<li>${label}: ${escapeHTML(before[key] ?? '—')} → ${escapeHTML(after[key] ?? '—')}</li>`
-        ).join('')}</ul></details>`;
-    },
-
-    /* ==================================================
-       GENERATE UUID AND RETAIN IT FOR SAFE SAVE RETRIES
-    ================================================== */
-
-    
-
-    newRequestKey() {
-        if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
-        const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
-        return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+        return `<details class="mt-1"><summary>View changes</summary><ul class="mb-0">${changes
+            .map(
+                ([key, label]) =>
+                    `<li>${label}: ${escapeHtml(before[key] ?? '—')} → ${escapeHtml(after[key] ?? '—')}</li>`,
+            )
+            .join('')}</ul></details>`;
     },
 
     /* ==================================================
        READ ENDPOINTS FROM LARAVEL NAMED ROUTES
     ================================================== */
-
-    
 
     endpoint(update = false) {
         const url = this.el('batchPage').dataset[update ? 'updateUrl' : 'url'];
@@ -595,8 +567,6 @@ const BatchUI = {
        FETCH JSON WITH SESSION AND CSRF HANDLING
     ================================================== */
 
-    
-
     async request(url, payload = null) {
         const headers = { Accept: 'application/json' };
         if (payload !== null) {
@@ -606,8 +576,10 @@ const BatchUI = {
             headers['Content-Type'] = 'application/json';
         }
         const response = await fetch(url, {
-            method: payload === null ? 'GET' : 'POST', headers,
-            credentials: 'same-origin', redirect: 'error',
+            method: payload === null ? 'GET' : 'POST',
+            headers,
+            credentials: 'same-origin',
+            redirect: 'error',
             ...(payload === null ? {} : { body: JSON.stringify(payload) }),
         });
         const isJson = (response.headers.get('content-type') || '').includes('application/json');
@@ -619,9 +591,13 @@ const BatchUI = {
                 404: 'The batch or endpoint was not found. Refresh the page.',
                 419: 'Your session token has expired. Refresh the page.',
             };
-            const error = new Error(messages[response.status]
-                || (response.status >= 500 ? 'The server could not complete the request.' : result.message)
-                || 'Unable to complete the request.');
+            const error = new Error(
+                messages[response.status] ||
+                    (response.status >= 500
+                        ? 'The server could not complete the request.'
+                        : result.message) ||
+                    'Unable to complete the request.',
+            );
             error.errors = result.errors || {};
             error.status = response.status;
             throw error;
@@ -634,8 +610,6 @@ const BatchUI = {
        LOAD SHARED INVENTORY BATCHES AND REAL MOVEMENTS
     ================================================== */
 
-    
-
     async reload(successMessage = '') {
         if (this.loading) return false;
         this.loading = true;
@@ -647,15 +621,21 @@ const BatchUI = {
             this.model.hydrate(result);
             this.refresh();
             this.ready = true;
-            this.notice(successMessage || (this.model.batches.length
-                ? '' : 'No batches yet. Receive stock in Inventory Management first.'));
+            this.notice(
+                successMessage ||
+                    (this.model.batches.length
+                        ? ''
+                        : 'No batches yet. Receive stock in Inventory Management first.'),
+            );
             this.el('batchNotice').hidden = !this.el('batchNotice').textContent;
             return true;
         } catch (error) {
             console.error('Batch loading failed:', error);
-            this.notice(successMessage
-                ? `${successMessage} The list could not refresh. Reload this page before making another change.`
-                : error.message);
+            this.notice(
+                successMessage
+                    ? `${successMessage} The list could not refresh. Reload this page before making another change.`
+                    : error.message,
+            );
             return false;
         } finally {
             this.loading = false;
@@ -667,13 +647,13 @@ const BatchUI = {
        DISABLE ACTIONS DURING LOADING OR SAVING
     ================================================== */
 
-    
-
     updateAvailability() {
         const disabled = !this.ready || this.loading || this.saving;
-        this.el('batchTableBody').querySelectorAll('[data-batch-action]').forEach(button => {
-            button.disabled = disabled;
-        });
+        this.el('batchTableBody')
+            .querySelectorAll('[data-batch-action]')
+            .forEach((button) => {
+                button.disabled = disabled;
+            });
         this.el('batchEditRemarks').disabled = this.saving;
         this.el('batchEditForm').querySelector('[type="submit"]').disabled = disabled;
         this.el('batchEditForm').setAttribute('aria-busy', String(this.saving));
@@ -682,8 +662,6 @@ const BatchUI = {
     /* ==================================================
        SAVE METADATA ONLY — NEVER CHANGE STOCK IN THIS PAGE
     ================================================== */
-
-    
 
     async save() {
         if (!this.ready || this.saving || !this.el('batchEditForm').reportValidity()) return;
@@ -716,17 +694,11 @@ const BatchUI = {
             this.committed = false;
             this.updateAvailability();
         }
-    }
-
+    },
 };
 
 if (document.readyState === 'loading') {
-    document.addEventListener(
-        'DOMContentLoaded',
-        () => BatchUI.init(),
-        { once: true }
-    );
+    document.addEventListener('DOMContentLoaded', () => BatchUI.init(), { once: true });
 } else {
     BatchUI.init();
 }
-

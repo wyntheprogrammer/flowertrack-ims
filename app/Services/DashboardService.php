@@ -11,6 +11,7 @@ use App\Models\OrderHistory;
 use App\Models\SalesRecord;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -30,29 +31,7 @@ class DashboardService
         }
 
         return DB::transaction(function () use ($unit) {
-            $physical = InventoryBatch::where('spoiled', false)
-                ->select('flower_id')->selectRaw('SUM(remaining_quantity) AS quantity')
-                ->groupBy('flower_id')->pluck('quantity', 'flower_id');
-
-            $holds = InventoryReservation::where('status', 'Active')
-                ->select('flower_id')->selectRaw('SUM(quantity) AS quantity')
-                ->groupBy('flower_id')->pluck('quantity', 'flower_id');
-
-            $inventory = Flower::orderBy('code')->get()->map(function ($flower) use ($physical, $holds) {
-                $onHand = $this->number($physical[$flower->id] ?? 0);
-                $reserved = $this->number($holds[$flower->id] ?? 0);
-
-                return [
-                    'code' => $flower->code,
-                    'name' => $flower->name,
-                    'unit' => $flower->product_type,
-                    'active' => $flower->status === 'Active',
-                    'onHand' => $onHand,
-                    'reserved' => $reserved,
-                    'available' => $onHand - $reserved,
-                    'minimum' => $this->number($flower->minimum_stock),
-                ];
-            });
+            $inventory = $this->inventoryBalances();
 
             $totals = ['Stem' => 0, 'Bouquet' => 0];
 
@@ -70,43 +49,9 @@ class DashboardService
 
             $pending = Order::where('status', 'Pending')->count();
 
-            // Aggregate refunds per order before joining to avoid multiplying sales.
-            $refunds = DB::table('payment_refunds AS refunds')
-                ->join('order_payments AS payments', 'payments.id', '=', 'refunds.payment_id')
-                ->select('payments.order_id')
-                ->selectRaw('SUM(refunds.amount_cents) AS refunded')
-                ->groupBy('payments.order_id');
+            [$gross, $refunded] = $this->salesTotals();
 
-            $sales = DB::table('sales_records AS sales')
-                ->leftJoinSub($refunds, 'refunds', 'refunds.order_id', '=', 'sales.order_id')
-                ->selectRaw('COALESCE(SUM(sales.total_cents), 0) AS gross')
-                ->selectRaw('COALESCE(SUM(refunds.refunded), 0) AS refunded')
-                ->selectRaw('COALESCE(MAX(CASE WHEN COALESCE(refunds.refunded, 0) > sales.total_cents THEN 1 ELSE 0 END), 0) AS invalid_refund')
-                ->first();
-
-            $gross = $this->number($sales->gross);
-            $refunded = $this->number($sales->refunded);
-
-            if ((int) $sales->invalid_refund !== 0 || $refunded > $gross) {
-                throw ValidationException::withMessages(['dashboard' => 'Refund exceeds a recorded sale. Review finance records.']);
-            }
-
-            // Completed-order snapshots, not mutable catalog prices or payment totals.
-            // Refunds cannot be allocated to individual products without line-level refund data.
-            $top = DB::table('order_items AS items')
-                ->join('sales_records AS sales', 'sales.order_id', '=', 'items.order_id')
-                ->select('items.flower_id', 'items.product_type')
-                ->selectRaw('MAX(items.flower_code) AS code, MAX(items.name) AS name')
-                ->selectRaw('SUM(items.quantity) AS quantity, SUM(items.subtotal_cents) AS gross')
-                ->groupBy('items.flower_id', 'items.product_type')
-                ->orderByDesc('gross')->orderBy('items.flower_id')->orderBy('items.product_type')
-                ->limit(5)->get()->map(fn ($row) => [
-                    'code' => $row->code,
-                    'name' => $row->name,
-                    'unit' => $row->product_type,
-                    'quantity' => $this->number($row->quantity),
-                    'grossCents' => $this->number($row->gross),
-                ])->all();
+            $top = $this->topProducts();
 
             $chart = $inventory->where('unit', $unit)
                 ->sort(function ($a, $b) {
@@ -247,5 +192,85 @@ class DashboardService
         }
 
         return $number;
+    }
+
+    /** Group receipts and active reservations by flower. */
+    private function inventoryBalances(): Collection
+    {
+        $physical = InventoryBatch::where('spoiled', false)
+            ->select('flower_id')->selectRaw('SUM(remaining_quantity) AS quantity')
+            ->groupBy('flower_id')->pluck('quantity', 'flower_id');
+
+        $holds = InventoryReservation::where('status', 'Active')
+            ->select('flower_id')->selectRaw('SUM(quantity) AS quantity')
+            ->groupBy('flower_id')->pluck('quantity', 'flower_id');
+
+        $inventory = Flower::orderBy('code')->get()->map(function ($flower) use ($physical, $holds) {
+            $onHand = $this->number($physical[$flower->id] ?? 0);
+            $reserved = $this->number($holds[$flower->id] ?? 0);
+
+            return [
+                'code' => $flower->code,
+                'name' => $flower->name,
+                'unit' => $flower->product_type,
+                'active' => $flower->status === 'Active',
+                'onHand' => $onHand,
+                'reserved' => $reserved,
+                'available' => $onHand - $reserved,
+                'minimum' => $this->number($flower->minimum_stock),
+            ];
+        });
+
+        return $inventory;
+    }
+
+    /** Count each sale once even when it has several refunds. */
+    private function salesTotals(): array
+    {
+        // Aggregate refunds per order before joining to avoid multiplying sales.
+        $refunds = DB::table('payment_refunds AS refunds')
+            ->join('order_payments AS payments', 'payments.id', '=', 'refunds.payment_id')
+            ->select('payments.order_id')
+            ->selectRaw('SUM(refunds.amount_cents) AS refunded')
+            ->groupBy('payments.order_id');
+
+        $sales = DB::table('sales_records AS sales')
+            ->leftJoinSub($refunds, 'refunds', 'refunds.order_id', '=', 'sales.order_id')
+            ->selectRaw('COALESCE(SUM(sales.total_cents), 0) AS gross')
+            ->selectRaw('COALESCE(SUM(refunds.refunded), 0) AS refunded')
+            ->selectRaw('COALESCE(MAX(CASE WHEN COALESCE(refunds.refunded, 0) > sales.total_cents THEN 1 ELSE 0 END), 0) AS invalid_refund')
+            ->first();
+
+        $gross = $this->number($sales->gross);
+        $refunded = $this->number($sales->refunded);
+
+        if ((int) $sales->invalid_refund !== 0 || $refunded > $gross) {
+            throw ValidationException::withMessages(['dashboard' => 'Refund exceeds a recorded sale. Review finance records.']);
+        }
+
+        return [$gross, $refunded];
+    }
+
+    /** Rank products by gross sales at the original order price. */
+    private function topProducts(): array
+    {
+        // Completed-order snapshots, not mutable catalog prices or payment totals.
+        // Refunds cannot be allocated to individual products without line-level refund data.
+        $top = DB::table('order_items AS items')
+            ->join('sales_records AS sales', 'sales.order_id', '=', 'items.order_id')
+            ->select('items.flower_id', 'items.product_type')
+            ->selectRaw('MAX(items.flower_code) AS code, MAX(items.name) AS name')
+            ->selectRaw('SUM(items.quantity) AS quantity, SUM(items.subtotal_cents) AS gross')
+            ->groupBy('items.flower_id', 'items.product_type')
+            ->orderByDesc('gross')->orderBy('items.flower_id')->orderBy('items.product_type')
+            ->limit(5)->get()->map(fn ($row) => [
+                'code' => $row->code,
+                'name' => $row->name,
+                'unit' => $row->product_type,
+                'quantity' => $this->number($row->quantity),
+                'grossCents' => $this->number($row->gross),
+            ])->all();
+
+        return $top;
     }
 }
