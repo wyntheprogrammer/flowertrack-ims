@@ -89,6 +89,7 @@ class UserService
             'dbId' => (int) $user->id,
             'id' => 'USR-'.str_pad((string) $user->id, 3, '0', STR_PAD_LEFT),
             'name' => $user->name, 'email' => $user->email,
+            ...($user->presentationAvatar() ? ['avatar' => $user->presentationAvatar()] : []),
             'role' => self::ROLES[$user->role], 'roleValue' => $user->role,
             'status' => $user->is_active ? 'Active' : 'Inactive',
             'mustChangePassword' => (bool) $user->must_change_password,

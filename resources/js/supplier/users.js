@@ -1,4 +1,4 @@
-import { escapeHtml } from './table-helpers';
+import { escapeHtml, accountAvatar } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
@@ -23,14 +23,6 @@ const formatTime = (value) =>
         dateStyle: 'medium',
         timeStyle: 'short',
     }).format(new Date(value));
-const initials = (name) =>
-    name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => Array.from(part)[0])
-        .join('')
-        .toUpperCase();
 const badge = (status) => `<span class="user-badge ${status.toLowerCase()}">${escapeHtml(status)}</span>`;
 
 /* Keep public account data only; credentials never enter table records. */
@@ -77,7 +69,7 @@ class UserManagementUI {
                     width: '27%',
                     render: (value, type, row) =>
                         type === 'display'
-                            ? `<div class="user-identity"><span class="user-avatar" aria-hidden="true">${escapeHtml(initials(value))}</span><div><strong>${escapeHtml(value)}</strong><small>${escapeHtml(row.id)}</small></div></div>`
+                            ? `<div class="user-identity">${accountAvatar(row, 'user-avatar')}<div><strong>${escapeHtml(value)}</strong><small>${escapeHtml(row.id)}</small></div></div>`
                             : `${value} ${row.id}`,
                 },
                 {
@@ -441,7 +433,7 @@ class UserManagementUI {
             ['Registered', user.created ? formatTime(user.created) : '—'],
             ['Password Change Required', user.mustChangePassword ? 'Yes — at next login' : 'No'],
         ];
-        this.el('userViewContent').innerHTML = `<dl class="user-detail-grid">${fields
+        this.el('userViewContent').innerHTML = `${accountAvatar(user, 'user-avatar')}<dl class="user-detail-grid">${fields
             .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`)
             .join('')}</dl>
             <h6 class="user-section-title">Fixed Role Permissions</h6>

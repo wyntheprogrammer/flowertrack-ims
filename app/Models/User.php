@@ -59,4 +59,17 @@ class User extends Authenticatable
     {
         return $this->hasOne(Client::class);
     }
+
+    public function presentationAvatar(): ?string
+    {
+        if (app()->environment('local', 'testing')) {
+            foreach (config('presentation') as $profile) {
+                if ($this->email === $profile['email']) {
+                    return asset('images/profiles/'.$profile['avatar'].'.webp');
+                }
+            }
+        }
+
+        return null;
+    }
 }

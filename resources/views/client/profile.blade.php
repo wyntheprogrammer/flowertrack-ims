@@ -8,6 +8,9 @@
 
     <section aria-labelledby="account-details-title">
         <h2 id="account-details-title">Account details</h2>
+        @if ($avatar = $user->presentationAvatar())
+            <img src="{{ $avatar }}" alt="{{ $user->name }}" width="88" height="88" class="rounded-circle mb-3">
+        @endif
         <dl class="profile-details">
             @foreach (['Name' => $user->name, 'Sign-in email' => $user->email, 'Phone number' => $client?->phone, 'Address on file' => $client?->address] as $label => $value)
                 <div><dt>{{ $label }}</dt><dd>{{ filled($value) ? $value : 'Not on file' }}</dd></div>

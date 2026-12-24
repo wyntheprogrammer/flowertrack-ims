@@ -1,4 +1,4 @@
-import { escapeHtml } from './table-helpers';
+import { escapeHtml, accountAvatar } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
@@ -12,16 +12,6 @@ function formatDate(value) {
     return new Intl.DateTimeFormat('en-PH', { month: 'short', day: '2-digit', year: 'numeric' }).format(
         new Date(year, month - 1, day),
     );
-}
-
-function initials(name) {
-    return name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => Array.from(part)[0])
-        .join('')
-        .toUpperCase();
 }
 
 function statusBadge(status) {
@@ -110,9 +100,7 @@ class ClientManagementUI {
 
                         return `
                             <div class="client-identity">
-                                <span class="client-avatar" aria-hidden="true">
-                                    ${escapeHtml(initials(value))}
-                                </span>
+                                ${accountAvatar(row, 'client-avatar')}
                                 <div>
                                     <strong>${escapeHtml(value)}</strong>
                                     <small>${escapeHtml(row.id)}</small>
@@ -317,6 +305,7 @@ class ClientManagementUI {
             id: row.id,
             name: row.name,
             email: row.email,
+            avatar: row.avatar,
             phone: row.phone,
             address: row.address,
             registered: row.registered,
@@ -734,7 +723,7 @@ class ClientManagementUI {
         this.el('clientViewTitle').textContent = `Client Details — ${client.id}`;
         this.el('clientViewContent').innerHTML = `
             <div class="client-profile-heading">
-                <span class="client-avatar" aria-hidden="true">${escapeHtml(initials(client.name))}</span>
+                ${accountAvatar(client, 'client-avatar')}
                 <div><h3>${escapeHtml(client.name)}</h3><p>${escapeHtml(client.id)}</p></div>
                 ${statusBadge(client.status)}
             </div>

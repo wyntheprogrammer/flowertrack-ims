@@ -88,7 +88,13 @@
             <div class="sidebar-divider"></div>
 
             <div class="sidebar-user">
-                <div class="sidebar-avatar">{{ mb_strtoupper(mb_substr($account->name, 0, 1)) }}</div>
+                <div class="sidebar-avatar">
+                    @if ($avatar = $account->presentationAvatar())
+                        <img class="account-portrait" src="{{ $avatar }}" alt="{{ $account->name }}">
+                    @else
+                        {{ mb_strtoupper(mb_substr($account->name, 0, 1)) }}
+                    @endif
+                </div>
                 <div class="sidebar-user-info">
                     <strong>{{ $account->name }}</strong>
                     <small>{{ $roleLabel }}</small>

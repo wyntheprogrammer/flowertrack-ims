@@ -124,6 +124,9 @@ class ClientService
         $versionValues = [...$row, 'user_id' => (int) $client->user_id];
         ksort($versionValues);
         $row['version'] = hash('sha256', json_encode($versionValues, JSON_THROW_ON_ERROR));
+        if ($avatar = $user->presentationAvatar()) {
+            $row['avatar'] = $avatar;
+        }
 
         return $row;
     }

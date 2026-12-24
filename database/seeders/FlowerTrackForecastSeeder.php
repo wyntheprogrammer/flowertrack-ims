@@ -16,7 +16,7 @@ class FlowerTrackForecastSeeder extends Seeder
             ! DB::table('audit_events')->where('source', 'PresentationSeed')->where('action', 'FlowerTrack 195 Seeded')->exists()) {
             throw new RuntimeException('Seed the local 195 catalog first.');
         }
-        $actor = User::where('email', 'admin@demo.example.test')->firstOrFail();
+        $actor = User::where('role', User::ROLE_ADMIN)->whereIn('email', [config('presentation.admin.email'), 'admin@demo.example.test'])->firstOrFail();
         $service = app(SpoilagePredictionService::class);
         $ids = DB::table('inventory_batches')->where('remaining_quantity', '>', 0)->pluck('id');
         foreach ($ids->chunk(25) as $chunk) {

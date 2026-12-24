@@ -125,21 +125,22 @@ class FlowerTrack195Seeder extends Seeder
     {
         foreach (['admin' => User::ROLE_ADMIN, 'supplier' => User::ROLE_SUPPLIER, 'driver' => User::ROLE_DELIVERY] as $login => $role) {
             $this->{$login} = User::forceCreate([
-                'name' => 'Demo '.ucfirst($login), 'email' => $login.'@demo.example.test',
+                'name' => config("presentation.$login.name"), 'email' => config("presentation.$login.email"),
                 'password' => '123', 'role' => $role, 'is_active' => true,
                 'must_change_password' => false, 'email_verified_at' => now(),
             ]);
         }
-        foreach (['Ana Flores', 'Ben Mercado', 'Clara Reyes', 'Diego Cruz', 'Elena Santos', 'Felix Ramos'] as $index => $name) {
+        for ($index = 0; $index < 6; $index++) {
+            $profile = config('presentation.client'.($index + 1));
             $user = User::forceCreate([
-                'name' => 'Demo '.$name, 'email' => 'client'.($index + 1).'@demo.example.test',
+                'name' => $profile['name'], 'email' => $profile['email'],
                 'password' => '123', 'role' => User::ROLE_CLIENT, 'is_active' => $index !== 5,
                 'must_change_password' => false, 'email_verified_at' => now(),
             ]);
             $this->clients[] = Client::create([
                 'code' => 'CLI-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
                 'user_id' => $user->id, 'phone' => '0900000000'.($index + 1),
-                'address' => 'Synthetic presentation address '.($index + 1).', Philippines',
+                'address' => $profile['address'],
             ]);
         }
     }

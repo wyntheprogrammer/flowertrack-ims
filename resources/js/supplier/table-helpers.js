@@ -29,3 +29,20 @@ export function newRequestKey() {
     }
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
+
+function initials(name) {
+    return name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => Array.from(part)[0])
+        .join('')
+        .toUpperCase();
+}
+
+export function accountAvatar(account, className) {
+    if (account.avatar) {
+        return `<span class="${className}"><img class="account-portrait" src="${escapeHtml(account.avatar)}" alt="${escapeHtml(account.name)}"></span>`;
+    }
+    return `<span class="${className}" aria-hidden="true">${escapeHtml(initials(account.name))}</span>`;
+}
