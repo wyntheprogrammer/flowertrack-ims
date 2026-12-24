@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SalesRecord;
 use App\Models\User;
+use App\Support\PresentationClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -62,7 +63,7 @@ class DeliveryService
             'dbId' => $delivery->id,
             'id' => $delivery->code,
             'orderId' => $delivery->order->code,
-            'client' => $delivery->order->client_name,
+            'client' => PresentationClient::displayName($delivery->order),
             'address' => $delivery->order->address,
             'method' => $delivery->order->method,
             'orderStatus' => $delivery->order->status,
@@ -79,7 +80,8 @@ class DeliveryService
                 ? null : (int) $delivery->assigned_to,
             'personName' => $delivery->personnel?->name,
             'schedule' => $delivery->scheduled_at?->toIso8601String(),
-            'recipient' => $delivery->recipient_name,
+            'recipient' => $delivery->recipient_name === $delivery->order->client_name
+                ? PresentationClient::displayName($delivery->order) : $delivery->recipient_name,
             'remarks' => $delivery->remarks,
             'hasProof' => filled($delivery->proof_path),
             'completedAt' => $delivery->delivered_at?->toIso8601String(),

@@ -14,6 +14,7 @@ use App\Models\OrderItem;
 use App\Models\SalesRecord;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\PresentationClient;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -349,7 +350,7 @@ class OrderService
             'id' => $order->code,
             'clientDbId' => (int) $order->client_id,
             'clientId' => $order->client_code,
-            'clientName' => $order->client_name,
+            'clientName' => PresentationClient::displayName($order),
             'date' => $order->created_at->copy()->setTimezone('Asia/Manila')->format('Y-m-d'),
             'method' => $order->method,
             'address' => $order->address ?? '',

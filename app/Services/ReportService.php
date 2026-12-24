@@ -13,6 +13,7 @@ use App\Models\OrderPayment;
 use App\Models\PaymentRefund;
 use App\Models\SalesRecord;
 use App\Models\User;
+use App\Support\PresentationClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -57,7 +58,7 @@ class ReportService
                 $sales[] = [
                     'id' => $sale->code,
                     'order' => $ordersById->get($sale->order_id)?->code ?? 'Unavailable',
-                    'client' => $sale->client_name,
+                    'client' => PresentationClient::displayName($sale),
                     'date' => $this->day($sale->completed_at),
                     'gross' => $gross, 'refund' => $refunded, 'net' => $net,
                 ];
@@ -74,7 +75,7 @@ class ReportService
                 $order = $ordersById->get($payment->order_id);
                 $paymentRows[] = [
                     'id' => $payment->code, 'order' => $order?->code ?? 'Unavailable',
-                    'client' => $order?->client_name ?? 'Unavailable',
+                    'client' => $order ? PresentationClient::displayName($order) : 'Unavailable',
                     'date' => $this->day($payment->created_at), 'method' => $payment->method,
                     'amount' => $amount, 'status' => $payment->status,
                     'refund' => $refunded, 'verified' => $verified, 'net' => $verified - $refunded,
@@ -84,7 +85,7 @@ class ReportService
             $inventory = $this->inventoryRows();
 
             $orderRows = $orders->map(fn (Order $order) => [
-                'id' => $order->code, 'client' => $order->client_name,
+                'id' => $order->code, 'client' => PresentationClient::displayName($order),
                 'date' => $this->day($order->created_at), 'method' => $order->method,
                 'status' => $order->status, 'total' => $this->nonnegative($order->total_cents),
             ])->all();
@@ -186,7 +187,7 @@ class ReportService
                 continue;
             }
             $deliveryRows[] = [
-                'id' => $delivery->code, 'order' => $order->code, 'client' => $order->client_name,
+                'id' => $delivery->code, 'order' => $order->code, 'client' => PresentationClient::displayName($order),
                 'date' => $delivery->scheduled_at ? $this->day($delivery->scheduled_at) : 'Not scheduled',
                 'person' => $delivery->personnel?->name ?? 'Unassigned', 'status' => $delivery->status,
             ];

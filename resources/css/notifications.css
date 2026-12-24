@@ -20,18 +20,18 @@
     gap: 12px;
     padding: 14px 10px 16px 16px;
     overflow: hidden;
-    border: 1px solid #0001;
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
     border-radius: 14px;
-    background: white;
+    background: #e3f6eb;
     color: #212529;
     box-shadow: 0 8px 28px #102d2026;
     font: 500 14px/1.45 Arial, sans-serif;
     animation: ft-enter 340ms cubic-bezier(.2,.8,.2,1) both;
 }
 
-.ft-notification[data-type="error"] { --accent: #c12d42; --duration: 8s; }
-.ft-notification[data-type="warning"] { --accent: #b56a00; --duration: 8s; }
-.ft-notification[data-type="info"] { --accent: #1768ad; }
+.ft-notification[data-type="error"] { --accent: #c12d42; background: #fde7eb; --duration: 8s; }
+.ft-notification[data-type="warning"] { --accent: #a65c00; background: #fff2d5; --duration: 8s; }
+.ft-notification[data-type="info"] { --accent: #1768ad; background: #e4f1ff; }
 .ft-notification > i { color: var(--accent); font-size: 21px; }
 .ft-notification span { flex: 1; overflow-wrap: anywhere; max-height: 28vh; overflow-y: auto; }
 
@@ -47,7 +47,7 @@
 }
 
 .ft-notification button:hover,
-.ft-notification button:focus-visible { background: #eef3f0; color: #212529; }
+.ft-notification button:focus-visible { background: #0001; color: #212529; }
 
 .ft-countdown {
     position: absolute;

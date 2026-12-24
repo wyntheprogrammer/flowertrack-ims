@@ -11,6 +11,7 @@ use App\Models\PaymentRefund;
 use App\Models\SalesRecord;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\PresentationClient;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ class SalesPaymentService
                 $sums[$id] = ($sums[$id] ?? 0) + (int) $refund->amount_cents;
             }
             $orderRows = $orders->map(fn (Order $order) => [
-                'dbId' => (int) $order->id, 'id' => $order->code, 'client' => $order->client_name,
+                'dbId' => (int) $order->id, 'id' => $order->code, 'client' => PresentationClient::displayName($order),
                 'status' => $order->status, 'method' => $order->method,
                 'items' => $order->items->map(fn ($item) => $this->item($item))->values()->all(),
                 'deliveryFee' => (int) $order->fee_cents,
@@ -491,7 +492,7 @@ class SalesPaymentService
         return [
             'dbId' => (int) $sale->id, 'id' => $sale->code,
             'orderId' => $ordersById->get($sale->order_id)?->code,
-            'client' => $sale->client_name, 'date' => $this->time($sale->completed_at),
+            'client' => PresentationClient::displayName($sale), 'date' => $this->time($sale->completed_at),
             'gross' => (int) $sale->total_cents,
             'items' => collect($sale->items)->map(fn ($item) => [
                 'flowerId' => $item['flowerId'], 'name' => $item['flowerName'],
@@ -508,7 +509,7 @@ class SalesPaymentService
 
         return [
             'dbId' => (int) $payment->id, 'id' => $payment->code,
-            'orderId' => $order?->code, 'client' => $order?->client_name,
+            'orderId' => $order?->code, 'client' => $order ? PresentationClient::displayName($order) : null,
             'method' => $payment->method, 'reference' => $payment->reference ?? '',
             'proofUrl' => filled($deliveryProofs->get($payment->id)?->metadata['proof_path'] ?? null)
                 ? route('supplier.sales-payments.proof', $payment) : null,
