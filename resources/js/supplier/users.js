@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml, accountAvatar } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -266,6 +267,7 @@ class UserManagementUI {
 
     /* Display an error without copying credentials into account data. */
     error(id, message = '') {
+        if (message) notify(message, 'error');
         this.el(id).textContent = message;
         this.el(id).hidden = !message;
     }
@@ -396,12 +398,12 @@ class UserManagementUI {
         const index = this.model.users.findIndex((row) => row.dbId === result.data.dbId);
         if (index < 0) this.model.users.push(result.data);
         else this.model.users[index] = result.data;
-        this.refresh(result.message || 'Account saved.');
+        this.refresh();
         try {
             await this.load();
-            this.announce(result.message || 'Account saved.');
+            notify(result.message || 'Account saved.');
         } catch {
-            this.announce('Account saved. Refresh the page to reload the complete list.');
+            notify('Account saved. Refresh the page to reload the complete list.', 'warning');
         }
     }
 

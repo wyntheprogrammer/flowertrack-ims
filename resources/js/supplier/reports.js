@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { jsPDF } from 'jspdf';
@@ -491,10 +492,9 @@ class ReportsUI {
                 frame.srcdoc = html;
                 document.body.append(frame);
             }
-            document.getElementById('reportStatus').textContent =
-                `${definition.title}: ${rows.length} matching records prepared for ${kind}.`;
+            notify(`${definition.title}: ${rows.length} matching records prepared for ${kind}.`);
         } catch (error) {
-            document.getElementById('reportStatus').textContent = `Export failed: ${error.message}`;
+            notify(`Export failed: ${error.message}`, 'error');
         } finally {
             this.busy = false;
             document.querySelectorAll('[data-export]').forEach((button) => (button.disabled = false));

@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml, newRequestKey } from './table-helpers';
 import { Modal } from 'bootstrap';
 import DataTable from 'datatables.net-bs5';
@@ -494,7 +495,7 @@ const InventoryUI = {
         const batch = id ? this.model.batches.find((item) => item.id === id) : null;
         if (id && !batch) return;
         if (batch?.spoiled) {
-            this.notice('A spoiled batch cannot be corrected from this screen.');
+            notify('A spoiled batch cannot be corrected from this screen.', 'warning');
             return;
         }
         this.el('stockInForm').reset();
@@ -502,7 +503,7 @@ const InventoryUI = {
         this.el('stockInError').hidden = true;
         this.el('inFlower').innerHTML = this.flowerOptions(!batch);
         if (!this.el('inFlower').options.length) {
-            this.notice('Add or activate a flower in Flower Management before receiving stock.');
+            notify('Add or activate a flower in Flower Management before receiving stock.', 'warning');
             return;
         }
         this.requestKeys.stockIn = newRequestKey();
@@ -593,7 +594,7 @@ const InventoryUI = {
         this.el('stockOutError').hidden = true;
         this.el('outFlower').innerHTML = this.flowerOptions();
         if (!this.el('outFlower').options.length) {
-            this.notice('No catalog records are available. Add a flower first.');
+            notify('No catalog records are available. Add a flower first.', 'warning');
             return;
         }
         this.requestKeys.stockOut = newRequestKey();
@@ -835,7 +836,7 @@ const InventoryUI = {
         if (!this.ready || this.busy) return;
         const flower = this.model.flower(code);
         if (flower.baseUnit === 'Bouquet') {
-            this.notice('Bouquets are received as finished Bouquet units; no stem conversion.');
+            notify('Bouquets are received as finished Bouquet units; no stem conversion.', 'info');
             return;
         }
 
@@ -928,7 +929,8 @@ const InventoryUI = {
             this.model.hydrate(result.data);
             this.refresh();
             this.ready = true;
-            this.notice(successMessage || 'Inventory records loaded.');
+            this.el('inventoryNotice').hidden = true;
+            if (successMessage) notify(successMessage);
             return true;
         } catch (error) {
             console.error('Inventory loading failed:', error);
@@ -937,6 +939,7 @@ const InventoryUI = {
                     ? `${successMessage} Balances could not reload. Refresh this page before another transaction.`
                     : error.message,
             );
+            if (successMessage) notify('Saved, but the list could not refresh. Reload the page.', 'warning');
             return false;
         } finally {
             this.loading = false;
@@ -992,6 +995,7 @@ const InventoryUI = {
                 message +=
                     ' Retry this same form to reuse its request key, or refresh to check the saved history.';
             }
+            notify(message, 'error');
             this.el(errorId).textContent = message;
             this.el(errorId).hidden = false;
         } finally {

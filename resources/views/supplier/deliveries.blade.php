@@ -20,7 +20,7 @@
             </div>
 
             @if (session('deliveryFeeStatus'))
-                <div class="delivery-notice" role="status">
+                <div class="delivery-notice" role="status" data-notification="success">
                     <i class="bi bi-check-circle" aria-hidden="true"></i>
                     {{ session('deliveryFeeStatus') }}
                 </div>

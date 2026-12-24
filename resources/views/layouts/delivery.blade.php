@@ -8,6 +8,9 @@
     @include('shared.media-tools')
 </head>
 <body>
+    @if (session('status'))
+        <div role="status" data-notification="success">{{ session('status') }}</div>
+    @endif
     <div class="supplier-layout">
       <div class="supplier-main">
         <header class="supplier-navbar flex-wrap">

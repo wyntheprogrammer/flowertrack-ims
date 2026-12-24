@@ -10,7 +10,7 @@
     let updatingForecasts = false;
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    async function run() {
+    async function run(automatic = false) {
         if (running) return;
         running = true;
         button.disabled = true;
@@ -76,6 +76,7 @@
             updatingForecasts = true;
             button.disabled = false;
             label.textContent = 'Refresh Daily Records';
+            button.dataset.automatic = String(automatic);
             button.click();
         } catch (error) {
             text.textContent = error.message + ' Saved predictions remain visible.';
@@ -105,7 +106,7 @@
             if (notice)
                 notice.textContent =
                     'Training includes today’s recorded movements. Today’s totals are provisional. Reopen this page or refresh after a change to update affected stems and forecasts.';
-            run();
+            run(true);
         },
         { once: true },
     );

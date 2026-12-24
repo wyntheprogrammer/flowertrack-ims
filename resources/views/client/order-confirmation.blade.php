@@ -8,6 +8,9 @@
 @endpush
 
 @section('content')
+    @if (session('status'))
+        <div role="status" data-notification="success">{{ session('status') }}</div>
+    @endif
     <section class="shop-width checkout-page" aria-labelledby="order-title">
         <header class="checkout-heading" data-shop-back-top-threshold>
             <div>

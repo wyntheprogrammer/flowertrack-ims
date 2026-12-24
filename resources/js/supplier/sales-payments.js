@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -519,6 +520,7 @@ class SalesPaymentsUI {
 
     // Show validation feedback safely inside the action modal.
     error(message = '') {
+        if (message) notify(message, 'error');
         this.el('salesActionError').textContent = message;
         this.el('salesActionError').hidden = !message;
     }
@@ -531,7 +533,7 @@ class SalesPaymentsUI {
     // Reload authoritative data and verify permission before opening a mutation form.
     async openAction(type, id = '') {
         if (this.submitting || this.pendingOperation) {
-            this.announce('Resolve the pending request using Retry before starting another change.');
+            notify('Resolve the pending request using Retry before starting another change.', 'warning');
             return;
         }
         try {
@@ -547,7 +549,7 @@ class SalesPaymentsUI {
             refund: 'refund',
         }[type];
         if (!permission || !this.permissions[permission]) {
-            this.announce('You do not have permission to perform this action.');
+            notify('You do not have permission to perform this action.', 'warning');
             return;
         }
         this.action = { type, id };
@@ -860,13 +862,12 @@ class SalesPaymentsUI {
             this.error();
             this.submitting = false;
             this.actionModal.hide();
-            this.announce(response.message || 'Saved successfully.');
+            notify(response.message || 'Saved successfully.');
         } catch (error) {
             if (error.definitive) {
                 this.pendingOperation = null;
                 this.el('salesRetryRequest').hidden = true;
                 this.error(error.message);
-                this.announce(error.message);
                 if ([403, 409, 419, 422].includes(error.status)) {
                     this.submitting = false;
                     this.actionModal.hide();
@@ -1011,11 +1012,6 @@ class SalesPaymentsUI {
     pageError(message) {
         this.el('salesPageError').textContent = message;
         this.el('salesPageError').hidden = !message;
-    }
-
-    // Announce results through the live status region.
-    announce(message) {
-        this.el('salesAnnouncement').textContent = message;
     }
 
     // Replace displayed table rows with canonical server collections.

@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml, accountAvatar } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -512,7 +513,8 @@ class ClientManagementUI {
             this.el('clientPassword').value = '';
             this.committed = true;
             this.formModal.hide();
-            this.announce(result.message || `${client.name} saved successfully.`);
+            this.announce('');
+            notify(result.message || `${client.name} saved successfully.`);
         } catch (error) {
             this.showFormError(this.errorText(error));
         } finally {
@@ -559,10 +561,12 @@ class ClientManagementUI {
             this.upsertClient(result.data);
             this.committed = true;
             this.statusModal.hide();
-            this.announce(result.message || 'Client account status updated.');
+            this.announce('');
+            notify(result.message || 'Client account status updated.');
         } catch (error) {
             this.el('clientStatusError').textContent = this.errorText(error);
             this.el('clientStatusError').hidden = false;
+            notify(this.el('clientStatusError').textContent, 'error');
         } finally {
             this.saving = false;
             this.committed = false;
@@ -598,6 +602,7 @@ class ClientManagementUI {
             this.el('clientPasswordResetMessage').textContent =
                 'Copy and share this temporary password privately. It is only shown here until you close this dialog.';
             this.el('clientTemporaryPassword').value = result.temporary_password;
+            notify('Temporary password generated.');
             this.el('clientPasswordResetResult').hidden = false;
             this.el('confirmClientPasswordReset').hidden = true;
             this.el('dismissClientPasswordReset').textContent = 'Done';
@@ -605,6 +610,7 @@ class ClientManagementUI {
         } catch (error) {
             this.el('clientPasswordResetError').textContent = this.errorText(error);
             this.el('clientPasswordResetError').hidden = false;
+            notify(this.el('clientPasswordResetError').textContent, 'error');
         } finally {
             this.saving = false;
             this.updateControls();
@@ -640,6 +646,7 @@ class ClientManagementUI {
     ================================================== */
 
     showFormError(message) {
+        notify(message, 'error');
         this.el('clientFormError').textContent = message;
         this.el('clientFormError').hidden = false;
     }

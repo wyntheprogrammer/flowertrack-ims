@@ -71,7 +71,7 @@ class CheckoutOrderController extends Controller
 
         CheckoutSession::complete($session, $order);
 
-        return to_route('client.orders.confirmation', $order);
+        return to_route('client.orders.confirmation', $order)->with('status', 'Order placed successfully.');
     }
 
     public function show(Request $request, Order $order): View

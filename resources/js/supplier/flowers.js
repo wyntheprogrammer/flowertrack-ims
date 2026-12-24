@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import * as bootstrap from 'bootstrap';
 import DataTable from 'datatables.net-bs5';
@@ -547,7 +548,8 @@ const FlowerManagement = {
             });
             const result = await this.readResponse(response);
             this.upsertFlower(result.data);
-            this.setNotice(result.message || 'Flower saved successfully.');
+            this.setNotice('');
+            notify(result.message || 'Flower saved successfully.');
             saved = true;
         } catch (error) {
             console.error('Flower saving failed:', error);
@@ -582,10 +584,11 @@ const FlowerManagement = {
             });
             const result = await this.readResponse(response);
             this.upsertFlower(result.data);
-            this.setNotice(result.message || 'Flower deactivated successfully.');
+            this.setNotice('');
+            notify(result.message || 'Flower deactivated successfully.');
         } catch (error) {
             console.error('Flower deactivation failed:', error);
-            this.setNotice(error.message || 'Unable to deactivate this flower.', true);
+            notify(error.message || 'Unable to deactivate this flower.', 'error');
         } finally {
             if (this.saving) this.setSaving(false);
         }
@@ -621,6 +624,7 @@ const FlowerManagement = {
     },
 
     showErrors(messages) {
+        notify(messages[0], 'error');
         this.formErrors.replaceChildren();
         const list = document.createElement('ul');
         list.className = 'mb-0';

@@ -14,7 +14,7 @@
         <img class="login-logo" src="{{ asset('images/gemmas-logo.png') }}" alt="Gemma's Flower Shop">
 
         @if (session('status'))
-            <div class="alert alert-success small" role="status">
+            <div class="alert alert-success small" role="status" data-notification="success">
                 {{ session('status') }}
             </div>
         @endif

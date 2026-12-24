@@ -1,3 +1,4 @@
+import './notifications';
 const password = document.getElementById('password');
 const toggle = document.querySelector('.login-toggle');
 const icon = toggle.querySelector('i');

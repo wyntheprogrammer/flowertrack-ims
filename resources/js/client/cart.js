@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 const form = document.querySelector('#cart-selection');
 
 if (form) {
@@ -88,6 +89,7 @@ if (form) {
                 });
             } catch {
                 selectionFailed = true;
+                notify('Could not save the cart selection.', 'error');
                 const unsaved = checkboxes.filter(
                     (checkbox) => selected.has(checkbox) !== confirmedSelection.has(checkbox),
                 );
@@ -123,6 +125,7 @@ if (form) {
         let needsConfirmation = false;
 
         function showError(message) {
+            if (message) notify(message, 'error');
             saveError.textContent = message;
             issue.hidden = !message && !stockIssue.firstElementChild;
             if (issue.hidden) {
@@ -223,6 +226,7 @@ if (form) {
                         input.value = confirmed;
                         failed = false;
                         showError('');
+                        notify('Cart quantity updated.');
                     }
                 } catch {
                     needsConfirmation ||= !rejected;

@@ -3,7 +3,7 @@
 @section('body-class', 'shop-orders')
 @section('account-content')
     @if (session('status'))
-        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+        <div class="alert alert-success" role="status" data-notification="success">{{ session('status') }}</div>
     @endif
 
     <section aria-labelledby="account-details-title">

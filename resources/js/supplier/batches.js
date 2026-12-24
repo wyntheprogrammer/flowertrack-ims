@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml, newRequestKey } from './table-helpers';
 import { Modal } from 'bootstrap';
 import DataTable from 'datatables.net-bs5';
@@ -621,11 +622,11 @@ const BatchUI = {
             this.model.hydrate(result);
             this.refresh();
             this.ready = true;
+            if (successMessage) notify(successMessage);
             this.notice(
-                successMessage ||
-                    (this.model.batches.length
-                        ? ''
-                        : 'No batches yet. Receive stock in Inventory Management first.'),
+                this.model.batches.length
+                    ? ''
+                    : 'No batches yet. Receive stock in Inventory Management first.',
             );
             this.el('batchNotice').hidden = !this.el('batchNotice').textContent;
             return true;
@@ -636,6 +637,7 @@ const BatchUI = {
                     ? `${successMessage} The list could not refresh. Reload this page before making another change.`
                     : error.message,
             );
+            if (successMessage) notify('Saved, but the list could not refresh. Reload the page.', 'warning');
             return false;
         } finally {
             this.loading = false;
@@ -687,6 +689,7 @@ const BatchUI = {
             if (!validation.length && ![401, 403, 404, 419, 422].includes(error.status)) {
                 message += ' Retry this same form to reuse the request key, or refresh to check history.';
             }
+            notify(message, 'error');
             this.el('batchEditError').textContent = message;
             this.el('batchEditError').hidden = false;
         } finally {

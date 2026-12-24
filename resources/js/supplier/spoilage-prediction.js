@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -397,6 +398,7 @@ class SpoilagePredictionUI {
             if (result.dailyPending) {
                 await this.loadData();
                 this.status.textContent = `${(result.daily?.messages ?? []).join(' ')} Press Refresh Daily Records again to continue the remaining days.`;
+                notify(this.status.textContent, 'warning');
                 return;
             }
             if (result.daily?.status !== 'success') {
@@ -407,16 +409,20 @@ class SpoilagePredictionUI {
             if (forecast.busy) {
                 this.status.textContent =
                     'Daily records are up to date, but another prediction update is running. Press Refresh again shortly.';
+                notify(this.status.textContent, 'info');
                 return;
             }
             if (Array.isArray(forecast.failed) && forecast.failed.length) {
                 this.status.textContent = `Daily records were refreshed. Prediction failures: ${forecast.failed.join(', ')}. Check the Laravel log.`;
+                notify(this.status.textContent, 'error');
                 return;
             }
             const pending = this.assessments.filter((item) => item.needsRefresh).length;
             this.status.textContent = `Daily records refreshed. Predictions: ${forecast.updated ?? 0} updated, ${forecast.unchanged ?? 0} unchanged, ${forecast.insufficient ?? 0} insufficient history. ${pending ? pending + ' predictions still need attention.' : 'All available predictions are current.'}`;
+            if (button.dataset.automatic !== 'true') notify(this.status.textContent, pending ? 'warning' : 'success');
         } catch (error) {
             this.status.textContent = `${error.message} Saved records remain visible. You can retry the refresh.`;
+            notify(this.status.textContent, 'error');
         } finally {
             this.running = false;
             button.disabled = false;

@@ -222,7 +222,6 @@
                 </div>
             </section>
 
-            <p id="salesAnnouncement" class="sales-announcement" role="status"></p>
         </div>
 
         <div class="sales-insights">

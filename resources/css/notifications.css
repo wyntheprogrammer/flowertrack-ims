@@ -1,0 +1,75 @@
+#ft-notifications {
+    position: fixed;
+    z-index: 11000;
+    top: max(16px, env(safe-area-inset-top));
+    right: 16px;
+    width: min(380px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    display: grid;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.ft-notification {
+    --accent: #198754;
+    --duration: 5s;
+    pointer-events: auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 10px 16px 16px;
+    overflow: hidden;
+    border: 1px solid #0001;
+    border-radius: 14px;
+    background: white;
+    color: #212529;
+    box-shadow: 0 8px 28px #102d2026;
+    font: 500 14px/1.45 Arial, sans-serif;
+    animation: ft-enter 340ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.ft-notification[data-type="error"] { --accent: #c12d42; --duration: 8s; }
+.ft-notification[data-type="warning"] { --accent: #b56a00; --duration: 8s; }
+.ft-notification[data-type="info"] { --accent: #1768ad; }
+.ft-notification > i { color: var(--accent); font-size: 21px; }
+.ft-notification span { flex: 1; overflow-wrap: anywhere; max-height: 28vh; overflow-y: auto; }
+
+.ft-notification button {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    color: #54635b;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    transition: background-color .15s;
+}
+
+.ft-notification button:hover,
+.ft-notification button:focus-visible { background: #eef3f0; color: #212529; }
+
+.ft-countdown {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--accent);
+    transform-origin: left;
+    animation: ft-drain var(--duration) linear forwards;
+}
+
+.ft-notification:focus-within .ft-countdown { animation-play-state: paused; }
+@media (hover: hover) {
+    .ft-notification:hover .ft-countdown { animation-play-state: paused; }
+}
+
+.ft-notification.closing { animation: ft-exit 210ms ease-in forwards; pointer-events: none; }
+@keyframes ft-enter { from { opacity: 0; transform: translateX(calc(100% + 20px)); } }
+@keyframes ft-exit { to { opacity: 0; transform: translateX(calc(100% + 20px)); } }
+@keyframes ft-drain { to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .ft-notification, .ft-notification.closing { animation: none; }
+    .ft-notification.closing { opacity: 0; }
+    .ft-countdown { animation-timing-function: steps(1, end); }
+}

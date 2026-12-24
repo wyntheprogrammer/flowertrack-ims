@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -391,6 +392,7 @@ class DeliveryManagementUI {
 
     /* Show validation errors without discarding a retry's request identity. */
     showError(message = '') {
+        if (message) notify(message, 'error');
         this.el('deliveryManageError').textContent = message;
         this.el('deliveryManageError').hidden = !message;
     }
@@ -683,13 +685,13 @@ class DeliveryManagementUI {
             this.manageModal.hide();
             try {
                 await this.load();
-                this.announce(
+                notify(
                     action === 'payment'
                         ? `${result.data.orderId}: payment submitted for Sales & Payments confirmation.`
                         : `${result.data.id}: ${result.data.status}. ${result.message || 'Update saved.'}`,
                 );
             } catch {
-                this.announce('Update saved. Refresh the page to reload the complete list.');
+                notify('Update saved. Refresh the page to reload the complete list.', 'warning');
             }
         } catch (error) {
             this.showError(error.message || 'Could not verify the update. Keep this dialog open and retry.');

@@ -12,6 +12,9 @@
 </head>
 
 <body>
+    @if (session('status'))
+        <div role="status" data-notification="success">{{ session('status') }}</div>
+    @endif
 
     <div class="supplier-layout">
 

@@ -17,8 +17,8 @@
         </header>
 
         @if (session('cart_status'))
-            <div class="shopping-cart-feedback">
-                <p role="status">{{ session('cart_status') }}</p>
+            <div class="shopping-cart-feedback" @if (! session('cart_addition')) data-notification-container @endif>
+                <p data-notification="success" role="status">{{ session('cart_status') }}</p>
                 @if (session('cart_addition'))
                     <div class="shopping-cart-actions">
                         <a class="cart-text-link" href="#cart-items">View cart</a>

@@ -1,3 +1,4 @@
+import '../notifications';
 const header = document.querySelector('.shop-header');
 const toggle = header.querySelector('.shop-menu-toggle');
 const links = header.querySelector('nav');

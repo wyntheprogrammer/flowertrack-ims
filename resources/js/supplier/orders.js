@@ -1,3 +1,4 @@
+import { notify } from '../notifications';
 import { escapeHtml, newRequestKey } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -375,6 +376,7 @@ class OrderManagementUI {
     ================================================== */
 
     error(id, message = '') {
+        if (message) notify(message, 'error');
         this.el(id).textContent = message;
         this.el(id).hidden = !message;
     }
@@ -832,11 +834,11 @@ class OrderManagementUI {
             this.deliveryFeeCents = result.deliveryFeeCents;
             this.refresh();
             this.ready = true;
+            if (successMessage) notify(successMessage);
             this.announce(
-                successMessage ||
-                    (this.orders.length
-                        ? ''
-                        : 'No orders yet. Create an order using an active client and priced catalog items.'),
+                this.orders.length
+                    ? ''
+                    : 'No orders yet. Create an order using an active client and priced catalog items.',
             );
             return true;
         } catch (error) {
@@ -845,6 +847,7 @@ class OrderManagementUI {
                     ? `${successMessage} The list could not reload. Refresh before another transaction.`
                     : error.message,
             );
+            if (successMessage) notify('Saved, but the list could not refresh. Reload the page.', 'warning');
             return false;
         } finally {
             this.loading = false;
