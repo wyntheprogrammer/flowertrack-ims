@@ -20,18 +20,6 @@
     color: var(--supplier-text)
 }
 
-#supplierDashboard .dashboard-unit-form button {
-    min-height: 36px;
-    padding: 7px 12px;
-    border: 0;
-    border-radius: 9px;
-    background: var(--supplier-primary);
-    color: #fff;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600
-}
-
 #supplierDashboard .dashboard-muted {
     color: var(--supplier-muted);
     font-size: 11px;

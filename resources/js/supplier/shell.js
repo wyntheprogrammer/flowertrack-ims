@@ -57,3 +57,22 @@ function initializeSupplierShell() {
 if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', initializeSupplierShell, { once: true });
 else initializeSupplierShell();
+
+// Both charts use the same inventory snapshot, so switching units needs no request.
+const dashboardUnit = document.getElementById('dashboardUnit');
+if (dashboardUnit) {
+    const charts = document.querySelectorAll('#supplierDashboard [data-stock-unit]');
+    function showSelectedStock() {
+        for (const chart of charts) {
+            chart.hidden = chart.dataset.stockUnit !== dashboardUnit.value;
+        }
+    }
+
+    dashboardUnit.addEventListener('change', () => {
+        showSelectedStock();
+        const url = new URL(window.location.href);
+        url.searchParams.set('unit', dashboardUnit.value);
+        history.replaceState(history.state, '', url);
+    });
+    window.addEventListener('pageshow', showSelectedStock);
+}

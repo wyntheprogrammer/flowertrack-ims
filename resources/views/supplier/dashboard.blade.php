@@ -168,42 +168,47 @@
             <div class="dashboard-panel">
                 <div class="panel-header">
                     <h4 class="panel-title"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Inventory Overview</h4>
-                    <form method="GET" action="{{ route('supplier.dashboard') }}" class="dashboard-unit-form">
+                    <div class="dashboard-unit-form">
                         <label class="visually-hidden" for="dashboardUnit">Product unit</label>
                         <select id="dashboardUnit" name="unit">
                             <option value="Stem" @selected($chart['unit'] === 'Stem')>Stems</option>
                             <option value="Bouquet" @selected($chart['unit'] === 'Bouquet')>Bouquets</option>
                         </select>
-                        <button type="submit">Apply</button>
-                    </form>
+                    </div>
                 </div>
 
                 <p class="dashboard-note">Current on-hand stock · up to six items with the highest stock. Reservations are included in on-hand quantities.</p>
 
-                @if (count($chart['items']))
-                    @php
-                        $maximum = max(1, ...array_column($chart['items'], 'onHand'));
-                        $height = max(170, 30 + count($chart['items']) * 36);
-                    @endphp
-                    <svg class="dashboard-stock-chart" viewBox="0 0 700 {{ $height }}"
-                         xmlns="http://www.w3.org/2000/svg" role="img"
-                         aria-labelledby="liveStockTitle liveStockDescription">
-                        <title id="liveStockTitle">Current {{ strtolower($chart['unit']) }} inventory</title>
-                        <desc id="liveStockDescription">{{ collect($chart['items'])->map(fn ($item) => $item['name'].': '.$item['onHand'])->join('; ') }}</desc>
-                        @foreach ($chart['items'] as $index => $item)
-                            @php
-                                $y = 18 + $index * 36;
-                                $width = round($item['onHand'] / $maximum * 440, 2);
-                            @endphp
-                            <text x="0" y="{{ $y + 15 }}" fill="#66736a" font-size="12">{{ \Illuminate\Support\Str::limit($item['name'], 19) }}</text>
-                            <rect x="150" y="{{ $y }}" width="440" height="23" rx="6" fill="#eef5eb" />
-                            <rect x="150" y="{{ $y }}" width="{{ $width }}" height="23" rx="6" fill="#176b3a" />
-                            <text x="605" y="{{ $y + 15 }}" fill="#202b24" font-size="12">{{ number_format($item['onHand']) }}</text>
-                        @endforeach
-                    </svg>
-                @else
-                    <p class="dashboard-empty">No {{ strtolower($chart['unit']) }} products registered yet.</p>
-                @endif
+                <div aria-live="polite">
+                    @foreach ($dashboard['inventoryCharts'] as $unit => $items)
+                        <div data-stock-unit="{{ $unit }}" @if ($unit !== $chart['unit']) hidden @endif>
+                            @if (count($items))
+                                @php
+                                    $maximum = max(1, ...array_column($items, 'onHand'));
+                                    $height = max(170, 30 + count($items) * 36);
+                                @endphp
+                                <svg class="dashboard-stock-chart" viewBox="0 0 700 {{ $height }}"
+                                     xmlns="http://www.w3.org/2000/svg" role="img"
+                                     aria-labelledby="liveStockTitle-{{ $unit }} liveStockDescription-{{ $unit }}">
+                                    <title id="liveStockTitle-{{ $unit }}">Current {{ strtolower($unit) }} inventory</title>
+                                    <desc id="liveStockDescription-{{ $unit }}">{{ collect($items)->map(fn ($item) => $item['name'].': '.$item['onHand'])->join('; ') }}</desc>
+                                    @foreach ($items as $index => $item)
+                                        @php
+                                            $y = 18 + $index * 36;
+                                            $width = round($item['onHand'] / $maximum * 440, 2);
+                                        @endphp
+                                        <text x="0" y="{{ $y + 15 }}" fill="#66736a" font-size="12">{{ \Illuminate\Support\Str::limit($item['name'], 19) }}</text>
+                                        <rect x="150" y="{{ $y }}" width="440" height="23" rx="6" fill="#eef5eb" />
+                                        <rect x="150" y="{{ $y }}" width="{{ $width }}" height="23" rx="6" fill="#176b3a" />
+                                        <text x="605" y="{{ $y + 15 }}" fill="#202b24" font-size="12">{{ number_format($item['onHand']) }}</text>
+                                    @endforeach
+                                </svg>
+                            @else
+                                <p class="dashboard-empty">No {{ strtolower($unit) }} products registered yet.</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
             </div>
 
             <div class="dashboard-panel">

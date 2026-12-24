@@ -53,10 +53,15 @@ class DashboardService
 
             $top = $this->topProducts();
 
-            $chart = $inventory->where('unit', $unit)
+            $ranked = $inventory
                 ->sort(function ($a, $b) {
                     return ($b['onHand'] <=> $a['onHand']) ?: strcmp($a['code'], $b['code']);
-                })->take(6)->values()->all();
+                });
+
+            $charts = [];
+            foreach (['Stem', 'Bouquet'] as $productUnit) {
+                $charts[$productUnit] = $ranked->where('unit', $productUnit)->take(6)->values()->all();
+            }
 
             $spoilage = $this->spoilageAlerts();
 
@@ -73,7 +78,8 @@ class DashboardService
                     'pendingOrders' => $pending,
                     'spoilageRiskBatches' => $spoilage['high'] + $spoilage['critical'],
                 ],
-                'chart' => ['unit' => $unit, 'items' => $chart],
+                'chart' => ['unit' => $unit, 'items' => $charts[$unit]],
+                'inventoryCharts' => $charts,
                 'topProducts' => $top,
                 'recent' => $this->recent(),
                 'spoilage' => $spoilage,
