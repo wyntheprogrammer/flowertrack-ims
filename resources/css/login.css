@@ -1,0 +1,153 @@
+.login-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 20px 16px;
+    position: relative;
+    isolation: isolate;
+    background: #f5fbf7;
+    color: #212529;
+}
+
+.login-page::before,
+.login-page::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: min(23vw, 46vh, 420px);
+    aspect-ratio: 410 / 450;
+    background: url('/images/login-botanical.svg') no-repeat center / contain;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.login-page::before {
+    top: 0;
+    right: 0;
+    background-image: url('/images/login-botanical.svg#upper');
+}
+
+.login-page::after {
+    bottom: 0;
+    left: 0;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 36px;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgba(32, 91, 62, 0.09);
+}
+
+.login-logo {
+    display: block;
+    width: 204px;
+    max-width: 100%;
+    height: auto;
+    margin: -8px auto 42px;
+}
+
+.login-field + .login-field {
+    margin-top: 18px;
+}
+
+.login-card .form-control,
+.login-card .btn {
+    height: 48px;
+    border-radius: 10px;
+}
+
+.login-card .form-control {
+    border-color: #dde3e0;
+}
+
+.login-card .form-control:hover {
+    border-color: #a7beb1;
+}
+
+.login-card .form-control:focus {
+    border-color: #198754;
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.13);
+}
+
+.login-password {
+    position: relative;
+}
+
+.login-password input {
+    padding-right: 48px;
+}
+
+.login-password input::-ms-reveal {
+    display: none;
+}
+
+.login-toggle {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 48px;
+    height: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #555b58;
+    font-size: 22px;
+    transition: color 150ms ease;
+}
+
+.login-toggle:hover,
+.login-toggle:focus-visible {
+    color: #198754;
+    outline-color: #198754;
+}
+
+.login-card .btn-success {
+    margin-top: 28px;
+    font-size: 18px;
+    font-weight: 600;
+    --bs-btn-bg: #198754;
+    --bs-btn-border-color: #198754;
+}
+
+@media (max-width: 760px) {
+    .login-page::before,
+    .login-page::after {
+        width: min(36vw, 20vh);
+        opacity: 0.32;
+    }
+}
+
+@media (max-width: 480px), (max-height: 540px) {
+    .login-card {
+        padding: 28px 24px;
+    }
+
+    .login-logo {
+        width: 180px;
+        margin-bottom: 28px;
+    }
+}
+
+@media (max-height: 460px) {
+    .login-page {
+        padding-block: 8px;
+    }
+
+    .login-card {
+        padding-block: 16px;
+    }
+
+    .login-logo {
+        width: 136px;
+        margin: 0 auto 10px;
+    }
+
+    .login-field + .login-field,
+    .login-card .btn-success {
+        margin-top: 12px;
+    }
+}
