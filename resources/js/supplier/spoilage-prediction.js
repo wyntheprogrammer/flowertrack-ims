@@ -29,29 +29,18 @@ function number(value, digits = 0) {
           });
 }
 
-function calculationPercent(stock, fraction, quantity) {
-    const percent = fraction * 100;
-    const [whole, decimal = ''] = quantity.replaceAll(',', '').split('.');
-    const cents = BigInt(whole + decimal.padEnd(2, '0'));
-    const twiceStock = 2n * BigInt(stock);
-    for (let digits = 2; ; digits++) {
-        const scale = 10n ** BigInt(digits);
-        let rate = BigInt(percent.toFixed(digits).replace('.', ''));
-        // Stock times percent gives hundredths of a stock unit. Check the displayed decimal exactly.
-        if (digits === 20) {
-            // At a rounding boundary, use the closest decimal that rounds to the displayed quantity.
-            const minimum = ((2n * cents - 1n) * scale + twiceStock - 1n) / twiceStock;
-            const maximum = ((2n * cents + 1n) * scale - 1n) / twiceStock;
-            if (rate < minimum) rate = minimum;
-            if (rate > maximum) rate = maximum;
-        } else if ((rate === 0n && percent > 0) || (twiceStock * rate + scale) / (2n * scale) !== cents) {
-            continue;
-        }
-        const decimals = String(rate % scale)
-            .padStart(digits, '0')
-            .replace(/0+$/, '');
-        return `${rate / scale}${decimals ? `.${decimals}` : ''}%`;
-    }
+function estimatedQuantity(value, baseUnit) {
+    if (value == null || !Number.isFinite(value)) return 'Not available';
+
+    const unit = baseUnit === 'Stem' ? 'stem' : 'bouquet';
+    if (value > 0 && value < 0.5) return `<1 ${unit}`;
+
+    const rounded = Math.round(value);
+    return `~${number(rounded)} ${rounded === 1 ? unit : unit + 's'}`;
+}
+
+function riskPercent(fraction) {
+    return validFraction(fraction) ? `${(fraction * 100).toFixed(1)}%` : 'Not available';
 }
 
 // Null and non-finite values are unavailable; a zero forecast remains valid.
@@ -308,20 +297,18 @@ class SpoilagePredictionUI {
             host.innerHTML = `${heading}<div class="forecast-unavailable"><strong>${flower.needsRefresh ? 'Forecast update required' : period?.status === 'InsufficientData' ? 'Insufficient history' : 'Forecast unavailable'}</strong><p class="forecast-method-note">${escapeHtml(flower.needsRefresh ? 'Inputs changed. The current forecast is being prepared; outdated rates are withheld.' : period?.message || 'A current forecast is required. Saved batch advisories remain available below.')}</p></div>`;
             return;
         }
-        const percent = (value) => (validFraction(value) ? `${number(value * 100, 2)}%` : 'Not available');
-        const quantity = number(period.predictedQuantity, 2);
         const unit = flower.baseUnit === 'Stem' ? 'stems' : 'bouquets';
         const stock = number(flower.remaining);
         const calculationBasis = key === 'daily' ? 'daily rate' : 'cumulative exposure';
         const metrics = [
             [
                 'Average daily spoilage rate',
-                percent(period.meanDailyFraction),
+                riskPercent(period.meanDailyFraction),
                 'Average of the future daily forecast rates.',
             ],
             [
                 'Period cumulative exposure',
-                percent(period.cumulativeFraction),
+                riskPercent(period.cumulativeFraction),
                 'Compounded exposure across this forecast window; not a risk classification.',
             ],
             key === 'yearly'
@@ -332,9 +319,9 @@ class SpoilagePredictionUI {
                   ]
                 : [
                       'Expected spoiled quantity',
-                      `${quantity} ${unit}`,
+                      estimatedQuantity(period.predictedQuantity, flower.baseUnit),
                       `Stock basis: ${stock} ${unit}`,
-                      `Calculation (higher-precision ${calculationBasis}): ${stock} × ${calculationPercent(flower.remaining, period.cumulativeFraction, quantity)} = ${quantity} ${unit}`,
+                      `Calculated using the full ${calculationBasis} × stock, then rounded for display.`,
                   ],
         ];
         const risk = Object.hasOwn(riskPriority, period.risk)
@@ -356,7 +343,7 @@ class SpoilagePredictionUI {
                           bucket.startDate === bucket.endDate
                               ? date
                               : `${escapeHtml(bucket.label)}<small class="forecast-window d-block">${date}</small>`;
-                      return `<tr><th scope="row">${label}</th><td class="forecast-value">${percent(bucket.meanDailyFraction)}</td><td><span class="forecast-trend" aria-hidden="true"><span style="width:${maximum > 0 ? Math.max(0, Math.min(100, (value / maximum) * 100)) : 0}%"></span></span></td><td class="forecast-value">${percent(bucket.cumulativeFraction)}</td></tr>`;
+                      return `<tr><th scope="row">${label}</th><td class="forecast-value">${riskPercent(bucket.meanDailyFraction)}</td><td><span class="forecast-trend" aria-hidden="true"><span style="width:${maximum > 0 ? Math.max(0, Math.min(100, (value / maximum) * 100)) : 0}%"></span></span></td><td class="forecast-value">${riskPercent(bucket.cumulativeFraction)}</td></tr>`;
                   })
                   .join('')}</tbody></table></div>`
             : '';
@@ -466,12 +453,10 @@ class SpoilagePredictionUI {
             ['Forecast start', formatDate(item.asOfDate)],
             ['Forecast end', formatDate(item.forecastEndDate)],
             ['Opening stock used', number(item.openingQuantity)],
-            ['Predicted spoiled quantity', `${number(item.predictedQuantity, 2)} ${item.baseUnit ?? ''}`],
+            ['Predicted spoiled quantity', estimatedQuantity(item.predictedQuantity, item.baseUnit)],
             [
                 'Predicted spoiled percentage',
-                item.predictedFraction == null
-                    ? 'Not available'
-                    : `${number(item.predictedFraction * 100, 2)}%`,
+                riskPercent(item.predictedFraction),
             ],
             ['Forecast method', item.method ?? 'Not available'],
             ['Flower history days', number(item.historyDays)],

@@ -114,7 +114,18 @@
                                         <div class="dashboard-risk-estimate">
                                             <div class="dashboard-risk-quantity">
                                                 <strong>{{ number_format($alert['fraction'] * 100, 1) }}%</strong>
-                                                <span>~{{ number_format($alert['quantity'], 1) }} {{ $alert['unit'] === 'Stem' ? 'stems' : 'bouquets' }}</span>
+                                                @php
+                                                    $quantity = $alert['quantity'];
+                                                    $unit = $alert['unit'] === 'Stem' ? 'stem' : 'bouquet';
+                                                    $rounded = (int) round($quantity);
+                                                @endphp
+                                                <span>
+                                                    @if ($quantity > 0 && $quantity < 0.5)
+                                                        &lt;1 {{ $unit }}
+                                                    @else
+                                                        ~{{ number_format($rounded) }} {{ $rounded === 1 ? $unit : $unit.'s' }}
+                                                    @endif
+                                                </span>
                                             </div>
                                             <span class="dashboard-risk-bar {{ strtolower($alert['risk']) }}" aria-hidden="true">
                                                 <span style="width: {{ number_format($alert['fraction'] * 100, 2, '.', '') }}%"></span>
