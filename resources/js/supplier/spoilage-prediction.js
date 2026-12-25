@@ -302,16 +302,22 @@ class SpoilagePredictionUI {
         const unit = flower.baseUnit === 'Stem' ? 'stems' : 'bouquets';
         const stock = number(flower.remaining);
         const calculationBasis = key === 'daily' ? 'daily rate' : 'cumulative exposure';
+        const forecastWindow = {
+            daily: 'during the day',
+            weekly: 'over the selected week',
+            monthly: 'over the selected month',
+            yearly: 'over the selected year',
+        }[key];
         const metrics = [
             [
-                'Average daily spoilage rate',
+                'Average Daily Spoilage',
                 riskPercent(period.meanDailyFraction),
-                'Average of the future daily forecast rates.',
+                'Average percentage of flowers expected to spoil per day.',
             ],
             [
-                'Period cumulative exposure',
+                `Estimated ${title} Spoilage`,
                 riskPercent(period.cumulativeFraction),
-                'Compounded exposure across this forecast window; not a risk classification.',
+                `Percentage of flowers expected to spoil ${forecastWindow}.`,
             ],
             key === 'yearly'
                 ? [
