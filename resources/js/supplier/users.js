@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml, accountAvatar } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -150,7 +151,7 @@ class UserManagementUI {
 
     /* Send explicit JSON inputs and surface Laravel validation/session responses. */
     async request(url, body = null) {
-        const response = await fetch(url, {
+        const response = await fetchWithLoading(url, {
             method: body === null ? 'GET' : 'POST',
             credentials: 'same-origin',
             headers: {

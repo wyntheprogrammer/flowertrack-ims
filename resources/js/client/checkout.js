@@ -13,12 +13,14 @@ if (form) {
 
         submitting = true;
         button.disabled = true;
-        status.textContent = 'Placing your order…';
     });
 
-    window.addEventListener('pageshow', () => {
+    function resetCheckout() {
         submitting = false;
         button.disabled = false;
         status.textContent = '';
-    });
+    }
+
+    window.addEventListener('pageshow', resetCheckout);
+    form.addEventListener('ft-navigation-end', resetCheckout);
 }

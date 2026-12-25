@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -884,7 +885,7 @@ class SalesPaymentsUI {
     async request(path, options = {}) {
         let response;
         try {
-            response = await fetch(`${this.baseUrl}${path}`, {
+            response = await fetchWithLoading(`${this.baseUrl}${path}`, {
                 credentials: 'same-origin',
                 ...options,
                 headers: {

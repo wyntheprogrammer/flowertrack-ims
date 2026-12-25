@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -264,7 +265,7 @@ class DeliveryManagementUI {
 
     /* Read JSON while preserving Laravel validation errors and session failures. */
     async request(url, options = {}) {
-        const response = await fetch(url, {
+        const response = await fetchWithLoading(url, {
             ...options,
             credentials: 'same-origin',
             headers: {

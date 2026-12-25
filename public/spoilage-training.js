@@ -14,7 +14,8 @@
         if (running) return;
         running = true;
         button.disabled = true;
-        label.textContent = 'Checking records…';
+        let background = automatic;
+        let job = window.showLoading('Training model...', automatic);
         let after = 0,
             trained = 0,
             failed = 0,
@@ -27,6 +28,7 @@
             while (true) {
                 const response = await fetch(progress.dataset.url, {
                     method: 'POST',
+                    signal: AbortSignal.timeout(900000),
                     credentials: 'same-origin',
                     cache: 'no-store',
                     headers: {
@@ -43,6 +45,12 @@
                     throw new Error('Could not update training. Retry with Refresh Daily Records.');
                 const step = await response.json();
                 if (step.busy) {
+                    // Another worker owns the lock. Keep polling without blocking the page.
+                    if (!background) {
+                        window.hideLoading(job);
+                        job = window.showLoading('Training model...', true);
+                        background = true;
+                    }
                     text.textContent = 'Another update is running. Waiting for it to finish…';
                     await wait(5000);
                     continue;
@@ -58,7 +66,6 @@
                 if (!step.remaining) break;
                 if (step.after <= after) throw new Error('Training paused. Refresh to retry.');
                 after = step.after;
-                label.textContent = 'Training…';
                 text.textContent =
                     trained + ' trained · ' + step.remaining + ' pending. Keep this page open.';
             }
@@ -81,6 +88,7 @@
         } catch (error) {
             text.textContent = error.message + ' Saved predictions remain visible.';
         } finally {
+            window.hideLoading(job);
             running = false;
             if (!updatingForecasts) {
                 button.disabled = false;

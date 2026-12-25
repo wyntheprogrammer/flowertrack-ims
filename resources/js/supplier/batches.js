@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml, newRequestKey } from './table-helpers';
 import { Modal } from 'bootstrap';
@@ -575,7 +576,7 @@ const BatchUI = {
             headers['X-CSRF-TOKEN'] = token;
             headers['Content-Type'] = 'application/json';
         }
-        const response = await fetch(url, {
+        const response = await fetchWithLoading(url, {
             method: payload === null ? 'GET' : 'POST',
             headers,
             credentials: 'same-origin',
@@ -615,7 +616,7 @@ const BatchUI = {
         this.loading = true;
         this.ready = false;
         this.updateAvailability();
-        this.notice('Loading batch records...');
+        this.notice('');
         try {
             const result = await this.request(this.endpoint());
             this.model.hydrate(result);

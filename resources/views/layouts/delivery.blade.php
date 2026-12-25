@@ -43,5 +43,6 @@
         <main class="container-fluid px-3 px-lg-4 py-4">@yield('content')</main>
       </div>
     </div>
+    @include('components.loading')
 </body>
 </html>

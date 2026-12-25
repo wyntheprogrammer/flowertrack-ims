@@ -18,5 +18,6 @@
         @yield('content')
     </main>
     @include('client.partials.footer')
+    @include('components.loading')
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml, newRequestKey } from './table-helpers';
 import { Modal } from 'bootstrap';
@@ -235,7 +236,7 @@ const InventoryUI = {
             ...options,
             serverSide: true,
             deferLoading: 0,
-            processing: true,
+            processing: false,
             ajax: (params, callback) => this.loadHistory(params, callback),
             order: [[0, 'desc']],
             columnDefs: [
@@ -880,7 +881,7 @@ const InventoryUI = {
             headers['X-CSRF-TOKEN'] = token;
             headers['Content-Type'] = 'application/json';
         }
-        const response = await fetch(url, {
+        const response = await fetchWithLoading(url, {
             method: payload === null ? 'GET' : 'POST',
             headers,
             credentials: 'same-origin',
@@ -920,7 +921,7 @@ const InventoryUI = {
         this.loading = true;
         this.ready = false;
         this.updateAvailability();
-        this.notice('Loading inventory records...');
+        this.notice('');
         try {
             const result = await this.request(this.endpoint('url'));
             this.model.hydrate(result.data);

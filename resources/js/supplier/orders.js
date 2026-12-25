@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml, newRequestKey } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -768,7 +769,7 @@ class OrderManagementUI {
             headers['X-CSRF-TOKEN'] = token;
             headers['Content-Type'] = 'application/json';
         }
-        const response = await fetch(url, {
+        const response = await fetchWithLoading(url, {
             method: payload === null ? 'GET' : 'POST',
             headers,
             credentials: 'same-origin',
@@ -808,7 +809,7 @@ class OrderManagementUI {
         this.loading = true;
         this.ready = false;
         this.updateControls();
-        this.announce('Loading orders and available stock...');
+        this.announce('');
         try {
             const result = await this.request(this.endpoint('url'));
             if (

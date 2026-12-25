@@ -1,3 +1,4 @@
+import { showLoading, hideLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -354,6 +355,7 @@ class SpoilagePredictionUI {
     // GET is read-only. The button explicitly runs daily closing, then forecasts.
     async loadData() {
         const response = await fetch(DATA_URL, {
+            signal: AbortSignal.timeout(120000),
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
             cache: 'no-store',
@@ -368,7 +370,7 @@ class SpoilagePredictionUI {
     }
 
     async start() {
-        this.status.textContent = 'Loading saved predictions...';
+        const job = showLoading('Loading records...');
         try {
             const pending = await this.loadData();
             this.status.textContent = pending
@@ -376,6 +378,8 @@ class SpoilagePredictionUI {
                 : 'Saved predictions loaded. Use Refresh Daily Records after inventory activity or when you want to fill missing daily records.';
         } catch (error) {
             this.status.textContent = `${error.message} Reload the page to retry.`;
+        } finally {
+            hideLoading(job);
         }
     }
 
@@ -385,10 +389,11 @@ class SpoilagePredictionUI {
         const button = document.getElementById('refreshDailyRecords');
         const label = button.querySelector('span');
         button.disabled = true;
-        label.textContent = 'Refreshing...';
+        const job = showLoading('Generating forecast...', button.dataset.automatic === 'true');
         this.status.textContent = 'Checking missing daily records and inventory changes...';
         try {
             const response = await fetch(REFRESH_URL, {
+                signal: AbortSignal.timeout(900000),
                 method: 'POST',
                 credentials: 'same-origin',
                 cache: 'no-store',
@@ -424,6 +429,7 @@ class SpoilagePredictionUI {
             this.status.textContent = `${error.message} Saved records remain visible. You can retry the refresh.`;
             notify(this.status.textContent, 'error');
         } finally {
+            hideLoading(job);
             this.running = false;
             button.disabled = false;
             label.textContent = 'Refresh Daily Records';

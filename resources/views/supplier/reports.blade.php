@@ -32,7 +32,6 @@
         </div>
 
         <p class="report-notice" id="reportSnapshot" aria-live="polite">
-            Loading report data…
         </p>
 
         <div class="report-selector">

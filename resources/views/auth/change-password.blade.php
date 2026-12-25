@@ -93,5 +93,6 @@
             </div>
         </div>
     </main>
+    @include('components.loading')
 </body>
 </html>

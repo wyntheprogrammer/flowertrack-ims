@@ -1,3 +1,4 @@
+import { deferNotification } from './loading';
 import '../css/notifications.css';
 
 const icons = {
@@ -8,7 +9,7 @@ const icons = {
 };
 
 export function notify(message, type = 'success') {
-    if (!message) return;
+    if (!message || deferNotification(() => notify(message, type))) return;
 
     let stack = document.getElementById('ft-notifications');
     if (!stack) {

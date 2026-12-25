@@ -1,3 +1,4 @@
+import { fetchWithLoading, showLoading, hideLoading } from '../loading';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
@@ -82,7 +83,7 @@ class AuditUI {
         `;
 
         this.table = new DataTable('#reportTable', {
-            processing: true,
+            processing: false,
             serverSide: true,
             searchDelay: 350,
             autoWidth: false,
@@ -308,7 +309,7 @@ class AuditUI {
 
         url.search = params.toString();
 
-        const response = await fetch(url, {
+        const response = await fetchWithLoading(url, {
             credentials: 'same-origin',
             headers: {
                 Accept: 'application/json',
@@ -341,7 +342,7 @@ class AuditUI {
         this.abortController = new AbortController();
 
         this.lastRequest = request;
-        this.status.textContent = 'Loading audit records...';
+        this.status.textContent = '';
 
         try {
             const payload = await this.request(this.parameters(request), this.abortController.signal);
@@ -520,6 +521,7 @@ class AuditUI {
         // Open immediately so browsers do not block the print window.
         const printWindow = kind === 'print' ? window.open('', '_blank') : null;
 
+        const job = showLoading('Exporting...');
         try {
             if (kind === 'print' && !printWindow) {
                 throw new Error('Allow pop-ups to print this report.');
@@ -706,6 +708,7 @@ class AuditUI {
 
             this.status.textContent = error.message;
         } finally {
+            hideLoading(job);
             controls.forEach((control, index) => {
                 control.disabled = states[index];
             });

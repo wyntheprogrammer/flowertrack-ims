@@ -1,3 +1,4 @@
+import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import * as bootstrap from 'bootstrap';
@@ -258,12 +259,12 @@ const FlowerManagement = {
         this.loading = true;
         this.setAddDisabled(true);
         this.elements.table.setAttribute('aria-busy', 'true');
-        this.setNotice('Loading flower records...');
+        this.setNotice('');
         let loaded = false;
         try {
             const url = this.elements.table.dataset.url;
             if (!url) throw new Error('Missing flower data URL. Check the Blade table.');
-            const response = await fetch(url, {
+            const response = await fetchWithLoading(url, {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
                 redirect: 'error',
@@ -532,7 +533,7 @@ const FlowerManagement = {
             const image = this.elements.image.files[0];
             if (image) data.append('image', image);
             this.setSaving(true);
-            const response = await fetch(url, {
+            const response = await fetchWithLoading(url, {
                 method: 'POST',
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
@@ -568,7 +569,7 @@ const FlowerManagement = {
             data.append('_token', this.csrfToken());
             const url = this.recordUrl('deactivate', id);
             this.setSaving(true);
-            const response = await fetch(url, {
+            const response = await fetchWithLoading(url, {
                 method: 'POST',
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',

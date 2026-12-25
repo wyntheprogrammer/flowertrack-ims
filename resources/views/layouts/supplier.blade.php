@@ -193,6 +193,7 @@
 
     </div>
 
+    @include('components.loading')
 </body>
 
 </html>

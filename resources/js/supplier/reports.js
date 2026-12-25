@@ -1,3 +1,4 @@
+import { fetchWithLoading, showLoading, hideLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -281,9 +282,9 @@ class ReportsUI {
         if (this.busy) return;
         this.busy = true;
         this.setControls();
-        document.getElementById('reportStatus').textContent = 'Loading report records…';
+        document.getElementById('reportStatus').textContent = '';
         try {
-            const response = await fetch(`${this.base}/data`, {
+            const response = await fetchWithLoading(`${this.base}/data`, {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
             });
@@ -420,6 +421,7 @@ class ReportsUI {
         const cells = rows.map((row) =>
             columns.map((column) => (column.money ? money(row[column.key]) : String(row[column.key]))),
         );
+        const job = showLoading('Exporting...');
         try {
             if (kind === 'pdf') {
                 const pdf = new jsPDF({ orientation: 'landscape' });
@@ -496,6 +498,7 @@ class ReportsUI {
         } catch (error) {
             notify(`Export failed: ${error.message}`, 'error');
         } finally {
+            hideLoading(job);
             this.busy = false;
             document.querySelectorAll('[data-export]').forEach((button) => (button.disabled = false));
         }

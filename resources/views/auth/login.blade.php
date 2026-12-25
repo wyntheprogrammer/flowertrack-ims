@@ -71,5 +71,6 @@
             </button>
         </form>
     </main>
+    @include('components.loading')
 </body>
 </html>

@@ -76,7 +76,7 @@
             <section class="forecast-planner" aria-labelledby="forecastPlannerTitle">
                 <div class="forecast-planner-heading">
                     <div><h2 id="forecastPlannerTitle">Flower forecast</h2><p>Compare future spoilage behavior over your planning period.</p></div>
-                    <div class="forecast-flower-control"><label for="forecastFlower">Flower</label><select id="forecastFlower" disabled><option value="">Loading flowers…</option></select></div>
+                    <div class="forecast-flower-control"><label for="forecastFlower">Flower</label><select id="forecastFlower" disabled><option value=""></option></select></div>
                 </div>
                 <div class="forecast-periods" role="group" aria-label="Forecast period">
                     <button type="button" data-forecast-period="daily" aria-pressed="false">Daily</button>
@@ -84,7 +84,7 @@
                     <button type="button" data-forecast-period="monthly" aria-pressed="false">Monthly</button>
                     <button type="button" data-forecast-period="yearly" aria-pressed="false">Yearly</button>
                 </div>
-                <div id="forecastPeriodContent" class="forecast-period-content" aria-live="polite"><p class="prediction-detail-note">Loading forecast periods…</p></div>
+                <div id="forecastPeriodContent" class="forecast-period-content" aria-live="polite"></div>
             </section>
 
             <div class="prediction-toolbar">

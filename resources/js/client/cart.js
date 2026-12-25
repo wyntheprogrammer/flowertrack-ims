@@ -1,3 +1,4 @@
+import { fetchWithLoading, startNavigation } from '../loading';
 import { notify } from '../notifications';
 const form = document.querySelector('#cart-selection');
 
@@ -70,7 +71,7 @@ if (form) {
         enqueueSave(async () => {
             const selected = new Set(eligibleCheckboxes().filter((checkbox) => checkbox.checked));
             try {
-                const response = await fetch(form.action, {
+                const response = await fetchWithLoading(form.action, {
                     method: 'POST',
                     headers: { Accept: 'application/json' },
                     body: new URLSearchParams(new FormData(form)),
@@ -206,7 +207,7 @@ if (form) {
                 try {
                     const body = new URLSearchParams(new FormData(quantityForm));
                     body.set('quantity', quantity);
-                    const response = await fetch(quantityForm.action, {
+                    const response = await fetchWithLoading(quantityForm.action, {
                         method: 'POST',
                         headers: { Accept: 'application/json' },
                         body,
@@ -354,6 +355,7 @@ if (form) {
                 return;
             }
             if (!review.disabled) {
+                startNavigation();
                 window.location.assign(review.dataset.checkoutUrl);
             }
             return;
@@ -368,6 +370,7 @@ if (form) {
         }
 
         // The original submit event may still be dispatching when the save queue is idle.
+        startNavigation(target);
         target.submit();
         waitingForSubmit = false;
     });
