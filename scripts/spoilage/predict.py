@@ -3,6 +3,8 @@ import sys
 import warnings
 from datetime import date, timedelta
 
+from batch_age import learn_age_profile
+
 import numpy as np
 import pandas as pd
 from statsmodels.tools.eval_measures import meanabs as mean_absolute_error
@@ -156,6 +158,7 @@ def train_model(payload):
     rmse = np.sqrt(mse)
     return {
         "status": "Trained",
+        "age_profile": learn_age_profile(history),
         "order": order,
         "adf_p_value": adf_p_value,
         "split_days": {"train": len(train), "validation": len(validation), "test": len(test)},

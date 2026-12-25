@@ -3,6 +3,7 @@
 import json
 import sys
 
+from batch_age import batch_forecasts
 from predict import predict
 
 
@@ -15,6 +16,8 @@ def predict_many(items):
             raise ValueError("Duplicate flower key.")
         try:
             results[key] = predict(item["payload"])
+            if item.get("batches"):
+                results[key]["batch_rates"] = batch_forecasts(results[key], item["payload"], item["batches"])
         except Exception as error:
             results[key] = {"status": "Error", "message": str(error)}
     return {"status": "ok", "results": results}

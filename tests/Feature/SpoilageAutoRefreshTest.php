@@ -131,6 +131,56 @@ class SpoilageAutoRefreshTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_real_training_separates_batch_age_risk_without_changing_the_flower_forecast(): void
+    {
+        if (! is_file(config('spoilage.python_binary'))) {
+            $this->markTestSkipped('Configure SPOILAGE_PYTHON_BINARY to run the ARIMA integration test.');
+        }
+
+        $service = new SpoilagePredictionService(new SpoilagePythonService);
+        $flower = $this->first->flower;
+        $sample = BatchDailyObservation::firstOrFail();
+        BatchDailyObservation::query()->delete();
+        $this->first->update(['received_date' => '2026-11-08']);
+        $this->second->update(['received_date' => '2026-11-15']);
+
+        // Older stock consistently loses a larger share across six separate receipts.
+        for ($i = 0; $i < 6; $i++) {
+            $received = CarbonImmutable::parse('2026-11-15')->subDays(90 - 15 * $i);
+            $batch = $this->first->replicate()->fill([
+                'code' => 'BAT-H'.$i, 'received_date' => $received, 'remaining_quantity' => 0,
+            ]);
+            $batch->save();
+            $stock = 100;
+            for ($age = 0; $age < 15; $age++) {
+                $loss = $age < 8 ? 1 : (int) ceil($stock * .14);
+                $sample->replicate()->fill([
+                    'batch_id' => $batch->id, 'received_date' => $received,
+                    'observation_date' => $received->addDays($age),
+                    'opening_quantity' => $stock, 'spoiled_quantity' => $loss,
+                    'released_quantity' => 0, 'closing_quantity' => $stock - $loss,
+                ])->save();
+                $stock -= $loss;
+            }
+        }
+
+        $model = $service->train($flower);
+        $this->assertNotEmpty($model['age_profile']);
+        $this->assertSame(2, $service->refresh($this->actor)['updated']);
+        $plans = $service->plan();
+        $old = $plans[$this->first->id]['cached'];
+        $new = $plans[$this->second->id]['cached'];
+        $this->assertTrue($old->metadata['age_adjusted']);
+        $this->assertTrue($new->metadata['age_adjusted']);
+        $this->assertNotSame($old->risk_level, $new->risk_level);
+        $this->assertSame($old->metadata['daily_rate_forecasts'], $new->metadata['daily_rate_forecasts']);
+        $weekly = $service->forecasts($plans)[0]['periods']['weekly'];
+        $this->assertGreaterThan($weekly['cumulativeFraction'], (float) $old->predicted_fraction);
+        $this->assertLessThan($weekly['cumulativeFraction'], (float) $new->predicted_fraction);
+        $this->assertSame(SpoilagePredictionService::riskLevel($weekly['cumulativeFraction']), $weekly['risk']);
+        $this->assertSame(2, $service->refresh($this->actor)['unchanged']);
+    }
+
     public function test_reads_do_not_run_python_or_write_predictions(): void
     {
         $a = $this->service->plan();
@@ -159,7 +209,7 @@ class SpoilageAutoRefreshTest extends TestCase
         $this->assertSame(90, $this->first->fresh()->remaining_quantity);
         $plans = $this->service->plan();
         $this->assertSame([
-            ['observation_date' => '2026-11-14', 'opening_quantity' => 150, 'spoiled_quantity' => 10],
+            ['observation_date' => '2026-11-14', 'opening_quantity' => 150, 'spoiled_quantity' => 10, 'receipts' => ['2026-11-13' => [150, 10]]],
         ], $plans[$this->first->id]['payload']['history']);
         $this->assertSame($plans[$this->first->id]['payload'], $plans[$this->second->id]['payload']);
         $this->assertSame('9.000000', $plans[$this->first->id]['cached']->predicted_quantity);

@@ -20,6 +20,14 @@ class SpoilagePredictionService
 {
     public function __construct(private SpoilagePythonService $python) {}
 
+    private function trainingEngine(): string
+    {
+        return $this->hash([
+            hash_file('sha256', base_path('scripts/spoilage/predict.py')),
+            hash_file('sha256', base_path('scripts/spoilage/batch_age.py')),
+        ]);
+    }
+
     /** Reuse a trained order only when the engine and daily inputs still match. */
     private function isCurrent(Flower $flower, string $date, array $history, string $engine): bool
     {
@@ -36,7 +44,7 @@ class SpoilagePredictionService
     {
         $stems = Flower::where('product_type', Flower::TYPE_STEM)->where('id', '>', $after)->orderBy('id')->get();
         $date = $this->today()->addDay()->toDateString();
-        $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
+        $engine = $this->trainingEngine();
         $histories = $this->histories($stems->modelKeys(), $date);
 
         return $stems->filter(function (Flower $stem) use ($date, $engine, $histories) {
@@ -104,7 +112,7 @@ class SpoilagePredictionService
         }
         $date = $this->today()->addDay()->toDateString();
         $history = $this->histories([$flower->id], $date)[$flower->id] ?? [];
-        $engine = hash_file('sha256', base_path('scripts/spoilage/predict.py'));
+        $engine = $this->trainingEngine();
         if (! $force && $this->isCurrent($flower, $date, $history, $engine)) {
             return ['status' => 'Unchanged'];
         }
@@ -178,7 +186,7 @@ class SpoilagePredictionService
             }
             $histories = $this->histories(collect($trainingFlowers)->map(fn (Flower $flower) => $flower->id)->unique()->values()->all(), $startDate);
             $engine = [];
-            foreach (['scripts/spoilage/predict.py', 'scripts/spoilage/predict_many.py', 'requirements.txt'] as $path) {
+            foreach (['scripts/spoilage/predict.py', 'scripts/spoilage/predict_many.py', 'scripts/spoilage/batch_age.py', 'requirements.txt'] as $path) {
                 $engine[$path] = is_file(base_path($path)) ? hash_file('sha256', base_path($path)) : null;
             }
             $saved = BatchSpoilagePrediction::query()
@@ -201,6 +209,7 @@ class SpoilagePredictionService
                     'as_of_date' => $startDate,
                     'history' => $history,
                     'order' => $this->selectedOrder($trainingFlower, $startDate),
+                    'age_profile' => $this->ageProfile($trainingFlower, $history),
                     'horizon_days' => (int) $start->diffInDays($start->addYearNoOverflow()),
                 ];
                 $hash = $this->hash([
@@ -256,7 +265,8 @@ class SpoilagePredictionService
             $items = [];
             foreach ($pending as $plan) {
                 $flowerId = $plan['training_flower_id'];
-                $items[$flowerId] = ['key' => (string) $flowerId, 'payload' => $plan['payload']];
+                $items[$flowerId] ??= ['key' => (string) $flowerId, 'payload' => $plan['payload']];
+                $items[$flowerId]['batches'][$plan['batch']->id] = $plan['signature']['received'];
             }
             $results = $this->python->predictMany(array_values($items));
             // Inventory/history may have changed while Python was working.
@@ -368,7 +378,8 @@ class SpoilagePredictionService
                     'meanDailyFraction' => $path === null ? null : array_sum($path) / count($path),
                     'cumulativeFraction' => $fraction,
                     'predictedQuantity' => $fraction === null || $period === 'yearly' ? null : $remaining * $fraction,
-                    'risk' => $available ? $prediction->risk_level : null,
+                    // The flower chart must never inherit the first batch's age adjustment.
+                    'risk' => $available ? self::riskLevel(round($this->cumulative(array_slice($rates, 0, 7)), 10)) : null,
                     'riskBasisDays' => 7,
                     'message' => $available
                         ? ($period === 'yearly'
@@ -436,7 +447,7 @@ class SpoilagePredictionService
     /**
      * Pool historical batch quantities into one row per flower and calendar date.
      *
-     * @return array<int, list<array{observation_date: string, opening_quantity: int, spoiled_quantity: int}>>
+     * Keep completed receipt groups for age analysis without changing daily totals.
      */
     private function histories(array $flowerIds, string $before): array
     {
@@ -464,9 +475,9 @@ class SpoilagePredictionService
             ->whereRaw("{$stemOpening} > 0")
             ->whereRaw("{$stemSpoiled} >= 0")
             ->whereRaw("{$stemSpoiled} <= {$stemOpening}")
-            ->selectRaw("{$stem} AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, SUM({$stemOpening}) AS opening, SUM({$stemSpoiled}) AS spoiled")
-            ->groupByRaw("{$stem}, DATE(batch_daily_observations.observation_date)")
-            ->orderBy('flower_id')->orderBy('calendar_date')->get();
+            ->selectRaw("{$stem} AS flower_id, DATE(batch_daily_observations.observation_date) AS calendar_date, DATE(batch_daily_observations.received_date) AS receipt, batch_daily_observations.is_complete AS completed, SUM({$stemOpening}) AS opening, SUM({$stemSpoiled}) AS spoiled")
+            ->groupByRaw("{$stem}, DATE(batch_daily_observations.observation_date), DATE(batch_daily_observations.received_date), batch_daily_observations.is_complete")
+            ->orderBy('flower_id')->orderBy('calendar_date')->orderBy('receipt')->get();
 
         // A movement writes only its own batch. Include yesterday's closing balance
         // for untouched sibling batches only when this stem has live data today.
@@ -490,14 +501,32 @@ class SpoilagePredictionService
 
         $histories = [];
         foreach ($rows as $row) {
-            $histories[$row->flower_id][] = [
-                'observation_date' => $row->calendar_date,
-                'opening_quantity' => (int) $row->opening + ($row->calendar_date === $day ? (int) $idle->get($row->flower_id, 0) : 0),
-                'spoiled_quantity' => (int) $row->spoiled,
+            $id = $row->flower_id;
+            $date = $row->calendar_date;
+            $histories[$id][$date] ??= [
+                'observation_date' => $date,
+                'opening_quantity' => $date === $day ? (int) $idle->get($id, 0) : 0,
+                'spoiled_quantity' => 0,
             ];
+            $histories[$id][$date]['opening_quantity'] += (int) $row->opening;
+            $histories[$id][$date]['spoiled_quantity'] += (int) $row->spoiled;
+            if ($row->completed && $date < $day && $row->receipt && $row->receipt <= $date) {
+                $histories[$id][$date]['receipts'][$row->receipt] = [(int) $row->opening, (int) $row->spoiled];
+            }
         }
 
-        return $histories;
+        return array_map('array_values', $histories);
+    }
+
+    // A changed delivery history needs fresh training before using age factors.
+    private function ageProfile(Flower $stem, array $history): array
+    {
+        $model = $stem->spoilage_model;
+        if (empty($model['age_profile']) || ($model['history_hash'] ?? null) !== $this->hash($history)) {
+            return [];
+        }
+
+        return $model['age_profile'];
     }
 
     private function selectedOrder(Flower $flower, string $asOfDate): ?array
@@ -550,6 +579,7 @@ class SpoilagePredictionService
                 || $this->signature($batch, $flower) !== $plan['signature']
                 || $this->selectedOrder($trainingFlower, $plan['payload']['as_of_date']) !== $plan['payload']['order']
                 || $this->today()->addDay()->toDateString() !== $plan['payload']['as_of_date']
+                || $this->ageProfile($trainingFlower, $plan['payload']['history']) != $plan['payload']['age_profile']
                 || ($this->histories([$trainingFlower->id], $plan['payload']['as_of_date'])[$trainingFlower->id] ?? []) !== $plan['payload']['history']) {
                 return null;
             }
@@ -572,7 +602,13 @@ class SpoilagePredictionService
                 || count($rates) !== $plan['payload']['horizon_days'])) {
                 throw new RuntimeException('A complete daily forecast path is required before saving.');
             }
-            $fraction = $rates === null ? null : round($this->cumulative(array_slice($rates, 0, 7)), 10);
+            $adjusted = $result['batch_rates'][$batch->id] ?? null;
+            if ($adjusted !== null && (! is_array($adjusted) || ! array_is_list($adjusted) || count($adjusted) !== 7
+                || empty($plan['payload']['age_profile']) || $result['method'] !== SpoilagePythonService::ARIMA)) {
+                throw new RuntimeException('Invalid batch age adjustment.');
+            }
+            $week = $adjusted ?? array_slice($rates ?? [], 0, 7);
+            $fraction = $rates === null ? null : round($this->cumulative($week), 10);
 
             return $existing ?? BatchSpoilagePrediction::create([
                 ...$identity,
@@ -590,6 +626,8 @@ class SpoilagePredictionService
                 'metadata' => [
                     'signature' => $plan['signature'],
                     'daily_rate_forecasts' => $rates,
+                    'batch_daily_rates' => $week,
+                    'age_adjusted' => $adjusted !== null,
                     'forecast_horizon_days' => $plan['payload']['horizon_days'],
                     'period_format' => config('spoilage.forecast_format_version'),
                     'risk_reference_days' => 7,

@@ -49,6 +49,7 @@ class SpoilagePredictionController extends Controller
                 'asOfDate' => $prediction?->as_of_date?->toDateString(),
                 'forecastEndDate' => $prediction?->forecast_end_date?->toDateString(),
                 'method' => $prediction?->method,
+                'ageAdjusted' => (bool) ($prediction?->metadata['age_adjusted'] ?? false),
                 'historyDays' => $prediction?->history_days ?? 0,
                 'message' => $prediction?->message,
                 'needsRefresh' => $plan['cached'] === null,

@@ -476,7 +476,7 @@ class SpoilagePredictionUI {
                 'Predicted spoiled percentage',
                 riskPercent(item.predictedFraction),
             ],
-            ['Forecast method', item.method ?? 'Not available'],
+            ['Forecast method', item.ageAdjusted ? `${item.method} · Adjusted for batch age` : item.method ?? 'Not available'],
             ['Flower history days', number(item.historyDays)],
         ];
         document.getElementById('predictionViewModalLabel').textContent = `Risk Assessment - ${item.batch}`;
