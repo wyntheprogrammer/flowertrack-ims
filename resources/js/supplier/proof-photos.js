@@ -12,10 +12,8 @@ export function proofPhotos(deliveryUrl, paymentUrl) {
         ${photos.map(([label, url]) => `
             <figure class="m-0">
                 <figcaption class="mb-2 fw-semibold small">${label}</figcaption>
-                <a href="${escapeHtml(url)}" target="_blank" rel="noopener">
-                    <img class="rounded border object-fit-contain bg-light" width="144" height="136"
-                        src="${escapeHtml(url)}" alt="${label}">
-                </a>
+                <img class="rounded border object-fit-contain bg-light" width="144" height="136"
+                    src="${escapeHtml(url)}" alt="${label}">
             </figure>`).join('')}
     </div>`;
 }
