@@ -19,12 +19,14 @@ class PresentationAccountSeeder extends Seeder
 
         DB::transaction(function () {
             $phone = 9000000006;
+            $joined = now()->subDays(40);
             foreach (config('presentation') as $login => $profile) {
                 if (isset($profile['role'])) {
                     if ($profile['role'] === User::ROLE_CLIENT) {
                         $phone++;
                     }
-                    $this->addAccount($profile, '0'.$phone);
+                    $joined->addDays(2);
+                    \Illuminate\Support\Carbon::withTestNow($joined, fn () => $this->addAccount($profile, '0'.$phone));
 
                     continue;
                 }

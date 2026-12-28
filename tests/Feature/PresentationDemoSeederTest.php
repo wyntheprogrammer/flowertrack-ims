@@ -91,6 +91,10 @@ class PresentationDemoSeederTest extends TestCase
         $this->assertSame(2, DB::table('audit_events')->distinct()->count('result'));
         $this->assertTrue(User::where('role', User::ROLE_CLIENT)->where('is_active', false)->exists());
         Storage::disk('local')->assertExists(DB::table('deliveries')->where('status', 'Delivered')->value('proof_path'));
+        foreach (['clients', 'users', 'orders', 'deliveries', 'order_payments', 'audit_events'] as $table) {
+            $this->assertGreaterThan(1, DB::table($table)->selectRaw('date(created_at)')->distinct()->get()->count(), $table);
+        }
+        $this->assertGreaterThan(1, SalesRecord::all()->pluck('completed_at')->map(fn ($at) => $at->toDateString())->unique()->count());
         $this->assertSame(220, BatchDailyObservation::where('is_complete', false)->count());
         $this->assertSame(220 * 12, InventoryBatch::count());
         for ($month = 1; $month <= 12; $month++) {

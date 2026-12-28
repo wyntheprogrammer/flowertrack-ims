@@ -123,9 +123,20 @@ class FlowerTrack extends Seeder
     }
 
     /** Create the staff accounts and six sample customers. */
+    // Keep service timestamps and audit events on the same simulated business date.
+    private function setClock(CarbonImmutable $time): void
+    {
+        Carbon::setTestNow($time->utc());
+        CarbonImmutable::setTestNow($time->utc());
+    }
+
     private function accounts(): void
     {
+        $today = CarbonImmutable::now('Asia/Manila');
+        $start = CarbonImmutable::parse('2026-01-01', 'Asia/Manila');
+        $joined = 0;
         foreach (['admin' => User::ROLE_ADMIN, 'supplier' => User::ROLE_SUPPLIER, 'driver' => User::ROLE_DELIVERY] as $login => $role) {
+            $this->setClock($start->subDays(14 - $joined++));
             $this->{$login} = User::forceCreate([
                 'name' => config("presentation.$login.name"), 'email' => config("presentation.$login.email"),
                 'password' => '123', 'role' => $role, 'is_active' => true,
@@ -133,6 +144,7 @@ class FlowerTrack extends Seeder
             ]);
         }
         for ($index = 0; $index < 6; $index++) {
+            $this->setClock($today->subDays(105 - $index * 12));
             $profile = config('presentation.client'.($index + 1));
             $user = User::forceCreate([
                 'name' => $profile['name'], 'email' => $profile['email'],
@@ -145,6 +157,7 @@ class FlowerTrack extends Seeder
                 'address' => $profile['address'],
             ]);
         }
+        $this->setClock($today);
     }
 
     /** Copy missing photos only after verifying their contents. */
@@ -216,7 +229,7 @@ class FlowerTrack extends Seeder
             ->where('received_date', '>=', CarbonImmutable::now('Asia/Manila')->startOfMonth()->toDateString())
             ->pluck('id');
         foreach ($ids as $id) {
-            $movement = InventoryMovement::where('batch_id', $id)->latest('id')->firstOrFail();
+            $movement = InventoryMovement::where('batch_id', $id)->latest('created_at')->latest('id')->firstOrFail();
             if ($movement->created_at->setTimezone('Asia/Manila')->isSameDay(CarbonImmutable::now('Asia/Manila'))) {
                 $service->refreshDraft($movement);
             }
@@ -372,7 +385,13 @@ class FlowerTrack extends Seeder
         $deliveries = [
             'Pending', 'Assigned', 'Out for Delivery', 'Scheduled', 'Rescheduled', 'Cancelled', 'Failed', 'Delivered',
         ];
+        // Sales use this month's live receipts. Keep open deliveries recent.
+        $today = CarbonImmutable::now('Asia/Manila');
+        $receipt = $today->startOfMonth()->setTime(8, 0);
+        $daysAgo = [25, 21, 16, 12, 8, 5, 2, 1, 0, 1, 2, 9, 0, 0, 0, 0, 0, 6, 3, 0];
         foreach (array_merge($pickups, $deliveries) as $index => $scenario) {
+            $when = $today->subDays($daysAgo[$index])->setTime(9 + $index % 8, $index * 2);
+            $this->setClock($when->max($receipt)->min($today));
             $isDelivery = $index >= count($pickups);
             $method = $isDelivery ? 'Delivery' : 'Customer Pickup';
             Auth::setUser($this->supplier);
@@ -418,6 +437,16 @@ class FlowerTrack extends Seeder
                 $delivery = Delivery::where('order_id', $order->id)->firstOrFail();
                 $this->deliveryScenario($delivery, $index, $order, $scenario);
             }
+        }
+        $this->setClock($today);
+
+        // Earlier sales change the closing stock carried into later days.
+        $affected = DB::table('batch_daily_observations')->where('is_complete', false)
+            ->whereDate('observation_date', '<', $today->toDateString())
+            ->distinct()->pluck('batch_id');
+        foreach ($affected as $id) {
+            app(BatchObservationService::class)->collect($receipt->toDateString(),
+                $today->subDay()->toDateString(), $id, $this->admin);
         }
     }
 
