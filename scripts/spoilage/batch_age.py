@@ -67,8 +67,9 @@ def batch_forecasts(result, payload, batches):
         age = (start - date.fromisoformat(received)).days
         factors = [profile.get(f"day_{age + day}") for day in range(7)]
         # Never extrapolate beyond the observed ages or invent a shelf life.
-        if age >= 1 and len(rates) == 7 and all(factors):
+        if age >= 1 and len(rates) == 7 and any(factors):
             adjusted[str(batch_id)] = [
-                min(1.0, rate * factor) for rate, factor in zip(rates, factors)
+                min(1.0, rate * factor) if factor is not None else rate
+                for rate, factor in zip(rates, factors)
             ]
     return adjusted

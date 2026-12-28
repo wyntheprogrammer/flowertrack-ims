@@ -31,12 +31,12 @@ use RuntimeException;
 /** Reproducible synthetic data for a fresh local or testing database. */
 class FlowerTrack195Seeder extends Seeder
 {
-    // Daily synthetic exposure by primary variety. Risk remains model-derived.
-    private const DAILY_RATES = [
-        'Purple Tulip' => 0.007,
-        'Orange Tulip' => 0.025,
-        'White Tulip' => 0.062,
-        'Purple Orchid' => 0.115,
+    // Simulated late-age daily rates, not measured shelf lives or assigned risk levels.
+    private const LATE_RATES = [
+        'Purple Tulip' => 0.012,
+        'Orange Tulip' => 0.033,
+        'White Tulip' => 0.11,
+        'Purple Orchid' => 0.145,
     ];
 
     private const UNTOUCHED = [201, 202, 203];
@@ -257,7 +257,8 @@ class FlowerTrack195Seeder extends Seeder
         $stem = $flower->product_type === Flower::TYPE_STEM;
         $count = $stem ? null : [6, 9, 12, 18][$key % 4];
         $variety = $stem ? $flower->name : $flower->componentStem->name;
-        $rate = self::DAILY_RATES[$variety] ?? null;
+        // Use the same age pattern for a stem and its linked bouquets.
+        $peak = self::LATE_RATES[$variety] ?? (10 + hexdec(substr(sha1($variety), 0, 2)) % 26) / 1000;
         $variation = ($key * 37 + $month->month * 13) % 101;
         $initial = $stem ? 720 + $variation * 4 : 85 + $variation;
         $storage = $key % 3 === 0 ? 'Ambient' : 'Chilled';
@@ -288,20 +289,20 @@ class FlowerTrack195Seeder extends Seeder
             $bytes = hash('sha256', "ft195/$key/$date", true);
             $at = $day->setTime(18, 0)->min($today)->utc()->toDateTimeString();
             $opening = $balance;
-            $spoiled = $stem ? ord($bytes[0]) % 5 : (int) ($opening > 12 && ord($bytes[0]) < 48);
-            $released = $stem ? 7 + ord($bytes[1]) % 10 : 1 + ord($bytes[1]) % 2;
-            if ($rate !== null) {
-                $dailyRate = $rate * (0.95 + ord($bytes[0]) / 2550);
-                $spoiled = min($opening - 1, (int) round($opening * $dailyRate));
-                $released = (int) floor(($opening - $spoiled) * 0.01);
-                // Keep a movement on the current day even at small balances.
-                if ($day->isSameDay($today) && $spoiled + $released === 0 && $opening > 1) {
-                    $released = 1;
-                }
-            }
-            if (! $stem && $rate === null) {
-                // Reserve enough pieces for demo orders even in a long month.
-                $released = min($released, max(0, $opening - $spoiled - 5));
+            // Monthly deliveries arrive on day one, so receipt day has age zero.
+            $age = $day->day - 1;
+            $factor = match (true) {
+                $age <= 2 => 0.05,
+                $age <= 5 => 0.15,
+                $age <= 8 => 0.35,
+                $age <= 12 => 0.65,
+                default => 1.0,
+            };
+            $dailyRate = $peak * $factor * (0.95 + ord($bytes[0]) / 2550);
+            $spoiled = min($opening - 1, (int) round($opening * $dailyRate));
+            $released = (int) floor(($opening - $spoiled) * 0.01);
+            if ($day->isSameDay($today) && $spoiled + $released === 0 && $opening > 1) {
+                $released = 1;
             }
             if ($untouched) {
                 $spoiled = $released = 0;

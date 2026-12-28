@@ -57,6 +57,14 @@ class PresentationDemoSeederTest extends TestCase
         $disk->delete($path);
         $this->seed();
         $disk->assertExists($path);
+        // Compare the same White Tulip receipt at two ages before any order activity.
+        $tulip = DB::table('flowers')->where('name', 'White Tulip')->value('id');
+        $days = BatchDailyObservation::where('flower_id', $tulip)
+            ->whereDate('received_date', '2026-01-01')->orderBy('observation_date')->get();
+        $this->assertCount(31, $days);
+        $this->assertLessThan(0.01, $days[1]->spoiled_quantity / $days[1]->opening_quantity);
+        $this->assertGreaterThan(0.09, $days[20]->spoiled_quantity / $days[20]->opening_quantity);
+
         $this->assertSame(213, InventoryBatch::where('remaining_quantity', '>', 0)->count());
         $this->assertSame(3, InventoryBatch::where('spoiled', true)->count());
         $this->assertSame(3, InventoryBatch::whereColumn('initial_quantity', 'remaining_quantity')->count());

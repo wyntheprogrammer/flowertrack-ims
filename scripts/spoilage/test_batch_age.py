@@ -34,6 +34,16 @@ class BatchAgeTest(unittest.TestCase):
         result["method"] = "Flower historical fallback"
         self.assertEqual({}, batch_forecasts(result, payload, batches))
 
+    def test_partial_coverage_preserves_each_unseen_days_original_rate(self):
+        profile = {"day_25": 1.5, "day_27": 2.0}
+        payload = {"as_of_date": "2026-12-26", "age_profile": profile}
+        rates = [0.1, 0.04, 0.06, 0.02, 0.01, 0.03, 0.07]
+        result = {"method": "Flower ARIMA", "daily_rate_forecasts": rates}
+        paths = batch_forecasts(result, payload, {"old": "2026-12-01", "new": "2026-12-25"})
+        self.assertAlmostEqual(0.15, paths["old"][0])
+        self.assertEqual([0.04, 0.12, 0.02, 0.01, 0.03, 0.07], paths["old"][1:])
+        self.assertNotIn("new", paths)
+
     def test_sparse_reversed_and_flat_patterns_fall_back(self):
         self.assertEqual({}, learn_age_profile(deliveries(4)))
         self.assertEqual({}, learn_age_profile(deliveries(reverse=True)))
