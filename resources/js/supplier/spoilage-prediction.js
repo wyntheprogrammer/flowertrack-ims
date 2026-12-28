@@ -1,4 +1,4 @@
-import { showLoading, hideLoading } from '../loading';
+import { showLoading, updateLoading, hideLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
 import DataTable from 'datatables.net-bs5';
@@ -80,14 +80,6 @@ function recommendation(item) {
     }[item.risk];
 }
 
-function csrfHeaders() {
-    const token = document.querySelector('meta[name="csrf-token"]')?.content;
-    if (token) return { 'X-CSRF-TOKEN': token };
-    const cookie = document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='));
-    if (cookie) return { 'X-XSRF-TOKEN': decodeURIComponent(cookie.substring(11)) };
-    throw new Error('Security token missing. Reload and log in again.');
-}
-
 async function readResponse(response) {
     if (response.redirected || [401, 403, 419].includes(response.status)) {
         throw new Error('Session expired or access denied. Log in again.');
@@ -122,26 +114,12 @@ class SpoilagePredictionUI {
         this.forecastPeriod = 'weekly';
         this.running = false;
         this.modal = Modal.getOrCreateInstance(document.getElementById('predictionViewModal'));
-        this.preparePage();
+        this.refreshButton = document.getElementById('refreshDailyRecords');
         this.initializeTable();
         this.mountTableScroller();
         this.bindEvents();
         this.bindForecastEvents();
-        this.start();
-    }
-
-    // Keep the approved layout and explain the manual refresh behavior.
-    preparePage() {
-        document.querySelector('.prediction-page .prediction-demo-label')?.remove();
-        const notice = document.querySelector('.prediction-notice p');
-        if (notice) {
-            notice.textContent =
-                'Use Refresh Daily Records to fill missing completed days, recheck records affected by inventory changes, and update spoilage predictions. This does not change inventory stock.';
-        }
-        this.status = document.createElement('p');
-        this.status.className = 'prediction-detail-note';
-        this.status.setAttribute('role', 'status');
-        document.querySelector('.prediction-table-container').after(this.status);
+        this.refreshDailyRecords(true);
     }
 
     initializeTable() {
@@ -227,9 +205,7 @@ class SpoilagePredictionUI {
         document.getElementById('predictionPageLength').addEventListener('change', (event) => {
             this.table.page.len(Number(event.target.value)).draw();
         });
-        document
-            .getElementById('refreshDailyRecords')
-            .addEventListener('click', () => this.refreshDailyRecords());
+        this.refreshButton.addEventListener('click', () => this.refreshDailyRecords());
         this.tableElement.addEventListener('click', (event) => {
             const button = event.target.closest('[data-view-prediction]');
             if (button) this.showAssessment(Number(button.dataset.viewPrediction));
@@ -355,7 +331,7 @@ class SpoilagePredictionUI {
                   })
                   .join('')}</tbody></table></div>`
             : '';
-        host.innerHTML = `${heading}${risk}<div class="forecast-metrics mt-3">${metrics.map(([label, value, ...notes]) => `<div class="forecast-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${notes.map((note) => `<small>${escapeHtml(note)}</small>`).join('')}</div>`).join('')}</div>${breakdown}<p class="forecast-method-note">Method: ${escapeHtml(period.method || 'Unavailable')} · ${number(period.historyDays)} observation days through ${escapeHtml(formatDate(flower.historyEndDate))}. Risk always uses the same 7-day reference window. Bars compare average daily rates within this view; each row’s exposure applies only to that row’s dates. ${escapeHtml(period.message || '')}</p>`;
+        host.innerHTML = `${heading}${risk}<div class="forecast-metrics mt-3">${metrics.map(([label, value, ...notes]) => `<div class="forecast-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${notes.map((note) => `<small>${escapeHtml(note)}</small>`).join('')}</div>`).join('')}</div>${breakdown}`;
     }
 
     // GET is read-only. The button explicitly runs daily closing, then forecasts.
@@ -375,79 +351,86 @@ class SpoilagePredictionUI {
         return this.assessments.filter((item) => item.needsRefresh).length;
     }
 
-    async start() {
-        const job = showLoading('Loading records...');
-        try {
-            const pending = await this.loadData();
-            this.status.textContent = pending
-                ? `Saved data loaded. ${pending} batch predictions need refreshing. Use Refresh Daily Records to update them.`
-                : 'Saved predictions loaded. Use Refresh Daily Records after inventory activity or when you want to fill missing daily records.';
-        } catch (error) {
-            this.status.textContent = `${error.message} Reload the page to retry.`;
-        } finally {
-            hideLoading(job);
+    // Send authenticated training and forecast requests with a bounded wait.
+    async post(url, data = {}) {
+        const response = await fetch(url, {
+            method: 'POST',
+            signal: AbortSignal.timeout(900000),
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': this.refreshButton.dataset.token,
+            },
+            body: JSON.stringify(data),
+        });
+        return readResponse(response);
+    }
+
+    // Process each wave of changed stems using the same popup.
+    async trainChanged(job) {
+        let after = 0;
+        let trained = 0;
+        let failed = 0;
+        let insufficient = 0;
+        let retries = 0;
+        while (true) {
+            const step = await this.post(this.refreshButton.dataset.trainingUrl, { after });
+            if (step.busy || step.dailyPending) {
+                if (++retries > 24) throw new Error('Update still pending. Try Refresh Daily Records again.');
+                updateLoading(job, step.busy ? 'Waiting for training...' : 'Updating daily records...');
+                await new Promise(resolve => setTimeout(resolve, step.busy ? 5000 : 750));
+                continue;
+            }
+            retries = 0;
+            trained += step.trained;
+            failed += step.failed;
+            insufficient += step.insufficient;
+            if (!step.remaining) return { trained, failed, insufficient };
+            if (step.after <= after) throw new Error('Training paused. Refresh to retry.');
+            after = step.after;
+            updateLoading(job, `Training model... ${trained} trained · ${step.remaining} pending`);
         }
     }
 
-    async refreshDailyRecords() {
+    // Automatic and manual refreshes share one operation, including the final table reload.
+    async refreshDailyRecords(automatic = false) {
         if (this.running) return;
         this.running = true;
-        const button = document.getElementById('refreshDailyRecords');
-        const label = button.querySelector('span');
-        button.disabled = true;
-        const job = showLoading('Generating forecast...', button.dataset.automatic === 'true');
-        this.status.textContent = 'Checking missing daily records and inventory changes...';
+        this.refreshButton.disabled = true;
+        const job = showLoading('Checking records and training models...');
         try {
-            const response = await fetch(REFRESH_URL, {
-                signal: AbortSignal.timeout(900000),
-                method: 'POST',
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: { Accept: 'application/json', ...csrfHeaders() },
-            });
-            const result = await readResponse(response);
-            if (result.dailyPending) {
-                await this.loadData();
-                this.status.textContent = `${(result.daily?.messages ?? []).join(' ')} Press Refresh Daily Records again to continue the remaining days.`;
-                notify(this.status.textContent, 'warning');
-                return;
-            }
-            if (result.daily?.status !== 'success') {
-                throw new Error(result.message || 'Daily records could not be refreshed.');
+            const training = await this.trainChanged(job);
+            const progress = training.trained ? `${training.trained} trained · ` : '';
+            updateLoading(job, progress + 'Generating forecast...');
+            const result = await this.post(REFRESH_URL);
+            if (result.dailyPending || result.daily?.status !== 'success') {
+                throw new Error(result.message || 'Refresh daily records again to continue.');
             }
             const forecast = result.predictions ?? {};
-            await this.loadData();
+            updateLoading(job, 'Loading predictions...');
+            const pending = await this.loadData();
             if (forecast.busy) {
-                this.status.textContent =
-                    'Daily records are up to date, but another prediction update is running. Press Refresh again shortly.';
-                notify(this.status.textContent, 'info');
-                return;
+                notify('Predictions are being updated. Refresh again shortly.', 'info');
+            } else if (training.failed || forecast.failed?.length) {
+                notify('Some predictions could not be updated. Check the Laravel log and retry.', 'error');
+            } else if (training.insufficient || pending) {
+                notify('Some predictions need more history or another refresh.', 'warning');
+            } else if (!automatic) {
+                notify('Predictions updated.', 'success');
             }
-            if (Array.isArray(forecast.failed) && forecast.failed.length) {
-                this.status.textContent = `Daily records were refreshed. Prediction failures: ${forecast.failed.join(', ')}. Check the Laravel log.`;
-                notify(this.status.textContent, 'error');
-                return;
-            }
-            const pending = this.assessments.filter((item) => item.needsRefresh).length;
-            this.status.textContent = `Daily records refreshed. Predictions: ${forecast.updated ?? 0} updated, ${forecast.unchanged ?? 0} unchanged, ${forecast.insufficient ?? 0} insufficient history. ${pending ? pending + ' predictions still need attention.' : 'All available predictions are current.'}`;
-            if (button.dataset.automatic !== 'true') notify(this.status.textContent, pending ? 'warning' : 'success');
         } catch (error) {
-            this.status.textContent = `${error.message} Saved records remain visible. You can retry the refresh.`;
-            notify(this.status.textContent, 'error');
+            notify(error.message, 'error');
+            if (!this.assessments.length) {
+                updateLoading(job, 'Loading saved predictions...');
+                await this.loadData().catch(() => {
+                    document.getElementById('forecastPeriodContent').textContent = 'Saved predictions unavailable.';
+                });
+            }
         } finally {
             hideLoading(job);
             this.running = false;
-            button.disabled = false;
-            label.textContent = 'Refresh Daily Records';
+            this.refreshButton.disabled = false;
         }
-    }
-
-    showReady() {
-        const predicted = this.assessments.filter(usablePrediction).length;
-        const insufficient = this.assessments.filter(
-            (item) => !item.needsRefresh && item.predictionStatus === 'InsufficientData',
-        ).length;
-        this.status.textContent = `Up to date: ${this.assessments.length} batches, ${predicted} predicted, ${insufficient} insufficient data. Unchanged results are reused.`;
     }
 
     renderSummary() {

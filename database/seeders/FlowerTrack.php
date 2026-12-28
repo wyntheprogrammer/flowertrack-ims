@@ -292,10 +292,11 @@ class FlowerTrack extends Seeder
             // Monthly deliveries arrive on day one, so receipt day has age zero.
             $age = $day->day - 1;
             $factor = match (true) {
-                $age <= 2 => 0.05,
-                $age <= 5 => 0.15,
-                $age <= 8 => 0.35,
-                $age <= 12 => 0.65,
+                $age <= 2 => 0.005,
+                $age <= 5 => 0.015,
+                $age <= 7 => 0.03,
+                $age <= 10 => 0.35,
+                $age <= 14 => 0.65,
                 default => 1.0,
             };
             $dailyRate = $peak * $factor * (0.95 + ord($bytes[0]) / 2550);

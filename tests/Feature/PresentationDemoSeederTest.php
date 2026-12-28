@@ -63,6 +63,7 @@ class PresentationDemoSeederTest extends TestCase
             ->whereDate('received_date', '2026-01-01')->orderBy('observation_date')->get();
         $this->assertCount(31, $days);
         $this->assertLessThan(0.01, $days[1]->spoiled_quantity / $days[1]->opening_quantity);
+        $this->assertLessThan(0.005, $days[7]->spoiled_quantity / $days[7]->opening_quantity);
         $this->assertGreaterThan(0.09, $days[20]->spoiled_quantity / $days[20]->opening_quantity);
 
         $this->assertSame(213, InventoryBatch::where('remaining_quantity', '>', 0)->count());

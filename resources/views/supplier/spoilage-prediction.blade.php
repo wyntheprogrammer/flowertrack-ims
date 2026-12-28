@@ -52,25 +52,12 @@
                     <h1>Spoilage Prediction</h1>
                     <p>Review batch risk indicators and recommended actions.</p>
                 </div>
-                <button type="button" id="refreshDailyRecords" class="prediction-refresh-btn">
+                <button type="button" id="refreshDailyRecords" class="prediction-refresh-btn"
+                    data-training-url="{{ route('supplier.spoilage-prediction.train-changed') }}"
+                    data-token="{{ csrf_token() }}">
                     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                     <span>Refresh Daily Records</span>
                 </button>
-            </div>
-
-            <div class="prediction-notice" id="trainingProgress" role="status"
-                 data-url="{{ route('supplier.spoilage-prediction.train-changed') }}"
-                 data-token="{{ csrf_token() }}">
-                <i class="bi bi-cpu" aria-hidden="true"></i>
-                <p>Checking completed daily records…</p>
-            </div>
-            <script defer src="{{ asset('spoilage-training.js') }}?v={{ filemtime(public_path('spoilage-training.js')) }}"></script>
-
-            <div class="prediction-notice">
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                <p>
-                    Forecasts support planning. Inspect actual flower condition and record confirmed spoilage through Inventory Management. Predictions do not deduct stock.
-                </p>
             </div>
 
             <section class="forecast-planner" aria-labelledby="forecastPlannerTitle">

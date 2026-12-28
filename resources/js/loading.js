@@ -52,6 +52,14 @@ export function showLoading(message = 'Processing...', background = false) {
     return id;
 }
 
+// Change the current operation's message without restarting the flower animation.
+export function updateLoading(id, message) {
+    const job = pending.get(id);
+    if (!job) return;
+    job.message = message;
+    render();
+}
+
 export function hideLoading(id = [...pending.keys()].pop()) {
     if (pending.delete(id)) render();
 }

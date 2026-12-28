@@ -174,33 +174,6 @@
     opacity: 0.65;
 }
 
-/* ADVISORY NOTICE */
-
-.prediction-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 20px 24px 0;
-    padding: 13px 15px;
-    border: 1px solid #e7edf4;
-    border-radius: 10px;
-    background: #f6f8fb;
-    color: #5d6877;
-}
-
-.prediction-notice > i {
-    flex-shrink: 0;
-    margin-top: 1px;
-    color: #6483ad;
-    font-size: 14px;
-}
-
-.prediction-notice p {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.7;
-}
-
 /* TOOLBAR */
 
 .prediction-toolbar {
@@ -825,10 +798,6 @@
         align-items: flex-start;
         gap: 12px;
         padding: 20px 16px;
-    }
-
-    .prediction-notice {
-        margin: 18px 16px 0;
     }
 
     .prediction-toolbar {
