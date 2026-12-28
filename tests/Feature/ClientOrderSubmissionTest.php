@@ -344,6 +344,48 @@ class ClientOrderSubmissionTest extends TestCase
         $this->assertSame([$ids[1]], $trackingNext->pluck('id')->all());
     }
 
+    public function test_only_the_order_owner_can_view_the_two_private_proofs(): void
+    {
+        $this->signIn($this->customer);
+        DB::table('delivery_fee_settings')->update(['fee_cents' => 3000]);
+        $this->post(route('client.checkout.store'), [
+            'request_key' => $this->review('delivery'), 'address' => 'Sampaloc, Manila',
+        ])->assertRedirect();
+        $order = Order::sole();
+        $disk = Storage::fake('local');
+        $disk->put('delivery-proofs/flower.png', 'delivery image');
+        $disk->put('payment-proofs/receipt.png', 'payment image');
+        DB::table('deliveries')->insert([
+            'order_id' => $order->id, 'code' => 'DEL-001', 'status' => 'Delivered',
+            'proof_path' => 'delivery-proofs/flower.png', 'recipient_name' => 'Rose Garcia',
+            'delivered_at' => '2026-12-28 05:30:00', 'remarks' => 'Internal delivery note',
+        ]);
+        $payment = $order->payment()->create([
+            'code' => 'PAY-001', 'method' => 'GCash', 'reference' => 'GC-123',
+            'amount_cents' => $order->total_cents, 'status' => 'Pending', 'remarks' => 'Internal payment note',
+        ]);
+        DB::table('finance_operations')->insert([
+            'request_key' => (string) Str::uuid(), 'request_hash' => str_repeat('a', 64),
+            'kind' => 'delivery_payment', 'order_id' => $order->id, 'payment_id' => $payment->id,
+            'metadata' => json_encode(['proof_path' => 'payment-proofs/receipt.png']),
+        ]);
+        $details = route('client.orders.show', $order);
+        $deliveryUrl = route('client.orders.proof', [$order, 'delivery']);
+        $paymentUrl = route('client.orders.proof', [$order, 'payment']);
+        $this->get($details)->assertOk()->assertSee($deliveryUrl)->assertSee($paymentUrl)
+            ->assertSeeText('Pending Verification')->assertSeeText('Rose Garcia')->assertSeeText('1:30 PM')
+            ->assertSeeText('GC-123')->assertDontSee('receipt.png')->assertDontSee('flower.png')
+            ->assertDontSeeText('Internal payment note')->assertDontSeeText('Internal delivery note');
+        $this->assertSame('delivery image', $this->get($deliveryUrl)->assertOk()->streamedContent());
+        $this->assertSame('payment image', $this->get($paymentUrl)->assertOk()->streamedContent());
+        $payment->update(['status' => 'Confirmed']);
+        $this->get($details)->assertSeeText('Paid')->assertSee($paymentUrl);
+        $this->signIn($this->customer());
+        $this->get($details)->assertNotFound();
+        $this->get($deliveryUrl)->assertNotFound();
+        $this->get($paymentUrl)->assertNotFound();
+    }
+
     public function test_customer_payment_history_keeps_original_payment_and_scopes_receipt_access(): void
     {
         $this->signIn($this->customer);
@@ -355,6 +397,8 @@ class ClientOrderSubmissionTest extends TestCase
         $payment = $order->payment()->create(['code' => 'PAY-001', 'method' => 'Cash', 'amount_cents' => 80000,
             'status' => 'Pending', 'remarks' => 'Private staff note']);
         $receipt = route('client.orders.show', $order);
+        $this->get($receipt)->assertOk()->assertDontSeeText("Proof of Payment");
+        $this->get(route("client.orders.proof", [$order, "payment"]))->assertNotFound();
         $this->get($url)->assertOk()->assertSee($receipt)->assertSeeText($order->code)->assertSeeText('₱800.00')
             ->assertSeeText('Pending confirmation')->assertDontSeeText('Private staff note');
         $payment->update(['status' => 'Confirmed']);

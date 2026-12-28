@@ -147,3 +147,19 @@
     .checkout-line-total { grid-column: 2; }
     .checkout-confirmation-item { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+.order-receipts { margin-top: 1.5rem; overflow-wrap: anywhere; }
+.order-receipts h2 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.order-receipts p + h2 { margin-top: 1.25rem; }
+.order-receipts h2 span {
+    border-radius: 1rem;
+    padding: .3rem .65rem;
+    background: #e5f5eb;
+    color: #145c32;
+    font: 600 .85rem/1.3 system-ui, sans-serif;
+}
+.order-receipts h2 .is-pending { background: #fff2d8; color: #825000; }
+.order-proof-photos { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.order-proof-photos figure { margin: 0; max-width: 100%; }
+.order-proof-photos figcaption { margin-bottom: .5rem; font-weight: 600; }
+.order-proof-photos img { max-width: 100%; object-fit: contain; border: 1px solid #dde3e0; border-radius: .6rem; }

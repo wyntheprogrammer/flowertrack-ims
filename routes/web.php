@@ -49,6 +49,8 @@ Route::prefix('shop')->name('client.')->middleware(EnsureStorefrontSession::clas
         Route::get('orders/{order}/confirmation', [CheckoutOrderController::class, 'show'])
             ->whereNumber('order')->name('orders.confirmation')->block();
         Route::get('orders', [OrderHistoryController::class, 'index'])->name('orders');
+        Route::get('orders/{order}/proof/{type}', [OrderHistoryController::class, 'proof'])
+            ->whereNumber('order')->whereIn('type', ['delivery', 'payment'])->name('orders.proof');
         Route::get('orders/{order}', [OrderHistoryController::class, 'show'])->whereNumber('order')->name('orders.show');
         Route::get('tracking/{order?}', OrderTrackingController::class)->whereNumber('order')->name('tracking');
         Route::get('payments', PaymentHistoryController::class)->name('payments');

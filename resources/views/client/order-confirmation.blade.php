@@ -50,6 +50,41 @@
                         </div>
                     </article>
                 @endforeach
+
+                @if (($history ?? false) && ($delivery || $order->payment))
+                    <section class="checkout-summary order-receipts" aria-label="Transaction details">
+                        @if ($delivery)
+                            <h2>Delivery <span>{{ $delivery->status }}</span></h2>
+                            @if ($delivery->status === 'Delivered')
+                                <p>Received by {{ $delivery->recipient_name }}</p>
+                                @if ($delivery->delivered_at)
+                                    <p>{{ $delivery->delivered_at->timezone('Asia/Manila')->format('M j, Y · g:i A') }} PHT</p>
+                                @endif
+                            @endif
+                        @endif
+                        @if ($payment = $order->payment)
+                            <h2>Payment <span @class(['is-pending' => $payment->status === 'Pending'])>{{ match ($payment->status) {
+                                'Pending' => 'Pending Verification',
+                                'Confirmed' => 'Paid',
+                                default => $payment->status,
+                            } }}</span></h2>
+                            <p>{{ $payment->method }} · ₱{{ number_format($payment->amount_cents / 100, 2) }}</p>
+                            @if ($payment->reference)
+                                <p>Reference {{ $payment->reference }}</p>
+                            @endif
+                        @endif
+                        @if ($photos)
+                            <div class="order-proof-photos">
+                                @foreach ($photos as $type => $url)
+                                    <figure>
+                                        <figcaption>Proof of {{ ucfirst($type) }}</figcaption>
+                                        <img src="{{ $url }}" alt="Proof of {{ ucfirst($type) }}" width="144" height="136">
+                                    </figure>
+                                @endforeach
+                            </div>
+                        @endif
+                    </section>
+                @endif
             </section>
 
             <aside class="checkout-summary" aria-labelledby="order-summary">
