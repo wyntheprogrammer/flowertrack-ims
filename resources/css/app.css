@@ -1015,3 +1015,14 @@ img.account-portrait {
     border-radius: 50%;
     object-fit: cover;
 }
+
+/* Keep page ranges accessible without repeating them beside the page buttons. */
+.dt-container .dt-info {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

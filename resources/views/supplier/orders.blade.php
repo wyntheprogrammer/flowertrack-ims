@@ -8,20 +8,12 @@
             <div class="order-header">
                 <div>
                     <h1>Order Management</h1>
-                    <p>Review client orders and manage preparation and fulfillment.</p>
                 </div>
 
                 <button type="button" class="order-primary-btn" id="addOrderBtn">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     Add New Order
                 </button>
-            </div>
-
-            <div class="order-notice">
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                <span>
-                    Confirmation reserves stock. Actual pickup collection deducts stock once; ready statuses do not deduct stock.
-                </span>
             </div>
 
             <div class="order-toolbar">
@@ -101,7 +93,6 @@
                 <form id="orderForm">
                     @csrf
                     <div class="modal-body">
-
 
                         <input type="hidden" id="orderEditingId">
 

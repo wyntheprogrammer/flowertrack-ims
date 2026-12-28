@@ -6,13 +6,10 @@
             <div class="user-header">
                 <div>
                     <h1>User Management</h1>
-                    <p>Manage staff accounts, roles, and account access.</p>
                 </div>
                 <button type="button" class="user-primary-btn" id="addUserBtn"><i class="bi bi-plus-lg"
                         aria-hidden="true"></i> Add New User</button>
             </div>
-            <p class="user-notice">Manage Admin, Supplier/Staff and Delivery Personnel accounts. Client accounts remain in Client Management.
-                <a href="{{ route('password.change') }}">Change your own password</a>.</p>
             <div class="user-toolbar">
                 <div class="user-length"><label for="userLength">Show</label><select id="userLength">
                         <option>5</option>

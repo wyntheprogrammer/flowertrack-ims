@@ -50,7 +50,6 @@
             <div class="prediction-header">
                 <div>
                     <h1>Spoilage Prediction</h1>
-                    <p>Review batch risk indicators and recommended actions.</p>
                 </div>
                 <button type="button" id="refreshDailyRecords" class="prediction-refresh-btn"
                     data-training-url="{{ route('supplier.spoilage-prediction.train-changed') }}"
@@ -62,7 +61,7 @@
 
             <section class="forecast-planner" aria-labelledby="forecastPlannerTitle">
                 <div class="forecast-planner-heading">
-                    <div><h2 id="forecastPlannerTitle">Flower forecast</h2><p>Compare future spoilage behavior over your planning period.</p></div>
+                    <div><h2 id="forecastPlannerTitle">Flower forecast</h2></div>
                     <div class="forecast-flower-control"><label for="forecastFlower">Flower</label><select id="forecastFlower" disabled><option value=""></option></select></div>
                 </div>
                 <div class="forecast-periods" role="group" aria-label="Forecast period">

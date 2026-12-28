@@ -11,7 +11,6 @@
             <div class="report-header">
                 <div>
                     <h1>Audit Trail</h1>
-                    <p>Review system activity and changes to operational records.</p>
                 </div>
 
                 <div class="report-export-actions">
@@ -36,11 +35,6 @@
                     </button>
                 </div>
             </div>
-
-            <p class="report-notice">
-                Administrator access only. Activity records are read-only.
-                Dates and times are displayed in Philippine time.
-            </p>
 
             <div class="report-toolbar">
                 <div class="report-length">

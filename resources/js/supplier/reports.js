@@ -294,9 +294,6 @@ class ReportsUI {
             this.snapshot = validateSnapshot(payload);
             this.loaded = true;
             this.render();
-            document.getElementById('reportSnapshot').textContent =
-                `Snapshot: ${this.snapshot.generatedAt} · Asia/Manila`;
-            document.getElementById('reportStatus').textContent = 'Report snapshot refreshed.';
         } catch (error) {
             document.getElementById('reportStatus').textContent =
                 `Refresh failed: ${error.message}${this.loaded ? ' Previous snapshot retained.' : ''}`;
@@ -318,7 +315,7 @@ class ReportsUI {
     render() {
         if (this.table) this.table.destroy();
         const definition = definitions[this.key];
-        document.getElementById('reportDefinition').textContent = definition.note;
+        document.getElementById('reportType').title = definition.note;
         document.getElementById('reportSearch').value = '';
         document.getElementById('reportStatus').textContent = '';
         const host = document.getElementById('reportTableHost');

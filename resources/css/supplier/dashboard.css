@@ -35,13 +35,6 @@
     font-variant-numeric: tabular-nums
 }
 
-#supplierDashboard .dashboard-note {
-    margin: 0 0 12px;
-    color: var(--supplier-muted);
-    font-size: 11px;
-    line-height: 1.6
-}
-
 #supplierDashboard .dashboard-empty {
     margin: 0;
     padding: 28px 12px;
@@ -365,17 +358,6 @@
     flex: 1;
     min-width: 0;
     font-weight: 600
-}
-
-#supplierDashboard .dashboard-risk-footer {
-    margin-top: 13px;
-    color: #6d756f;
-    font-size: 11px;
-    line-height: 1.6
-}
-
-#supplierDashboard .dashboard-risk-footer p {
-    margin: 0
 }
 
 #supplierDashboard .dashboard-spoilage a:focus-visible,

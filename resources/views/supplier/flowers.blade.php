@@ -8,7 +8,6 @@
             <div class="flower-page-header">
                 <div>
                     <h1>Flower Management</h1>
-                    <p>Manage individual stems and supplier-made bouquets.</p>
                 </div>
                 <button type="button" class="flower-primary-btn" id="addFlowerBtn" data-add-flower>
                     <i class="bi bi-plus-lg" aria-hidden="true"></i> Add New Flower
@@ -63,7 +62,6 @@
                     <div>
                         <span class="flower-eyebrow">FLOWER CATALOG</span>
                         <h5 class="modal-title" id="flowerFormModalLabel">Add New Flower</h5>
-                        <p>Enter the flower information below.</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -75,7 +73,6 @@
                             <div class="flower-form-group">
                                 <label for="flowerCode">Flower Code</label>
                                 <input type="text" id="flowerCode" readonly>
-                                <small>Automatically generated flower code.</small>
                             </div>
                             <div class="flower-form-group">
                                 <label for="flowerStatus">Status <span>*</span></label>

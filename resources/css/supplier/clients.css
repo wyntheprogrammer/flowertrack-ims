@@ -49,25 +49,6 @@
     line-height: 1.6;
 }
 
-.client-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    margin: 20px 24px 0;
-    padding: 12px 14px;
-    border: 1px solid #e7edf4;
-    border-radius: 9px;
-    background: #f6f8fb;
-    color: #697587;
-    font-size: 12px;
-    line-height: 1.7;
-}
-
-.client-notice i {
-    flex-shrink: 0;
-    color: #6483ad;
-}
-
 /* BUTTONS */
 
 .client-primary-btn,
@@ -726,10 +707,6 @@
         flex-direction: column;
         align-items: flex-start;
         padding: 20px 16px;
-    }
-
-    .client-notice {
-        margin: 18px 16px 0;
     }
 
     .client-filter-error {

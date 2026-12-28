@@ -27,21 +27,12 @@
             <div class="sales-header">
                 <div>
                     <h1>Sales & Payments</h1>
-                    <p>Manage selling prices, completed sales, and client payments.</p>
                 </div>
 
                 <button type="button" class="sales-primary-btn" id="recordPaymentBtn" hidden disabled>
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     Record Payment
                 </button>
-            </div>
-
-            <div class="sales-notice">
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                <span>
-                    Payment recording and confirmation are manual. Verify actual receipts before
-                    confirming pickup payments. Rider collections appear here automatically. Each refund row records an actual return of part or all of one payment.
-                </span>
             </div>
 
             <div class="sales-notice" aria-live="polite">

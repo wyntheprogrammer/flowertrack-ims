@@ -74,7 +74,7 @@
             @php($start = max(1, min($current - 2, $last - 4)))
             @php($end = min($last, $start + 4))
             <nav class="catalog-pages" aria-label="Flower catalog pages">
-                <span>Showing {{ $flowers->firstItem() }}–{{ $flowers->lastItem() }} of {{ $flowers->total() }} flowers</span>
+                <span class="visually-hidden">Showing {{ $flowers->firstItem() }}–{{ $flowers->lastItem() }} of {{ $flowers->total() }} flowers</span>
                 <div class="catalog-page-links">
                     @if ($flowers->onFirstPage())
                         <span aria-disabled="true" aria-label="Previous page">‹</span>

@@ -8,7 +8,6 @@
             <div class="delivery-header">
                 <div>
                     <h1>Delivery Management</h1>
-                    <p>{{ auth()->user()->isDeliveryPersonnel() ? 'View your assigned deliveries and record actual delivery results.' : 'Manage delivery assignments and fulfillment updates.' }}</p>
                 </div>
 
                 @if (auth()->user()->isAdmin())
@@ -25,14 +24,6 @@
                     {{ session('deliveryFeeStatus') }}
                 </div>
             @endif
-
-            <div class="delivery-notice">
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                <span>
-                    Deliveries come from orders marked Ready for Delivery.
-                    Stock is deducted only after actual delivery is confirmed.
-                </span>
-            </div>
 
             <div class="delivery-toolbar">
                 <div class="delivery-length">
@@ -148,7 +139,6 @@
 
                 <form id="deliveryManageForm">
                     <div class="modal-body">
-
 
                         <p id="deliveryManageSummary" class="delivery-help"></p>
 

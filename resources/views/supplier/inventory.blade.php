@@ -14,7 +14,6 @@
         <div class="inv-header">
             <div>
                 <h1>Inventory Management</h1>
-                <p>Monitor flower stocks, batch balances, and inventory movements.</p>
             </div>
 
             <div class="inv-header-actions">
@@ -30,34 +29,25 @@
             </div>
         </div>
 
-        <div class="inv-demo-note">
-            <i class="bi bi-info-circle" aria-hidden="true"></i>
-            Stock is tracked in stems or finished bouquets. Record spoilage through Stock-Out.
-        </div>
-
         <div class="inv-stats">
             <div class="inv-stat">
                 <span>On-Hand Stock</span>
                 <strong id="totalOnHand">0</strong>
-                <small>Separate stem and bouquet quantities</small>
             </div>
 
             <div class="inv-stat">
                 <span>Reserved Stock</span>
                 <strong id="totalReserved">0</strong>
-                <small>Held for confirmed orders</small>
             </div>
 
             <div class="inv-stat">
                 <span>Available Stock</span>
                 <strong id="totalAvailable">0</strong>
-                <small>On hand minus reservations</small>
             </div>
 
             <div class="inv-stat">
                 <span>Stock Alerts</span>
                 <strong id="totalStockAlerts">0</strong>
-                <small>Flowers with low / unavailable stock</small>
             </div>
         </div>
 
@@ -176,7 +166,6 @@
                 @csrf
                 <div class="modal-body">
 
-
                     <div class="inv-form-grid">
                         <div class="inv-field">
                             <label for="inBatchCode">Batch Number</label>
@@ -276,7 +265,6 @@
             <form id="stockOutForm">
                 @csrf
                 <div class="modal-body">
-
 
                     <div class="inv-form-grid">
                         <div class="inv-field">
@@ -407,7 +395,6 @@
             <form id="inventoryUnitForm">
                 @csrf
                 <div class="modal-body">
-
 
                     <input type="hidden" id="unitFlowerCode">
 

@@ -114,6 +114,10 @@
     background: #f7f2fa;
 }
 
+.sales-notice:not(:has(> :not([hidden]))) {
+    display: none;
+}
+
 .sales-notice {
     display: flex;
     align-items: flex-start;
@@ -138,7 +142,7 @@
 .sales-tabs {
     display: flex;
     gap: 8px;
-    margin: 0 24px;
+    margin: 20px 24px 0;
     padding-bottom: 14px;
     overflow-x: auto;
     border-bottom: 1px solid #eee8f1;

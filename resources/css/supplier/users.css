@@ -76,17 +76,6 @@
     background: #f7f2fa
 }
 
-.user-notice {
-    margin: 20px 24px 0;
-    padding: 12px 14px;
-    border: 1px solid #e7edf4;
-    border-radius: 9px;
-    background: #f6f8fb;
-    color: #697587;
-    font-size: 12px;
-    line-height: 1.7
-}
-
 .user-toolbar {
     display: flex;
     align-items: center;
@@ -551,11 +540,6 @@
         flex-direction: column;
         align-items: flex-start;
         padding: 20px 16px
-    }
-
-    .user-notice {
-        margin-left: 16px;
-        margin-right: 16px
     }
 
     .user-toolbar {

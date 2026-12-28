@@ -8,7 +8,6 @@
             <div class="client-header">
                 <div>
                     <h1>Client Management</h1>
-                    <p>Manage client information, account status, and order history.</p>
                 </div>
 
                 <button type="button" class="client-primary-btn" id="addClientBtn">
@@ -16,12 +15,6 @@
                     Add New Client
                 </button>
             </div>
-
-            <div class="client-notice">
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                Manage client accounts and contact details. Deactivation preserves existing records.
-            </div>
-
 
             <div class="client-toolbar">
                 <div class="client-length">
@@ -102,14 +95,12 @@
                     @csrf
                     <div class="modal-body">
 
-
                         <input type="hidden" id="clientEditingId">
 
                         <div class="client-form-grid">
                             <div class="client-field">
                                 <label for="clientCode">Client ID</label>
                                 <input type="text" id="clientCode" readonly>
-                                <small>Automatically generated.</small>
                             </div>
 
                             <div class="client-field">

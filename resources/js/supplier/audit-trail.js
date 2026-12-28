@@ -69,7 +69,7 @@ class AuditUI {
             <table id="reportTable" class="table w-100">
                 <thead>
                     <tr>
-                        <th>Date / Time</th>
+                        <th>Date / Time (PHT)</th>
                         <th>User</th>
                         <th>Module</th>
                         <th>Action</th>
@@ -359,11 +359,6 @@ class AuditUI {
                 recordsFiltered: payload.filtered,
                 data: payload.data,
             });
-
-            this.status.textContent =
-                payload.total === 0
-                    ? 'Database connected. No audit records yet.'
-                    : `Updated ${formatDate(payload.generatedAt)}.`;
         } catch (error) {
             if (error.name === 'AbortError' || sequence !== this.sequence) {
                 return;

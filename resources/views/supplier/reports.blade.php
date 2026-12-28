@@ -8,7 +8,6 @@
         <div class="report-header">
             <div>
                 <h1>Reports</h1>
-                <p>Review business activity and export report records.</p>
             </div>
 
             <div class="report-export-actions">
@@ -31,9 +30,6 @@
             </div>
         </div>
 
-        <p class="report-notice" id="reportSnapshot" aria-live="polite">
-        </p>
-
         <div class="report-selector">
             <label for="reportType">Report Type</label>
             <select id="reportType">
@@ -48,7 +44,6 @@
         </div>
 
         <div class="report-summary" id="reportSummary"></div>
-        <p class="report-definition" id="reportDefinition"></p>
         <div class="report-chart" id="reportChart"></div>
 
         <div class="report-toolbar">

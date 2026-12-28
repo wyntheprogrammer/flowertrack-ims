@@ -12,7 +12,6 @@
         <div class="batch-header">
             <div>
                 <h1>Batch Management</h1>
-                <p>Monitor flower batches and movement history.</p>
             </div>
 
             <a href="{{ route('supplier.inventory') }}"
@@ -27,25 +26,21 @@
             <div class="batch-stat">
                 <span>Available</span>
                 <strong id="availableBatchCount">0</strong>
-                <small>Unused batches with usable stock</small>
             </div>
 
             <div class="batch-stat">
                 <span>Partially Used</span>
                 <strong id="partialBatchCount">0</strong>
-                <small>Batches with remaining stock</small>
             </div>
 
             <div class="batch-stat">
                 <span>Depleted</span>
                 <strong id="depletedBatchCount">0</strong>
-                <small>Fully consumed batches</small>
             </div>
 
             <div class="batch-stat">
                 <span>Spoiled</span>
                 <strong id="spoiledBatchCount">0</strong>
-                <small>Confirmed spoilage recorded in Inventory</small>
             </div>
         </div>
 
@@ -118,7 +113,6 @@
                     <h2 class="modal-title" id="batchViewTitle">
                         Batch Details
                     </h2>
-                    <p>Batch information and inventory movement history.</p>
                 </div>
 
                 <button type="button"
@@ -132,7 +126,6 @@
 
                 <div class="batch-history-heading">
                     <h3>Movement History</h3>
-                    <p>Stock receipts, issues, receipt corrections, and information changes.</p>
                 </div>
 
                 <div class="batch-history-container">
@@ -177,7 +170,6 @@
                     <h2 class="modal-title" id="batchEditTitle">
                         Edit Batch Information
                     </h2>
-                    <p>Update storage condition and batch notes.</p>
                 </div>
 
                 <button type="button"
@@ -189,7 +181,6 @@
             <form id="batchEditForm">
                 @csrf
                 <div class="modal-body">
-
 
                     <input type="hidden" id="batchEditingId">
 

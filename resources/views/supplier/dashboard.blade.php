@@ -16,7 +16,6 @@
         <section class="welcome-banner">
             <div class="welcome-text">
                 <h2>Welcome back, <span>{{ auth()->user()->name }}!</span></h2>
-                <p>Here's what's happening with your flower business today.</p>
             </div>
         </section>
 
@@ -68,7 +67,6 @@
                 <span class="dashboard-risk-icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
                 <div class="dashboard-risk-heading">
                     <h4 id="dashboardSpoilageHeading">Spoilage Risk Alerts</h4>
-                    <p>Batches that may need attention in the next {{ config('spoilage.horizon_days') }} days</p>
                 </div>
                 <a href="{{ route('supplier.spoilage-prediction') }}" class="dashboard-risk-button">
                     View predictions <i class="bi bi-arrow-right" aria-hidden="true"></i>
@@ -153,21 +151,12 @@
                     <a href="{{ route('supplier.spoilage-prediction') }}">Review forecasts <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </div>
             @endif
-
-            @if ($riskAlerts['total'] > 0)
-                <footer class="dashboard-risk-footer">
-                    <p>@if (count($riskAlerts['items']))Showing {{ count($riskAlerts['items']) }} highest-risk {{ count($riskAlerts['items']) === 1 ? 'batch' : 'batches' }} · @endif Forecasts cover {{ number_format($riskAlerts['current']) }} of {{ number_format($riskAlerts['total']) }} batches</p>
-                    @if ($riskAlerts['current'] > 0)
-                        <p>Predicted risk is an estimate, not confirmed spoilage.</p>
-                    @endif
-                </footer>
-            @endif
         </section>
 
         <section class="dashboard-grid">
             <div class="dashboard-panel">
                 <div class="panel-header">
-                    <h4 class="panel-title"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Inventory Overview</h4>
+                    <h4 class="panel-title" title="On-hand stock includes reservations"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Inventory Overview</h4>
                     <div class="dashboard-unit-form">
                         <label class="visually-hidden" for="dashboardUnit">Product unit</label>
                         <select id="dashboardUnit" name="unit">
@@ -176,8 +165,6 @@
                         </select>
                     </div>
                 </div>
-
-                <p class="dashboard-note">Current on-hand stock · up to six items with the highest stock. Reservations are included in on-hand quantities.</p>
 
                 <div aria-live="polite">
                     @foreach ($dashboard['inventoryCharts'] as $unit => $items)
@@ -234,10 +221,9 @@
         <section class="lower-grid">
             <div class="dashboard-panel">
                 <div class="panel-header">
-                    <h4 class="panel-title"><i class="bi bi-trophy" aria-hidden="true"></i> Top Selling Products</h4>
+                    <h4 class="panel-title" title="All-time gross product sales before refunds, excluding delivery fees"><i class="bi bi-trophy" aria-hidden="true"></i> Top Selling Products</h4>
                     <a href="{{ route('supplier.sales-payments') }}" class="panel-link">View All →</a>
                 </div>
-                <p class="dashboard-note">All-time gross item sales · before refunds · excludes delivery fees. Names use retained order snapshots.</p>
                 @forelse ($dashboard['topProducts'] as $index => $product)
                     <div class="product-row">
                         <span class="product-rank">{{ $index + 1 }}</span>
@@ -273,7 +259,6 @@
 
             <div class="promo-panel">
                 <h3>Bloom<br>Your Business</h3>
-                <p>Manage your flowers and grow your business with FlowerTrack.</p>
                 <a href="{{ route('supplier.inventory') }}" class="promo-button">View Inventory →</a>
             </div>
         </section>

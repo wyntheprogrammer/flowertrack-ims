@@ -96,12 +96,6 @@
 
 /* OVERVIEW */
 
-.inv-demo-note {
-    padding: 14px 24px 0;
-    color: #81768a;
-    font-size: 12px;
-}
-
 .inv-stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -742,11 +736,6 @@
 
     .inv-stats {
         padding: 18px 16px;
-    }
-
-    .inv-demo-note {
-        padding-left: 16px;
-        padding-right: 16px;
     }
 
     .inv-tabs {
