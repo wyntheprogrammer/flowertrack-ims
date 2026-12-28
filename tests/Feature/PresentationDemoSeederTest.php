@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BatchDailyObservation;
 use App\Models\InventoryBatch;
+use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\SalesRecord;
 use App\Models\User;
@@ -86,6 +87,22 @@ class PresentationDemoSeederTest extends TestCase
             'inventory_reservations' => ['Active', 'Released', 'Consumed'],
         ] as $table => $statuses) {
             $this->assertEqualsCanonicalizing($statuses, DB::table($table)->distinct()->pluck('status')->all());
+        }
+        $this->assertSame(12, SalesRecord::all()->map(fn ($sale) => $sale->completed_at->format('Y-m'))->unique()->count());
+        $this->assertFalse(InventoryMovement::where('remarks', 'like', '%synthetic%')
+            ->orWhere('remarks', 'like', '%demo%')->exists());
+        $issues = InventoryMovement::where('metadata->reason', 'Customer order')->get()
+            ->groupBy('metadata.order_code');
+        $sales = Order::with(['items', 'payment', 'sale'])->where('stocked_out', true)->get();
+        $this->assertEqualsCanonicalizing($sales->pluck('code')->all(), $issues->keys()->all());
+        foreach ($sales as $order) {
+            $this->assertSame($order->total_cents, $order->payment->amount_cents);
+            $this->assertSame($order->total_cents, $order->sale->total_cents);
+            foreach ($order->items as $item) {
+                $lines = $issues[$order->code]->where('flower_id', $item->flower_id);
+                $this->assertSame($item->quantity, -$lines->sum('quantity'));
+                $this->assertTrue($lines->first()->created_at->isSameDay($order->payment->created_at));
+            }
         }
         $this->assertSame(3, DB::table('order_payments')->distinct()->count('method'));
         $this->assertSame(2, DB::table('audit_events')->distinct()->count('result'));

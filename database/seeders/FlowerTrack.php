@@ -81,9 +81,9 @@ class FlowerTrack extends Seeder
                 Auth::setUser($this->admin);
                 Model::withoutEvents(function (): void {
                     $this->catalog();
-                    $this->history();
                     DB::table('delivery_fee_settings')->where('id', 1)->update(['fee_cents' => 10000]);
                 });
+                $this->history();
                 // Record actual demo transactions in the audit trail, not the bulk history import.
                 $this->operations();
                 Model::withoutEvents(function (): void {
@@ -95,7 +95,7 @@ class FlowerTrack extends Seeder
                     );
                     app(AuditService::class)->record(
                         module: 'Presentation Setup', action: self::MARKER,
-                        description: 'Synthetic monthly inventory seeded from January 2026.',
+                        description: 'Monthly inventory history loaded from January 2026.',
                         actor: $this->admin, source: 'PresentationSeed',
                     );
                 });
@@ -122,7 +122,6 @@ class FlowerTrack extends Seeder
         }
     }
 
-    /** Create the staff accounts and six sample customers. */
     // Keep service timestamps and audit events on the same simulated business date.
     private function setClock(CarbonImmutable $time): void
     {
@@ -144,7 +143,7 @@ class FlowerTrack extends Seeder
             ]);
         }
         for ($index = 0; $index < 6; $index++) {
-            $this->setClock($today->subDays(105 - $index * 12));
+            $this->setClock($start->subDays(10 - $index));
             $profile = config('presentation.client'.($index + 1));
             $user = User::forceCreate([
                 'name' => $profile['name'], 'email' => $profile['email'],
@@ -256,8 +255,16 @@ class FlowerTrack extends Seeder
             $received = $month->setTime(8, 0)->min($today)->utc();
             Carbon::setTestNow($received);
             CarbonImmutable::setTestNow($received);
+            // Rotate three pickup products per completed month. Current orders run below.
+            $first = 26 + ($month->month - 1) * 12;
+            $pickups = $month->isSameMonth($today) ? [] : [$first => 4, $first + 4 => 11, $first + 8 => 18];
             foreach ($this->flowers as $key => $flower) {
-                $this->monthlyBatch($flower, $key, $month, $today);
+                if (isset($pickups[$key])) {
+                    $this->monthlyBatch($flower, $key, $month, $today, $pickups[$key]);
+                    $this->setClock($received);
+                } else {
+                    Model::withoutEvents(fn () => $this->monthlyBatch($flower, $key, $month, $today));
+                }
             }
         }
         Carbon::setTestNow($today->utc());
@@ -265,7 +272,7 @@ class FlowerTrack extends Seeder
     }
 
     /** Simulate daily releases and losses without adding a new receipt each day. */
-    private function monthlyBatch(Flower $flower, int $key, CarbonImmutable $month, CarbonImmutable $today): void
+    private function monthlyBatch(Flower $flower, int $key, CarbonImmutable $month, CarbonImmutable $today, ?int $pickupDay = null): void
     {
         $stem = $flower->product_type === Flower::TYPE_STEM;
         $count = $stem ? null : [6, 9, 12, 18][$key % 4];
@@ -280,7 +287,7 @@ class FlowerTrack extends Seeder
             'request_key' => (string) Str::uuid(), 'flower_id' => $flower->id,
             'quantity' => $initial, 'stems_per_bouquet' => $count,
             'unit' => $flower->product_type, 'received' => $month->toDateString(),
-            'storage_condition' => $storage, 'remarks' => 'Synthetic monthly presentation receipt.',
+            'storage_condition' => $storage, 'remarks' => 'Supplier delivery checked and received.',
         ], $this->supplier);
         $batchId = $receipt['batch_id'];
         if ($month->isSameDay($today)) {
@@ -302,6 +309,16 @@ class FlowerTrack extends Seeder
             $bytes = hash('sha256', "ft195/$key/$date", true);
             $at = $day->setTime(18, 0)->min($today)->utc()->toDateTimeString();
             $opening = $balance;
+            if ($day->day === $pickupDay) {
+                // Post earlier losses before checkout. The payment service issues the sale stock once.
+                DB::table('inventory_movements')->insert($movements);
+                $movements = [];
+                DB::table('inventory_batches')->where('id', $batchId)->update(['remaining_quantity' => $balance]);
+                $this->setClock($day->setTime(10 + $key % 6, $key % 60));
+                $sold = min(1 + $key % 5, $balance - 1);
+                $this->paidPickup($flower, $sold, $key % 5);
+                $balance -= $sold;
+            }
             // Monthly deliveries arrive on day one, so receipt day has age zero.
             $age = $day->day - 1;
             $factor = match (true) {
@@ -313,8 +330,8 @@ class FlowerTrack extends Seeder
                 default => 1.0,
             };
             $dailyRate = $peak * $factor * (0.95 + ord($bytes[0]) / 2550);
-            $spoiled = min($opening - 1, (int) round($opening * $dailyRate));
-            $released = (int) floor(($opening - $spoiled) * 0.01);
+            $spoiled = min($balance - 1, (int) round($balance * $dailyRate));
+            $released = (int) floor(($balance - $spoiled) * 0.01);
             if ($day->isSameDay($today) && $spoiled + $released === 0 && $opening > 1) {
                 $released = 1;
             }
@@ -323,7 +340,7 @@ class FlowerTrack extends Seeder
             }
             // Clear the remaining stock only at the end of a completed month.
             if ($day->isLastOfMonth() && ! $day->isSameDay($today)) {
-                $released = $opening - $spoiled;
+                $released = $balance - $spoiled;
             }
             $balance -= $spoiled + $released;
             foreach (['Spoilage' => $spoiled, 'Other use' => $released] as $reason => $quantity) {
@@ -332,13 +349,19 @@ class FlowerTrack extends Seeder
                 }
                 $movements[] = [
                     'operation_id' => $operationId, 'batch_id' => $batchId, 'flower_id' => $flower->id,
-                    'type' => 'Stock-Out', 'quantity' => -$quantity, 'remarks' => 'Synthetic monthly history',
+                    'type' => 'Stock-Out', 'quantity' => -$quantity, 'remarks' => $reason === 'Spoilage'
+                        ? ['Wilted petals removed during inspection', 'Removed flowers with browning edges', 'Discarded damaged blooms'][$day->day % 3]
+                        : ($day->isLastOfMonth() ? 'Remaining stock donated to community center'
+                            : ['Window display arrangement', 'In-store floral workshop', 'Counter display refresh'][($key + $day->day) % 3]),
                     'metadata' => json_encode(['reason' => $reason, 'synthetic' => true], JSON_THROW_ON_ERROR),
                     'created_at' => $at, 'updated_at' => $at,
                 ];
             }
             if ($day->isSameDay($today) && $spoiled + $released > 0) {
                 break; // The ledger service builds today's draft after order fulfillment.
+            }
+            if ($pickupDay !== null) {
+                continue; // Rebuild these days from the combined sales and inventory ledger.
             }
             $observations[] = [
                 'batch_id' => $batchId, 'flower_id' => $flower->id, 'observation_date' => $date,
@@ -354,8 +377,30 @@ class FlowerTrack extends Seeder
             ];
         }
         DB::table('inventory_movements')->insert($movements);
-        DB::table('batch_daily_observations')->insert($observations);
+
         DB::table('inventory_batches')->where('id', $batchId)->update(['remaining_quantity' => $balance, 'updated_at' => $at]);
+        if ($pickupDay === null) {
+            DB::table('batch_daily_observations')->insert($observations);
+        } else {
+            $this->setClock($end->addSecond());
+            app(BatchObservationService::class)->collect($month->toDateString(), $end->toDateString(),
+                $batchId, $this->admin);
+        }
+    }
+
+    private function paidPickup(Flower $flower, int $quantity, int $client): void
+    {
+        Auth::setUser($this->supplier);
+        $order = app(OrderService::class)->store([
+            'request_key' => (string) Str::uuid(), 'client_id' => $this->clients[$client]->id,
+            'method' => 'Customer Pickup', 'address' => null, 'notes' => 'Wrap for collection at the counter.',
+            'items' => [['flower_id' => $flower->id, 'quantity' => $quantity]],
+        ], $this->supplier);
+        Auth::setUser($this->admin);
+        foreach (['Confirmed', 'Processing', 'Ready for Pickup'] as $status) {
+            $this->transition($order, $status);
+        }
+        $this->payment($order, true);
     }
 
     /** Create demo balances and walk orders through the normal services. */
@@ -371,7 +416,7 @@ class FlowerTrack extends Seeder
                 'request_key' => (string) Str::uuid(), 'flower_id' => $flower->id,
                 'batch_id' => $batch->id, 'quantity' => $batch->remaining_quantity - $target,
                 'reason' => $spoiled ? 'Spoilage' : 'Other use',
-                'remarks' => $spoiled ? 'Demo quality check: wilted petals' : 'Demo event display allocation',
+                'remarks' => $spoiled ? 'Wilted petals found during inspection' : 'Allocated to event arrangements',
             ], $this->supplier);
             if ($key >= 216) {
                 $flower->forceFill(['status' => 'Inactive'])->save();
@@ -398,7 +443,7 @@ class FlowerTrack extends Seeder
             $order = app(OrderService::class)->store([
                 'request_key' => (string) Str::uuid(), 'client_id' => $this->clients[$index % 5]->id,
                 'method' => $method, 'address' => $method === 'Delivery' ? $this->clients[$index % 5]->address : null,
-                'notes' => 'Demo order '.($index + 1),
+                'notes' => $isDelivery ? 'Call recipient before arrival.' : 'Collect at the shop counter.',
                 'items' => [['flower_id' => $this->flowers[1 + $index % 4]->id, 'quantity' => 2 + $index % 11],
                     ['flower_id' => $this->flowers[26 + $index]->id, 'quantity' => 1 + $index % 4]],
             ], $this->supplier);
@@ -411,7 +456,7 @@ class FlowerTrack extends Seeder
                 continue;
             }
             if ($scenario === 'Cancelled' && ! $isDelivery) {
-                $this->transition($order, 'Cancelled', ['reason' => 'Synthetic customer cancellation before fulfillment.']);
+                $this->transition($order, 'Cancelled', ['reason' => 'Customer cancellation before fulfillment.']);
 
                 continue;
             }
@@ -428,7 +473,7 @@ class FlowerTrack extends Seeder
                     $dto = collect($finance->data($this->admin)['payments'])->firstWhere('dbId', $payment->id);
                     $finance->refund($payment, [
                         'request_key' => (string) Str::uuid(), 'version' => $dto['version'],
-                        'amount' => $scenario === 'Partial refund' ? '50.00' : Money::format((int) $order->total_cents), 'reason' => 'Demo customer refund.',
+                        'amount' => $scenario === 'Partial refund' ? '50.00' : Money::format((int) $order->total_cents), 'reason' => 'Refund requested by customer.',
                     ], $this->admin);
                 }
             } elseif ($scenario === 'Payment pending') {
@@ -460,7 +505,7 @@ class FlowerTrack extends Seeder
         }
         $this->deliveryAction($delivery, 'schedule', [
             'scheduled_at' => CarbonImmutable::now('Asia/Manila')->addHours($index - 12)->toIso8601String(),
-            'reason' => 'Demo route scheduled.',
+            'reason' => 'Delivery route scheduled.',
         ]);
         if ($scenario === 'Scheduled') {
             return;
@@ -473,7 +518,7 @@ class FlowerTrack extends Seeder
 
             return;
         }
-        $this->deliveryAction($delivery, 'assign', ['assigned_to' => $this->driver->id, 'reason' => 'Demo driver assigned.']);
+        $this->deliveryAction($delivery, 'assign', ['assigned_to' => $this->driver->id, 'reason' => 'Driver assigned for delivery.']);
         if ($scenario === 'Assigned') {
             return;
         }
@@ -484,8 +529,12 @@ class FlowerTrack extends Seeder
         if ($scenario === 'Delivered') {
             $image = database_path('data/ft195/'.basename($this->flowers[26 + $index]->image_path));
             $this->deliveryAction($delivery, 'deliver', [
-                'recipient_name' => $order->client_name, 'reason' => 'Demo delivery with sample catalog photo.',
+                'recipient_name' => $order->client_name, 'reason' => 'Recipient accepted the delivery.',
                 'proof' => new UploadedFile($image, basename($image), null, null, true),
+            ]);
+            $this->deliveryAction($delivery, 'payment', [
+                'payment_method' => 'Cash', 'payment_amount' => Money::format((int) $order->total_cents),
+                'reason' => 'Cash collected on delivery, awaiting verification.',
             ]);
         }
     }
@@ -508,15 +557,15 @@ class FlowerTrack extends Seeder
         $method = SalesPaymentService::METHODS[($order->id - 1) % 3];
         $finance->recordPayment([
             'request_key' => (string) Str::uuid(), 'version' => $dto['version'], 'order_id' => $order->id,
-            'method' => $method, 'reference' => $method === 'Cash' ? null : 'DEMO-'.$order->code, 'amount' => Money::format((int) $order->total_cents),
-            'remarks' => 'Synthetic demo collection; no real money transferred.',
+            'method' => $method, 'reference' => $method === 'Cash' ? null : 'REF-'.$order->code, 'amount' => Money::format((int) $order->total_cents),
+            'remarks' => 'Payment for '.$order->code.'.',
         ], $this->admin, true);
         if ($confirm) {
             $payment = OrderPayment::where('order_id', $order->id)->firstOrFail();
             $dto = collect($finance->data($this->admin)['payments'])->firstWhere('dbId', $payment->id);
             $finance->confirm($payment, [
                 'request_key' => (string) Str::uuid(), 'version' => $dto['version'],
-                'reason' => 'Synthetic demo receipt verification.',
+                'reason' => 'Receipt matched to order total.',
             ], $this->admin);
         }
     }
@@ -525,7 +574,7 @@ class FlowerTrack extends Seeder
     private function deliveryAction(Delivery $delivery, string $action, array $extra = []): void
     {
         $delivery = $delivery->fresh();
-        $actor = in_array($action, ['dispatch', 'fail', 'deliver'], true) ? $this->driver : $this->admin;
+        $actor = in_array($action, ['dispatch', 'fail', 'deliver', 'payment'], true) ? $this->driver : $this->admin;
         Auth::setUser($actor);
         app(DeliveryService::class)->action($delivery, [
             'action' => $action, 'request_key' => (string) Str::uuid(),
