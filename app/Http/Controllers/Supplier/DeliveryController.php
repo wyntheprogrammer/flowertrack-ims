@@ -63,12 +63,13 @@ class DeliveryController extends Controller
     {
         $data = $this->deliveries->row($delivery, $request->user());
         $payment = $delivery->order->payment;
-        if ($payment && $request->user()->role !== User::ROLE_DELIVERY) {
+        if ($payment) {
             $data['paymentMethod'] = $payment->method;
             $data['paymentReference'] = $payment->reference;
-            $operation = FinanceOperation::where('kind', 'delivery_payment')->where('payment_id', $payment->id)->first();
-            if (filled($operation?->metadata['proof_path'] ?? null)) {
-                $data['paymentProofUrl'] = route('supplier.sales-payments.proof', $payment);
+            if (filled($this->paymentPath($delivery, $request->user()))) {
+                $data['paymentProofUrl'] = $request->user()->role === User::ROLE_DELIVERY
+                    ? route('delivery.deliveries.payment-proof', $delivery)
+                    : route('supplier.sales-payments.proof', $payment);
             }
         }
 
@@ -90,6 +91,36 @@ class DeliveryController extends Controller
             'message' => 'Delivery updated successfully.',
             'data' => $this->deliveries->row($updated, $request->user()),
         ]);
+    }
+
+    private function paymentPath(Delivery $delivery, User $user): ?string
+    {
+        $payment = $delivery->order->payment;
+        if (! $payment) {
+            return null;
+        }
+
+        $operation = FinanceOperation::where('kind', 'delivery_payment')
+            ->where('order_id', $delivery->order_id)
+            ->where('payment_id', $payment->id)
+            ->when($user->role === User::ROLE_DELIVERY, fn ($query) => $query->where('actor_id', $user->id))
+            ->first();
+
+        return $operation?->metadata['proof_path'] ?? null;
+    }
+
+    // Check the current assignment even when the rider opens the image URL directly.
+    public function paymentProof(Delivery $delivery, Request $request): StreamedResponse
+    {
+        $this->deliveries->row($delivery, $request->user());
+        $path = $this->paymentPath($delivery, $request->user());
+        $disk = Storage::disk('local');
+        abort_unless($path && dirname($path) === 'payment-proofs' && $disk->exists($path), 404);
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
     }
 
     /** Stream private proof only through the protected operational routes. */

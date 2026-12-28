@@ -1149,7 +1149,7 @@ class SalesPaymentsUI {
                 <div><dt>Pending Payments</dt><dd>${money(this.pendingPaid(orderId))}</dd></div>
             </dl>
 
-            ${proofPhotos(order.deliveryProofUrl, payments.find((payment) => payment.proofUrl)?.proofUrl)}
+            ${proofPhotos(order.deliveryProofUrl, null)}
             <p class="sales-help">
                 Refunds are shown separately and do not automatically reopen collection
                 for this order. Net sales are recognized when stock is fulfilled,
@@ -1198,6 +1198,7 @@ class SalesPaymentsUI {
                             <th scope="col">Method / Reference</th>
                             <th scope="col">Amount</th>
                             <th scope="col">Status</th>
+                            <th scope="col">Proof of Payment</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1212,11 +1213,15 @@ class SalesPaymentsUI {
                                 <td>${cell(payment.method, payment.reference)}</td>
                                 <td class="sales-money">${money(payment.amount)}</td>
                                 <td>${badge(payment.status)}</td>
+                                <td>${payment.proofUrl
+                                    ? `<img class="rounded border object-fit-contain" width="48" height="48"
+                                        src="${escapeHtml(payment.proofUrl)}" alt="Proof of Payment — ${escapeHtml(payment.id)}">`
+                                    : '—'}</td>
                             </tr>
                         `,
                                       )
                                       .join('')
-                                : '<tr><td colspan="5">No payments recorded.</td></tr>'
+                                : '<tr><td colspan="6">No payments recorded.</td></tr>'
                         }
                     </tbody>
                 </table>

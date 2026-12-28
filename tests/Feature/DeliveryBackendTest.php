@@ -196,6 +196,13 @@ class DeliveryBackendTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->allFiles('payment-proofs'));
         $proofUrl = route('supplier.sales-payments.proof', $payment);
         $this->getJson($proofUrl)->assertForbidden();
+        $riderProof = route('delivery.deliveries.payment-proof', $delivery);
+        $this->getJson(route('delivery.deliveries.show', $delivery))
+            ->assertOk()->assertJsonPath('data.paymentProofUrl', $riderProof);
+        $this->get($riderProof)->assertOk();
+        $other = $this->user('other-courier', User::ROLE_DELIVERY);
+        $this->actingAs($other)->withSession([AccountSession::KEY => AccountSession::signature($other)])
+            ->getJson($riderProof)->assertForbidden();
 
         $this->actingAs($this->supplier)->withSession([AccountSession::KEY => AccountSession::signature($this->supplier)]);
         $this->get($proofUrl)->assertOk();
@@ -232,6 +239,7 @@ class DeliveryBackendTest extends TestCase
         $finance = app(SalesPaymentService::class)->data($this->supplier);
         $paymentRow = collect($finance['payments'])->firstWhere('dbId', $payment->id);
         $this->assertNull($paymentRow['proofUrl']);
+        $this->getJson(route('delivery.deliveries.payment-proof', $delivery))->assertNotFound();
         $this->assertSame('Delivered', $order->fresh()->status);
         $this->assertSame([], Storage::disk('local')->allFiles('payment-proofs'));
     }
