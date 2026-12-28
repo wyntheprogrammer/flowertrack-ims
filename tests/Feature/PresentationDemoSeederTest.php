@@ -127,6 +127,15 @@ class PresentationDemoSeederTest extends TestCase
 
         $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
         $this->actingAs($admin)->withSession([AccountSession::KEY => AccountSession::signature($admin)]);
+        $finance = app(\App\Services\SalesPaymentService::class)->data($admin);
+        foreach (['GC-240021' => 'GCash', 'BT-240022' => 'Bank Transfer'] as $ref => $method) {
+            $payment = collect($finance['payments'])->firstWhere('reference', $ref);
+            $this->assertSame($method, $payment['method']);
+            $this->assertSame('Pending', $payment['status']);
+            $order = collect($finance['orders'])->firstWhere('id', $payment['orderId']);
+            $this->get($payment['proofUrl'])->assertOk()->assertHeader('Content-Type', 'image/png');
+            $this->get($order['deliveryProofUrl'])->assertOk();
+        }
         $inventory = $this->getJson(route('supplier.inventory.data'))->assertOk()->assertJsonMissingPath('data.movements');
         $this->assertEqualsCanonicalizing(['Normal', 'Low Stock', 'Out of Stock'], array_values(array_unique(array_column($inventory->json('data.flowers'), 'stockStatus'))));
         $this->getJson(route('supplier.batches.data'))->assertOk()->assertJsonMissingPath('data.batches.0.history');

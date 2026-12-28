@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Delivery;
 use App\Models\FinanceOperation;
 use App\Models\Flower;
 use App\Models\FlowerPrice;
@@ -73,10 +74,13 @@ class SalesPaymentService
                 $id = (int) $refund->payment_id;
                 $sums[$id] = ($sums[$id] ?? 0) + (int) $refund->amount_cents;
             }
+            $deliveries = Delivery::whereNotNull('proof_path')->pluck('id', 'order_id');
             $orderRows = $orders->map(fn (Order $order) => [
                 'dbId' => (int) $order->id, 'id' => $order->code, 'client' => PresentationClient::displayName($order),
                 'status' => $order->status, 'method' => $order->method,
                 'items' => $order->items->map(fn ($item) => $this->item($item))->values()->all(),
+                'deliveryProofUrl' => isset($deliveries[$order->id])
+                    ? route('supplier.deliveries.proof', $deliveries[$order->id]) : null,
                 'deliveryFee' => (int) $order->fee_cents,
                 'version' => $this->orderVersion($order),
             ])->all();

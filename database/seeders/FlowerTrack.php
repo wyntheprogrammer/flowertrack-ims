@@ -428,12 +428,12 @@ class FlowerTrack extends Seeder
             'Payment pending', 'Pending', 'Confirmed', 'Processing', 'Cancelled',
         ];
         $deliveries = [
-            'Pending', 'Assigned', 'Out for Delivery', 'Scheduled', 'Rescheduled', 'Cancelled', 'Failed', 'Delivered',
+            'Pending', 'Assigned', 'Out for Delivery', 'Scheduled', 'Rescheduled', 'Cancelled', 'Failed', 'Delivered', 'Delivered', 'Delivered',
         ];
         // Sales use this month's live receipts. Keep open deliveries recent.
         $today = CarbonImmutable::now('Asia/Manila');
         $receipt = $today->startOfMonth()->setTime(8, 0);
-        $daysAgo = [25, 21, 16, 12, 8, 5, 2, 1, 0, 1, 2, 9, 0, 0, 0, 0, 0, 6, 3, 0];
+        $daysAgo = [25, 21, 16, 12, 8, 5, 2, 1, 0, 1, 2, 9, 0, 0, 0, 0, 0, 6, 3, 0, 2, 1];
         foreach (array_merge($pickups, $deliveries) as $index => $scenario) {
             $when = $today->subDays($daysAgo[$index])->setTime(9 + $index % 8, $index * 2);
             $this->setClock($when->max($receipt)->min($today));
@@ -532,10 +532,25 @@ class FlowerTrack extends Seeder
                 'recipient_name' => $order->client_name, 'reason' => 'Recipient accepted the delivery.',
                 'proof' => new UploadedFile($image, basename($image), null, null, true),
             ]);
-            $this->deliveryAction($delivery, 'payment', [
+            // Keep rider collections pending so staff can review both photos.
+            $collection = [
                 'payment_method' => 'Cash', 'payment_amount' => Money::format((int) $order->total_cents),
                 'reason' => 'Cash collected on delivery, awaiting verification.',
-            ]);
+            ];
+            if ($index === 20 || $index === 21) {
+                [$method, $reference, $filename, $amount] = $index === 20
+                    ? ['GCash', 'GC-240021', 'gcash.png', 138500]
+                    : ['Bank Transfer', 'BT-240022', 'bank.png', 258000];
+                if ($amount !== $order->total_cents) {
+                    throw new RuntimeException("Update the $method receipt to match the order total.");
+                }
+                $collection = [
+                    'payment_method' => $method, 'payment_amount' => Money::format($amount),
+                    'payment_reference' => $reference, 'reason' => 'Payment photo submitted for verification.',
+                    'proof' => new UploadedFile(database_path('data/payment-proofs/'.$filename), $filename, null, null, true),
+                ];
+            }
+            $this->deliveryAction($delivery, 'payment', $collection);
         }
     }
 

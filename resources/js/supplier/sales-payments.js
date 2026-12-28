@@ -1,6 +1,7 @@
 import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
+import { proofPhotos } from './proof-photos';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 
@@ -652,7 +653,7 @@ class SalesPaymentsUI {
                     Verify the actual receipt before confirming this payment.
                 </p>
                 ${payment.reference ? `<p class="sales-help">Reference: ${escapeHtml(payment.reference)}</p>` : ''}
-                ${payment.proofUrl ? `<p><a href="${escapeHtml(payment.proofUrl)}" target="_blank" rel="noopener">View payment photo</a></p>` : ''}
+                ${proofPhotos(this.order(payment.orderId)?.deliveryProofUrl, payment.proofUrl)}
                 ${this.field(
                     '<label for="financeReason">Verification Remarks *</label>',
                     '<textarea id="financeReason" rows="3" maxlength="500" required></textarea>',
@@ -1148,6 +1149,7 @@ class SalesPaymentsUI {
                 <div><dt>Pending Payments</dt><dd>${money(this.pendingPaid(orderId))}</dd></div>
             </dl>
 
+            ${proofPhotos(order.deliveryProofUrl, payments.find((payment) => payment.proofUrl)?.proofUrl)}
             <p class="sales-help">
                 Refunds are shown separately and do not automatically reopen collection
                 for this order. Net sales are recognized when stock is fulfilled,

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Supplier;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DeliveryActionRequest;
 use App\Models\Delivery;
+use App\Models\FinanceOperation;
+use App\Models\User;
 use App\Services\DeliveryFeeService;
 use App\Services\DeliveryService;
 use App\Support\Money;
@@ -59,9 +61,18 @@ class DeliveryController extends Controller
     /** Read the current version and history before an action. */
     public function show(Delivery $delivery, Request $request): JsonResponse
     {
-        return response()->json([
-            'data' => $this->deliveries->row($delivery, $request->user()),
-        ]);
+        $data = $this->deliveries->row($delivery, $request->user());
+        $payment = $delivery->order->payment;
+        if ($payment && $request->user()->role !== User::ROLE_DELIVERY) {
+            $data['paymentMethod'] = $payment->method;
+            $data['paymentReference'] = $payment->reference;
+            $operation = FinanceOperation::where('kind', 'delivery_payment')->where('payment_id', $payment->id)->first();
+            if (filled($operation?->metadata['proof_path'] ?? null)) {
+                $data['paymentProofUrl'] = route('supplier.sales-payments.proof', $payment);
+            }
+        }
+
+        return response()->json(['data' => $data]);
     }
 
     /** Apply validated inputs; all stock and workflow writes belong to the service. */

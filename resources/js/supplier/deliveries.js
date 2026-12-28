@@ -1,6 +1,7 @@
 import { fetchWithLoading } from '../loading';
 import { notify } from '../notifications';
 import { escapeHtml } from './table-helpers';
+import { proofPhotos } from './proof-photos';
 import DataTable from 'datatables.net-bs5';
 import { Modal } from 'bootstrap';
 import { renderOrderItemFlowers } from './flower-table';
@@ -735,9 +736,7 @@ class DeliveryManagementUI {
                 ${detail('Completed At', delivery.completedAt ? formatDateTime(delivery.completedAt) : '')}
                 ${detail('Delivery Remarks', delivery.remarks, true)}
             </dl>
-            <a href="${escapeHtml(`${this.base}/${Number(delivery.dbId)}/proof`)}" target="_blank" rel="noopener">Open delivery proof</a>
-            <img class="delivery-proof" src="${escapeHtml(`${this.base}/${Number(delivery.dbId)}/proof`)}"
-                alt="Proof of delivery for ${escapeHtml(delivery.id)}">`
+            ${proofPhotos(`${this.base}/${Number(delivery.dbId)}/proof`, delivery.paymentProofUrl)}`
             : '<p class="delivery-help">No completed delivery proof recorded.</p>';
         this.el('deliveryViewContent').innerHTML = `
             <dl class="delivery-detail-grid">
@@ -749,13 +748,18 @@ class DeliveryManagementUI {
                 ${detail('Linked Order Status', delivery.orderStatus)}
                 ${detail(
                     'Inventory Coordination',
-                    delivery.status === 'Delivered' && delivery.orderStatus === 'Completed'
+                    delivery.status === 'Delivered'
                         ? 'Completed delivery; reserved stock issued and sale recorded.'
                         : 'This delivery has not issued stock.',
                     true,
                 )}
             </dl>
-            <h6 class="delivery-section-title">Proof of Delivery</h6>${proof}
+            ${delivery.paymentMethod ? `<dl class="delivery-detail-grid">
+                ${detail('Payment Method', delivery.paymentMethod)}
+                ${detail('Payment Status', delivery.paymentStatus)}
+                ${delivery.paymentReference ? detail('Reference', delivery.paymentReference) : ''}
+            </dl>` : ''}
+            ${proof}
             <h6 class="delivery-section-title">Delivery History</h6>
             <ol class="delivery-history">${history}</ol>`;
         this.viewModal.show();

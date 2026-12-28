@@ -264,6 +264,9 @@ Route::middleware('auth')->group(function () {
                 Route::get('/deliveries/data', [DeliveryController::class, 'data'])
                     ->name('deliveries.data');
 
+                Route::get('/deliveries/{delivery}/proof', [DeliveryController::class, 'proof'])
+                    ->whereNumber('delivery')->name('deliveries.proof');
+
                 Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show'])
                     ->whereNumber('delivery')
                     ->name('deliveries.show');

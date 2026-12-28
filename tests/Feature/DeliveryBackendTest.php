@@ -202,6 +202,11 @@ class DeliveryBackendTest extends TestCase
         $data = app(SalesPaymentService::class)->data($this->supplier);
         $paymentRow = collect($data['payments'])->firstWhere('dbId', $payment->id);
         $this->assertSame($proofUrl, $paymentRow['proofUrl']);
+        $deliveryUrl = route('supplier.deliveries.proof', $delivery);
+        $this->get($deliveryUrl)->assertOk();
+        $this->getJson(route('supplier.deliveries.show', $delivery))
+            ->assertOk()->assertJsonPath('data.paymentProofUrl', $proofUrl);
+        $this->assertSame($deliveryUrl, collect($data['orders'])->firstWhere('dbId', $order->id)['deliveryProofUrl']);
         $this->postJson(route('supplier.sales-payments.confirm', $payment), [
             'request_key' => (string) Str::uuid(), 'version' => $paymentRow['version'], 'reason' => 'Payment photo verified.',
         ])->assertOk();
