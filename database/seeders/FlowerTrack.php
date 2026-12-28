@@ -438,16 +438,7 @@ class FlowerTrack extends Seeder
             $when = $today->subDays($daysAgo[$index])->setTime(9 + $index % 8, $index * 2);
             $this->setClock($when->max($receipt)->min($today));
             $isDelivery = $index >= count($pickups);
-            $method = $isDelivery ? 'Delivery' : 'Customer Pickup';
-            Auth::setUser($this->supplier);
-            $order = app(OrderService::class)->store([
-                'request_key' => (string) Str::uuid(), 'client_id' => $this->clients[$index % 5]->id,
-                'method' => $method, 'address' => $method === 'Delivery' ? $this->clients[$index % 5]->address : null,
-                'notes' => $isDelivery ? 'Call recipient before arrival.' : 'Collect at the shop counter.',
-                'items' => [['flower_id' => $this->flowers[1 + $index % 4]->id, 'quantity' => 2 + $index % 11],
-                    ['flower_id' => $this->flowers[26 + $index]->id, 'quantity' => 1 + $index % 4]],
-            ], $this->supplier);
-            Auth::setUser($this->admin);
+            $order = $this->createOrder($index, $isDelivery);
             if ($scenario === 'Pending' && ! $isDelivery) {
                 continue;
             }
@@ -464,7 +455,7 @@ class FlowerTrack extends Seeder
             if ($scenario === 'Processing') {
                 continue;
             }
-            $this->transition($order, $method === 'Delivery' ? 'Ready for Delivery' : 'Ready for Pickup');
+            $this->transition($order, $isDelivery ? 'Ready for Delivery' : 'Ready for Pickup');
             if (in_array($scenario, ['Completed', 'Partial refund', 'Full refund'], true)) {
                 $this->payment($order, true);
                 if ($scenario !== 'Completed') {
@@ -493,6 +484,61 @@ class FlowerTrack extends Seeder
             app(BatchObservationService::class)->collect($receipt->toDateString(),
                 $today->subDay()->toDateString(), $id, $this->admin);
         }
+    }
+
+    private function createOrder(int $index, bool $isDelivery): Order
+    {
+        $method = $isDelivery ? 'Delivery' : 'Customer Pickup';
+        Auth::setUser($this->supplier);
+        $order = app(OrderService::class)->store([
+            'request_key' => (string) Str::uuid(), 'client_id' => $this->clients[$index % 5]->id,
+            'method' => $method, 'address' => $method === 'Delivery' ? $this->clients[$index % 5]->address : null,
+            'notes' => $isDelivery ? 'Call recipient before arrival.' : 'Collect at the shop counter.',
+            'items' => [['flower_id' => $this->flowers[1 + $index % 4]->id, 'quantity' => 2 + $index % 11],
+                ['flower_id' => $this->flowers[26 + $index]->id, 'quantity' => 1 + $index % 4]],
+        ], $this->supplier);
+        Auth::setUser($this->admin);
+
+        return $order;
+    }
+
+    // Add only missing digital collections to an older presentation database.
+    protected function addDeliveryPayments(): array
+    {
+        $this->guardEnvironment();
+        return DB::transaction(function (): array {
+            $marker = DB::table('audit_events')->where('source', 'PresentationSeed')
+                ->where('action', self::MARKER)->lockForUpdate()->first();
+            if (! $marker) {
+                throw new RuntimeException('This requires an existing FlowerTrack presentation database.');
+            }
+
+            $results = [];
+            foreach ([20 => 'GC-240021', 21 => 'BT-240022'] as $index => $reference) {
+                $existing = OrderPayment::where('reference', $reference)->first();
+                if ($existing) {
+                    $results[] = $existing->order->code." already exists ($reference)";
+                    continue;
+                }
+                foreach (['admin', 'supplier', 'driver'] as $login) {
+                    $this->{$login} = User::where('email', config("presentation.$login.email"))->firstOrFail();
+                }
+                $this->clients[$index % 5] = Client::where('code', $index === 20 ? 'CLI-001' : 'CLI-002')->firstOrFail();
+                foreach ([1 + $index % 4, 26 + $index] as $key) {
+                    $this->flowers[$key] = Flower::where('code', sprintf('FLW-%03d', $key))->firstOrFail();
+                }
+
+                $order = $this->createOrder($index, true);
+                foreach (['Confirmed', 'Processing', 'Ready for Delivery'] as $status) {
+                    $this->transition($order, $status);
+                }
+                $delivery = Delivery::where('order_id', $order->id)->firstOrFail();
+                $this->deliveryScenario($delivery, $index, $order, 'Delivered');
+                $results[] = $order->code." added ($reference)";
+            }
+
+            return $results;
+        });
     }
 
     /** Stop at the requested delivery status so it remains visible in the demo. */
