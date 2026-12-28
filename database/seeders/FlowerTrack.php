@@ -36,7 +36,7 @@ class FlowerTrack extends Seeder
         'Purple Tulip' => 0.012,
         'Orange Tulip' => 0.033,
         'White Tulip' => 0.11,
-        'Purple Orchid' => 0.145,
+        'Purple Orchid' => 0.175,
     ];
 
     private const UNTOUCHED = [201, 202, 203];

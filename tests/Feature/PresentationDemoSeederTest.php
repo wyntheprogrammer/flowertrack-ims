@@ -57,14 +57,22 @@ class PresentationDemoSeederTest extends TestCase
         $disk->delete($path);
         $this->seed();
         $disk->assertExists($path);
-        // Compare the same White Tulip receipt at two ages before any order activity.
-        $tulip = DB::table('flowers')->where('name', 'White Tulip')->value('id');
-        $days = BatchDailyObservation::where('flower_id', $tulip)
-            ->whereDate('received_date', '2026-01-01')->orderBy('observation_date')->get();
-        $this->assertCount(31, $days);
-        $this->assertLessThan(0.01, $days[1]->spoiled_quantity / $days[1]->opening_quantity);
-        $this->assertLessThan(0.005, $days[7]->spoiled_quantity / $days[7]->opening_quantity);
-        $this->assertGreaterThan(0.09, $days[20]->spoiled_quantity / $days[20]->opening_quantity);
+        // Check the simulated losses, leaving actual risk classification to the model.
+        $previousRate = 0;
+        foreach (['Purple Tulip', 'Orange Tulip', 'White Tulip', 'Purple Orchid'] as $name) {
+            $flowerId = DB::table('flowers')->where('name', $name)->value('id');
+            $days = BatchDailyObservation::where('flower_id', $flowerId)
+                ->whereDate('received_date', '2026-01-01')->orderBy('observation_date')->get();
+            $this->assertCount(31, $days);
+            foreach ($days->take(8) as $day) {
+                $this->assertLessThan(0.01, $day->spoiled_quantity / $day->opening_quantity, $name);
+            }
+            $older = $days->slice(15, 7);
+            $rate = $older->sum('spoiled_quantity') / $older->sum('opening_quantity');
+            $this->assertGreaterThan($previousRate, $rate, $name);
+            $previousRate = $rate;
+        }
+        $this->assertGreaterThan(0.16, $previousRate);
 
         $this->assertSame(213, InventoryBatch::where('remaining_quantity', '>', 0)->count());
         $this->assertSame(3, InventoryBatch::where('spoiled', true)->count());
