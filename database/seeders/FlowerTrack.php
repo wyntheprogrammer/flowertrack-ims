@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /** Reproducible synthetic data for a fresh local or testing database. */
-class FlowerTrack195Seeder extends Seeder
+class FlowerTrack extends Seeder
 {
     // Simulated late-age daily rates, not measured shelf lives or assigned risk levels.
     private const LATE_RATES = [
