@@ -10,11 +10,12 @@ export function proofPhotos(deliveryUrl, paymentUrl) {
     if (!photos.length) return '';
     return `<div class="d-flex flex-wrap gap-3 my-3">
         ${photos.map(([label, url]) => `
-            <a class="d-flex flex-column gap-2 text-success fw-semibold small"
-                href="${escapeHtml(url)}" target="_blank" rel="noopener">
-                ${label}
-                <img class="rounded border object-fit-contain bg-light" width="144" height="136"
-                    src="${escapeHtml(url)}" alt="Open full-size ${label}">
-            </a>`).join('')}
+            <figure class="m-0">
+                <figcaption class="mb-2 fw-semibold small">${label}</figcaption>
+                <a href="${escapeHtml(url)}" target="_blank" rel="noopener">
+                    <img class="rounded border object-fit-contain bg-light" width="144" height="136"
+                        src="${escapeHtml(url)}" alt="${label}">
+                </a>
+            </figure>`).join('')}
     </div>`;
 }
